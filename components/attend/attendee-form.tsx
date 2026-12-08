@@ -390,7 +390,13 @@ function ResultView({ result, quiz, onRetake }: { result: AttendResult; quiz: Pu
     case "already_certified":
       return <Banner tone="ok" title="Already certified" body="A certificate was already issued for this email on this course." />;
     case "locked_out":
-      return <Banner tone="warn" title="No attempts remaining" body="You have used all attempts for this course." />;
+      return (
+        <Banner
+          tone="warn"
+          title="No attempts remaining"
+          body="You have used all attempts for this course. If you need another attempt, contact the course provider."
+        />
+      );
     case "balance_exhausted":
       return <Banner tone="warn" title="Certificates unavailable" body="The provider has run out of certificate credits." />;
     case "course_inactive":

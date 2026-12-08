@@ -184,7 +184,9 @@ export default async function AdminDashboard() {
         <p className="text-[13px] text-text-mid">
           Manage providers under{" "}
           <Link href="/admin/companies" className="text-ace-dark underline">Companies</Link>, all accounts under{" "}
-          <Link href="/admin/users" className="text-ace-dark underline">Users</Link>, review the{" "}
+          <Link href="/admin/users" className="text-ace-dark underline">Users</Link>, give{" "}
+          <Link href="/admin/attempts" className="text-ace-dark underline">Locked Attendees</Link> fresh quiz
+          attempts, review the{" "}
           <Link href="/admin/audit" className="text-ace-dark underline">Audit Log</Link>, and see marketing{" "}
           <Link href="/admin/leads" className="text-ace-dark underline">Leads</Link>.
         </p>

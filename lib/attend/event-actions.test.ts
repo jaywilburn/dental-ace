@@ -498,6 +498,13 @@ describe("submitEventAttendance — host survey", () => {
     expect(prismaMock.issuedCertificate.create).not.toHaveBeenCalled();
   });
 
+  it("counts prior attempts without the failed rows an admin reset", async () => {
+    mockSurveyEvent(true);
+    prismaMock.issuedCertificate.findMany.mockResolvedValue([{ passed: false }, { passed: false }]);
+    await submitEventAttendance(surveyInput({}));
+    expect(prismaMock.issuedCertificate.findMany.mock.calls[0][0].where).toMatchObject({ attemptResetAt: null });
+  });
+
   it("a survey edited after the page loaded asks for a reload before checking answers", async () => {
     mockSurveyEvent(true);
     // An option the attendee could not fix: removed from the current survey.

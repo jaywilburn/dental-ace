@@ -111,9 +111,11 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
   const certFormat =
     sub.courseFormat ?? courseFormatLabel(course.application.deliveryMethod) ?? COURSE_FORMATS[0];
 
-  // Prior attempts for (course, lowercased email).
+  // Prior attempts for (course, lowercased email). Failed rows an admin reset
+  // (attemptResetAt set, lib/admin/attempt-reset.ts) no longer count; passed
+  // rows are never stamped.
   const prior = await prisma.issuedCertificate.findMany({
-    where: { courseId: course.id, attendeeEmail: { equals: email, mode: "insensitive" } },
+    where: { courseId: course.id, attendeeEmail: { equals: email, mode: "insensitive" }, attemptResetAt: null },
     select: { passed: true },
   });
   const decision = decideAttempt({

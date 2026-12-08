@@ -235,6 +235,11 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     expect(renderCertificatePdf.mock.calls[0][0].deliveryMethod).toBe("Online (self-study)");
   });
 
+  it("counts prior attempts without the failed rows an admin reset", async () => {
+    await submitAttendance(buildInput({ answers: FAILING_ANSWERS }));
+    expect(prismaMock.issuedCertificate.findMany.mock.calls[0][0].where).toMatchObject({ attemptResetAt: null });
+  });
+
   it("stores completedAt at noon UTC of the entered date", async () => {
     const input = buildInput({
       answers: FAILING_ANSWERS,

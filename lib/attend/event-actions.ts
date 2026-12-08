@@ -103,9 +103,11 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
     };
   }
 
-  // Prior attempts for (event, email).
+  // Prior attempts for (event, email). Failed rows an admin reset
+  // (attemptResetAt set, lib/admin/attempt-reset.ts) no longer count; passed
+  // rows are never stamped.
   const prior = await prisma.issuedCertificate.findMany({
-    where: { eventId: event.id, attendeeEmail: { equals: email, mode: "insensitive" } },
+    where: { eventId: event.id, attendeeEmail: { equals: email, mode: "insensitive" }, attemptResetAt: null },
     select: { passed: true },
   });
   const decision = decideAttempt({

@@ -277,6 +277,12 @@ enum AdminAuditAction {
   // targetUserId is null; details carries companyId, companyName, courseId,
   // courseIdNumber and a from/to pair for each field that changed.
   COURSE_DETAILS_UPDATED
+  // An admin gave a locked-out attendee fresh attempts on a course or event
+  // (lib/admin/attempt-reset.ts), in the SAME transaction as stamping their
+  // failed rows' attempt_reset_at. targetUserId is null (attendees have no
+  // account); details carries scope, targetId, idNumber, title, companyId,
+  // companyName, attendeeEmail, rowsReset and reason.
+  ATTENDEE_ATTEMPTS_RESET
 }
 
 model AdminAuditLog {
@@ -599,6 +605,11 @@ model IssuedCertificate {
   // Event survey answers, each a {questionId, type, prompt, value} snapshot so
   // exports survive later question edits. Null when no survey was shown.
   surveyResponses    Json?             @map("survey_responses")
+  // Set on a FAILED attempt when an admin gives the attendee fresh attempts
+  // (lib/admin/attempt-reset.ts, audited ATTENDEE_ATTEMPTS_RESET). A stamped
+  // row no longer counts toward the 2-attempt lockout, but it is kept, so the
+  // attempt history and its survey answers survive. Never set on a passed row.
+  attemptResetAt     DateTime?         @map("attempt_reset_at")
   issuedAt           DateTime          @default(now()) @map("issued_at")
 
   ceCertificate CeCertificate? // Phase 2: the ProTrack copy once auto-synced

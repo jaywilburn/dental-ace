@@ -682,7 +682,13 @@ function ResultView({
     case "already_certified":
       return <Banner tone="ok" title="Already certified" body="A certificate was already issued for this email on this event." />;
     case "locked_out":
-      return <Banner tone="warn" title="No attempts remaining" body="You have used all attempts for this event." />;
+      return (
+        <Banner
+          tone="warn"
+          title="No attempts remaining"
+          body="You have used all attempts for this event. If you need another attempt, contact the event host."
+        />
+      );
     case "balance_exhausted":
       return <Banner tone="warn" title="Certificates unavailable" body="The host has run out of certificate credits." />;
     case "event_inactive":
