@@ -283,6 +283,13 @@ enum AdminAuditAction {
   // account); details carries scope, targetId, idNumber, title, companyId,
   // companyName, attendeeEmail, rowsReset and reason.
   ATTENDEE_ATTEMPTS_RESET
+  // Duplicate legacy certificates were hidden for one company
+  // (scripts/supersede-duplicate-legacy-certs.ts), in the SAME transaction as
+  // stamping issued_certificates.superseded_at and moving the cert counters.
+  // targetUserId is null; details carries companyId, companyName, rowsHidden,
+  // protrackCopiesRemoved, the counter before/after values and every hidden
+  // row's id, legacy number and the id of the certificate it duplicates.
+  LEGACY_CERTS_SUPERSEDED
 }
 
 model AdminAuditLog {
@@ -567,50 +574,60 @@ model EventSession {
 }
 
 model IssuedCertificate {
-  id                 String            @id @default(uuid()) @db.Uuid
+  id                 String              @id @default(uuid()) @db.Uuid
   // Course certs set courseId; event certs set eventId. Exactly one is set
   // (enforced by a CHECK in sql-migrations/0014). courseId relaxed to nullable
   // for event certs; existing course certs are unaffected (still set courseId).
-  courseId           String?           @map("course_id") @db.Uuid
-  course             AccreditedCourse? @relation(fields: [courseId], references: [id])
-  eventId            String?           @map("event_id") @db.Uuid
-  event              Event?            @relation(fields: [eventId], references: [id])
-  companyId          String            @map("company_id") @db.Uuid
-  company            Company           @relation(fields: [companyId], references: [id])
-  attendeeName       String            @map("attendee_name")
-  attendeeEmail      String            @map("attendee_email")
-  licenseNumber      String?           @map("license_number")
-  licenseType        String?           @map("license_type")
-  licenseStates      String[]          @map("license_states") // 2-char codes
-  deliveryMethod     String?           @map("delivery_method")
-  courseType         String?           @map("course_type")
-  quizResponses      Json              @map("quiz_responses")
+  courseId           String?             @map("course_id") @db.Uuid
+  course             AccreditedCourse?   @relation(fields: [courseId], references: [id])
+  eventId            String?             @map("event_id") @db.Uuid
+  event              Event?              @relation(fields: [eventId], references: [id])
+  companyId          String              @map("company_id") @db.Uuid
+  company            Company             @relation(fields: [companyId], references: [id])
+  attendeeName       String              @map("attendee_name")
+  attendeeEmail      String              @map("attendee_email")
+  licenseNumber      String?             @map("license_number")
+  licenseType        String?             @map("license_type")
+  licenseStates      String[]            @map("license_states") // 2-char codes
+  deliveryMethod     String?             @map("delivery_method")
+  courseType         String?             @map("course_type")
+  quizResponses      Json                @map("quiz_responses")
   score              Int
   passed             Boolean
-  certPdfUrl         String?           @map("cert_pdf_url")
+  certPdfUrl         String?             @map("cert_pdf_url")
   // Stored CE hours for EVENT certs (total for Opt 1/2, attended-sum for Opt
   // 3/4). Null for course certs, which read hours from course.application.ceHours.
-  ceHours            Decimal?          @map("ce_hours") @db.Decimal(5, 2)
+  ceHours            Decimal?            @map("ce_hours") @db.Decimal(5, 2)
   // EventSession ids the attendee selected (Opt 3/4). Null for full-attendance
   // or course certs.
-  attendedSessionIds Json?             @map("attended_session_ids")
+  attendedSessionIds Json?               @map("attended_session_ids")
   // Course completion date as entered by the attendee ("when did you take the
   // course?"). Nullable: legacy rows fall back to issuedAt. Flows to the
   // certificate PDF and the ProTrack CE record (see lib/protrack/ace-sync.ts).
-  completedAt        DateTime?         @map("completed_at")
+  completedAt        DateTime?           @map("completed_at")
   // Dedup/provenance key for the one-time legacy import: the legacy cert_number
   // (e.g. LEGACY-DA255-00001). Unique, so re-running the importer is idempotent.
   // Null for every natively-issued certificate.
-  legacyCertNumber   String?           @unique @map("legacy_cert_number")
+  legacyCertNumber   String?             @unique @map("legacy_cert_number")
   // Event survey answers, each a {questionId, type, prompt, value} snapshot so
   // exports survive later question edits. Null when no survey was shown.
-  surveyResponses    Json?             @map("survey_responses")
+  surveyResponses    Json?               @map("survey_responses")
   // Set on a FAILED attempt when an admin gives the attendee fresh attempts
   // (lib/admin/attempt-reset.ts, audited ATTENDEE_ATTEMPTS_RESET). A stamped
   // row no longer counts toward the 2-attempt lockout, but it is kept, so the
   // attempt history and its survey answers survive. Never set on a passed row.
-  attemptResetAt     DateTime?         @map("attempt_reset_at")
-  issuedAt           DateTime          @default(now()) @map("issued_at")
+  attemptResetAt     DateTime?           @map("attempt_reset_at")
+  // Set on a PASSED legacy certificate that duplicates an earlier one (same
+  // attendee email + same course/event; the old system re-issued them). Hidden
+  // from the Certificate Log, its CSV export, the cert counters and ProTrack,
+  // but kept, so its legacy number still verifies at /verify. supersededById
+  // points at the kept (earliest) certificate. Written only by
+  // scripts/supersede-duplicate-legacy-certs.ts (audited LEGACY_CERTS_SUPERSEDED).
+  supersededAt       DateTime?           @map("superseded_at")
+  supersededById     String?             @map("superseded_by_id") @db.Uuid
+  supersededBy       IssuedCertificate?  @relation("CertSupersededBy", fields: [supersededById], references: [id])
+  supersedes         IssuedCertificate[] @relation("CertSupersededBy")
+  issuedAt           DateTime            @default(now()) @map("issued_at")
 
   ceCertificate CeCertificate? // Phase 2: the ProTrack copy once auto-synced
 

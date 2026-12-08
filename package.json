@@ -19,6 +19,7 @@
     "reconcile:certs": "tsx scripts/reconcile-cert-balances.ts",
     "merge:smile-together-certs": "tsx --tsconfig scripts/tsconfig.json scripts/merge-smile-together-certs.ts",
     "fix:attendee-email-typos": "tsx --tsconfig scripts/tsconfig.json scripts/correct-attendee-email-typos.ts",
+    "fix:legacy-duplicate-certs": "tsx --tsconfig scripts/tsconfig.json scripts/supersede-duplicate-legacy-certs.ts",
     "attach:klowen-quizzes": "tsx scripts/attach-klowen-missing-quizzes.ts",
     "backfill:course-expirations": "tsx scripts/backfill-legacy-course-expirations.ts",
     "backfill:course-assets": "tsx scripts/backfill-legacy-course-assets.ts",

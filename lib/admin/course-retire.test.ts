@@ -79,7 +79,10 @@ describe("retireCourse", () => {
     ).rejects.toThrow(`NEXT_REDIRECT:/admin/companies/${COMPANY}?ok=course-retired`);
 
     expect(txMock.$executeRaw).toHaveBeenCalledTimes(1);
-    expect(txMock.issuedCertificate.count).toHaveBeenCalledWith({ where: { courseId: COURSE, passed: true } });
+    expect(txMock.issuedCertificate.count).toHaveBeenCalledWith({
+      // Superseded duplicates already left the total when they were hidden.
+      where: { courseId: COURSE, passed: true, supersededAt: null },
+    });
     expect(txMock.accreditedCourse.update).toHaveBeenCalledWith({
       where: { id: COURSE },
       data: { retiredAt: expect.any(Date) },

@@ -86,7 +86,10 @@ export async function retireCourse(formData: FormData) {
         throw new RetireError("This course is a session of an event and cannot be retired on its own.");
       }
 
-      const certsHidden = await tx.issuedCertificate.count({ where: { courseId, passed: true } });
+      const certsHidden = await tx.issuedCertificate.count({
+        // Superseded duplicates already left total_certs_issued when they were hidden.
+        where: { courseId, passed: true, supersededAt: null },
+      });
       const totalBefore = course.company.totalCertsIssued;
       const totalAfter = totalAfterRetire(totalBefore, certsHidden);
 

@@ -14,8 +14,9 @@ describe("buildCertWhere", () => {
     expect(where).not.toHaveProperty("course");
   });
 
-  it("scopes to the company and passed attempts", () => {
-    expect(buildCertWhere(COMPANY, "")).toMatchObject({ companyId: COMPANY, passed: true });
+  it("scopes to the company and passed attempts, and hides superseded duplicates", () => {
+    expect(buildCertWhere(COMPANY, "")).toMatchObject({ companyId: COMPANY, passed: true, supersededAt: null });
+    expect(buildCertWhere(COMPANY, "smith", "course-1")).toMatchObject({ supersededAt: null, courseId: "course-1" });
     expect(buildCertWhere(null, "").companyId).toBe("");
   });
 

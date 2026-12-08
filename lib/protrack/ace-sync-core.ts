@@ -79,9 +79,10 @@ export async function attachIssuedCertToMatchingAccount(
 ): Promise<CertClaimResult> {
   const issued = await client.issuedCertificate.findUnique({
     where: { id: issuedCertId },
-    select: { ...ISSUED_SELECT, passed: true, attendeeEmail: true },
+    select: { ...ISSUED_SELECT, passed: true, attendeeEmail: true, supersededAt: true },
   });
-  if (!issued || !issued.passed) return { status: "invalid" };
+  // A superseded legacy duplicate is never attached (its earliest copy is).
+  if (!issued || !issued.passed || issued.supersededAt) return { status: "invalid" };
 
   // Match the account by its email only (see SECURITY note in ace-sync.ts).
   const match = await client.user.findFirst({

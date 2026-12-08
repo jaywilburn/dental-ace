@@ -12,6 +12,11 @@ import { Prisma } from "@prisma/client";
   keeps them; a bare `course: { retiredAt: null }` would drop every event cert.
   The certificates themselves stay valid in ProTrack and public Verify, which
   do not read this clause.
+
+  SUPERSEDED duplicates (issued_certificates.superseded_at set, see
+  scripts/supersede-duplicate-legacy-certs.ts) are hidden too: the old system
+  re-issued some attendees the same course, and the company should see one
+  certificate per attendee per course. The kept copy is the earliest one.
 */
 export const NOT_RETIRED_COURSE_CERT: Prisma.IssuedCertificateWhereInput = {
   OR: [{ courseId: null }, { course: { retiredAt: null } }],
@@ -25,6 +30,7 @@ export function buildCertWhere(
   return {
     companyId: companyId ?? "",
     passed: true,
+    supersededAt: null,
     ...(courseId ? { courseId } : {}),
     AND: [
       NOT_RETIRED_COURSE_CERT,
