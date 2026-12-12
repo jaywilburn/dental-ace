@@ -18,6 +18,8 @@ export type CertificateIssuedProps = {
   claimUrl: string;
   /** Corrected certificate: tells the attendee earlier copies are superseded. */
   replacesPrevious?: boolean;
+  /** Regenerated and sent again (lib/certificates/regenerate.ts), possibly months after the course. */
+  resent?: boolean;
 };
 
 export default function CertificateIssuedEmail({
@@ -30,6 +32,7 @@ export default function CertificateIssuedEmail({
   verifyUrl,
   claimUrl,
   replacesPrevious,
+  resent,
 }: CertificateIssuedProps) {
   return (
     <BrandEmail
@@ -50,6 +53,18 @@ export default function CertificateIssuedEmail({
         You passed the course quiz and earned your continuing-education
         certificate. Your certificate PDF is attached to this email.
       </Text>
+      {resent ? (
+        <Text
+          style={{
+            margin: "0 0 14px 0",
+            fontSize: 14,
+            lineHeight: 1.65,
+            color: emailColors.textMid,
+          }}
+        >
+          This is a copy of your certificate, sent again so you have it on file.
+        </Text>
+      ) : null}
       {replacesPrevious ? (
         <Text
           style={{

@@ -290,6 +290,13 @@ enum AdminAuditAction {
   // protrackCopiesRemoved, the counter before/after values and every hidden
   // row's id, legacy number and the id of the certificate it duplicates.
   LEGACY_CERTS_SUPERSEDED
+  // An admin (or scripts/regenerate-certificates.ts) rendered a certificate's
+  // PDF again and stored it, optionally emailing it to the attendee
+  // (lib/certificates/regenerate.ts). Written in the SAME transaction as
+  // setting issued_certificates.cert_pdf_url. targetUserId is null; details
+  // carries certificateId, legacyCertNumber, courseIdNumber, companyId,
+  // companyName, attendeeEmail, hadPdf, emailed, emailError and reason.
+  CERTIFICATE_REGENERATED
 }
 
 model AdminAuditLog {

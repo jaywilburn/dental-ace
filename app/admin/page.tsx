@@ -186,7 +186,8 @@ export default async function AdminDashboard() {
           <Link href="/admin/companies" className="text-ace-dark underline">Companies</Link>, all accounts under{" "}
           <Link href="/admin/users" className="text-ace-dark underline">Users</Link>, give{" "}
           <Link href="/admin/attempts" className="text-ace-dark underline">Locked Attendees</Link> fresh quiz
-          attempts, review the{" "}
+          attempts, send attendees their{" "}
+          <Link href="/admin/certificates" className="text-ace-dark underline">Certificates</Link>, review the{" "}
           <Link href="/admin/audit" className="text-ace-dark underline">Audit Log</Link>, and see marketing{" "}
           <Link href="/admin/leads" className="text-ace-dark underline">Leads</Link>.
         </p>

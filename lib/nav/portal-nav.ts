@@ -65,6 +65,7 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
         { label: "Companies", href: "/admin/companies", icon: "🏢" },
         { label: "Users", href: "/admin/users", icon: "👥" },
         { label: "Locked Attendees", href: "/admin/attempts", icon: "🔁" },
+        { label: "Certificates", href: "/admin/certificates", icon: "📜" },
       ],
     },
     {
