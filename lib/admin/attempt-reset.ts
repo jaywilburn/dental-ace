@@ -9,7 +9,7 @@ import { recordAdminAction } from "@/lib/admin/audit";
 import { parseResetAttemptsForm } from "@/lib/admin/attempt-reset-rules";
 
 /*
-  Admin "Reset attempts". An attendee gets the original attempt plus one retake
+  Admin "Reset attempts". An attendee gets the original attempt plus two retakes
   (lib/attend/lockout.ts) and is then locked out of that course or event for
   good. This gives a locked-out attendee fresh attempts, admin-only (AADB
   decides who gets another try; hosts ask AADB).

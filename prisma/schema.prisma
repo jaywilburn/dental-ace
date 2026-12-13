@@ -749,6 +749,27 @@ model ProSubscription {
   @@map("pro_subscriptions")
 }
 
+// One row per paid ProTrack Pro invoice (the first payment and every renewal),
+// written by the invoice.payment_succeeded webhook so /admin/protrack-pro can
+// report revenue without calling Stripe. Keyed by Stripe ids, not a users FK:
+// Stripe does not order events, so an invoice can arrive before the
+// subscription row exists. Recording started December 2026; there were no
+// paying subscribers before then, so nothing needs backfilling.
+model ProPayment {
+  id                   String   @id @default(uuid()) @db.Uuid
+  stripeInvoiceId      String   @unique @map("stripe_invoice_id")
+  stripeSubscriptionId String?  @map("stripe_subscription_id")
+  stripeCustomerId     String?  @map("stripe_customer_id")
+  amountCents          Int      @map("amount_cents")
+  currency             String   @default("usd")
+  paidAt               DateTime @map("paid_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  @@index([paidAt])
+  @@index([stripeSubscriptionId])
+  @@map("pro_payments")
+}
+
 model BoardInvite {
   id           String       @id @default(uuid()) @db.Uuid
   code         String       @unique

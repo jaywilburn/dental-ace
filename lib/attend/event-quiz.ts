@@ -74,7 +74,7 @@ const SELECT = {
   // Attendee survey (events.survey), shown only when the company has surveys
   // switched on. Ungraded: never part of scoring (see activeSurvey).
   survey: true,
-  company: { select: { certBalance: true, surveyEnabled: true } },
+  company: { select: { name: true, certBalance: true, surveyEnabled: true } },
   sessions: {
     orderBy: { position: "asc" as const },
     select: {

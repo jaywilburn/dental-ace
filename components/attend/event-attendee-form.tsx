@@ -14,6 +14,7 @@ import { formatCeHours } from "@/lib/attend/format-ce-hours";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { ErrorSummary, FieldError, toDisplayErrors } from "@/components/attend/form-errors";
 import { EmailField } from "@/components/attend/email-field";
+import { ATTEMPTS_NOTICE, lockedOutText, retakesLeftText } from "@/lib/attend/lockout";
 import { SubmitConfirmDialog } from "@/components/attend/submit-confirm-dialog";
 import { submitConfirmCopy } from "@/lib/attend/submit-confirm";
 import {
@@ -468,6 +469,7 @@ export function EventAttendeeForm({
 
       {stage === "quiz" && (
         <section className="space-y-5">
+          <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-slate-700">{ATTEMPTS_NOTICE}</p>
           {active.map(({ key, label, presenters, question: q }) => (
             <fieldset key={key} className="space-y-2">
               <legend className="text-sm font-medium text-slate-900">
@@ -673,7 +675,7 @@ function ResultView({
     case "failed":
       return (
         <div className="space-y-4">
-          <Banner tone="warn" title="Not passed yet" body={result.canRetake ? "You can retake the quiz once." : "You have used all attempts for this event."} />
+          <Banner tone="warn" title="Not passed yet" body={result.canRetake ? retakesLeftText(result.retakesLeft) : lockedOutText("event")} />
           {result.canRetake && (
             <button onClick={onRetake} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">Retake quiz</button>
           )}
@@ -686,7 +688,7 @@ function ResultView({
         <Banner
           tone="warn"
           title="No attempts remaining"
-          body="You have used all attempts for this event. If you need another attempt, contact the event host."
+          body={lockedOutText("event")}
         />
       );
     case "balance_exhausted":

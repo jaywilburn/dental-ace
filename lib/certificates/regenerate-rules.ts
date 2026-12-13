@@ -34,6 +34,8 @@ export type RegenerateCertRow = {
   issuedAt: Date;
   legacyCertNumber: string | null;
   certPdfUrl: string | null;
+  // Optional so older fixtures still type-check; regenerate.ts always loads it.
+  company?: { name: string } | null;
   course: {
     courseIdNumber: string;
     attendeeLinkToken: string | null;
@@ -106,6 +108,7 @@ export function certificateDocument(
       completedAt,
       deliveryMethod: row.deliveryMethod ?? course.application.deliveryMethod,
       licenseNumber: row.licenseNumber,
+      companyName: row.company?.name ?? null,
     },
     emailProps: {
       attendeeName: row.attendeeName,

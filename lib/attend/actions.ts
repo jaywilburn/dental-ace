@@ -9,9 +9,11 @@ import { courseFormatLabel } from "@/lib/pdf/course-format-label";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
 import { decideAttempt } from "@/lib/attend/lockout";
+import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { isCourseClosed } from "@/lib/courses/course-open";
 import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } from "@/lib/attend/issue";
 import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
 import { appBaseUrl } from "@/lib/app-url";
 import { renderCertificatePdf } from "@/lib/pdf/certificate";
 import { uploadToStorage } from "@/lib/storage";
@@ -22,7 +24,7 @@ import { quizQuestionSchema, type QuizQuestion } from "@/lib/forms/application/s
 
 /*
   Public attendee submission. Validates input, rate-limits per IP+token, scores
-  the quiz server-side, enforces one-retake lockout, and on a pass issues a
+  the quiz server-side, enforces the attempt limit (lib/attend/lockout.ts), and on a pass issues a
   certificate inside a FOR UPDATE transaction on the company row. PDF render +
   upload + email happen AFTER the tx commits and never roll back the issued
   cert (mirrors the reviewer approve flow).
@@ -42,7 +44,7 @@ class AlreadyCertifiedError extends Error {
 
 export type AttendResult =
   | { status: "passed"; certificateId: string }
-  | { status: "failed"; correct: boolean[]; canRetake: boolean; correctAnswers?: CorrectAnswer[] }
+  | { status: "failed"; correct: boolean[]; canRetake: boolean; retakesLeft: number; correctAnswers?: CorrectAnswer[] }
   | { status: "locked_out" }
   | { status: "already_certified" }
   | { status: "rate_limited"; retryAfterMs: number }
@@ -80,7 +82,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
 
   // Rate limit: 5 submissions / 10 min per IP+token.
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const ip = rateLimitKeyFromHeaders(h as unknown as Headers);
   const limit = rateLimit(`attend:${ip}:${sub.token}`, { limit: 5, windowMs: 10 * 60 * 1000 });
   if (!limit.ok) return { status: "rate_limited", retryAfterMs: limit.retryAfterMs };
 
@@ -89,6 +91,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
     select: {
       id: true,
       companyId: true,
+      company: { select: { name: true } },
       courseIdNumber: true,
       expiresAt: true,
       retiredAt: true,
@@ -147,10 +150,21 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
       },
     });
     const canRetake = !decision.isFinalAttempt;
+    if (!canRetake) {
+      await notifyAttendeeLockedOut({
+        kind: "course",
+        title: course.application.courseTitle ?? "Accredited Course",
+        idNumber: course.courseIdNumber,
+        companyName: course.company.name,
+        attendeeName: sub.attendeeName,
+        attendeeEmail: email,
+      });
+    }
     return {
       status: "failed",
       correct: scored.correct,
       canRetake,
+      retakesLeft: decision.retakesLeftIfFailed,
       correctAnswers: canRetake ? undefined : correctAnswersFor(questions),
     };
   }
@@ -217,6 +231,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
       completedAt,
       deliveryMethod: certFormat,
       licenseNumber: sub.licenseNumber ?? null,
+      companyName: course.company.name,
     });
   } catch (err) {
     console.error("[submitAttendance] cert PDF render failed", err);
