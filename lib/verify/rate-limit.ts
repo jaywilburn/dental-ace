@@ -9,8 +9,11 @@ import "server-only";
   for Redis (Upstash @upstash/ratelimit) — the call shape stays the same.
 
   Trust model for the client IP:
-   - Prefer platform-set headers that the client cannot forge:
-     Cloudflare's `cf-connecting-ip` and Vercel's `x-vercel-forwarded-for`.
+   - Prefer Vercel's `x-vercel-forwarded-for`, which Vercel sets and the client
+     cannot forge. `cf-connecting-ip` is trusted ONLY when
+     TRUST_CF_CONNECTING_IP=true: dentalace.org is served directly by Vercel
+     (no Cloudflare in front, checked 2026-12-12), so there it is just a header
+     the client sent, and trusting it gave every forged value a fresh bucket.
    - Fall back to the LAST token of `x-forwarded-for` (the entry the closest
      trusted proxy wrote, assuming a single proxy hop — the common Vercel /
      Netlify / Cloudflare setup). The FIRST token is the client's own claim
@@ -67,9 +70,13 @@ function isValidIp(value: string): boolean {
 }
 
 export function rateLimitKeyFromHeaders(headers: Headers): string {
-  // Platform-set headers (proxy writes these; client can't forge them).
-  const cf = headers.get("cf-connecting-ip");
-  if (cf && isValidIp(cf)) return cf;
+  // cf-connecting-ip is only platform-set when a Cloudflare proxy really sits
+  // in front; otherwise the client wrote it (see the trust model above).
+  if (process.env.TRUST_CF_CONNECTING_IP === "true") {
+    const cf = headers.get("cf-connecting-ip");
+    if (cf && isValidIp(cf)) return cf;
+  }
+  // Vercel sets this one; the client can't forge it.
   const vercel = headers.get("x-vercel-forwarded-for");
   if (vercel) {
     const first = vercel.split(",")[0]!.trim();

@@ -9,10 +9,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   accreditedCourse: { findUnique: vi.fn() },
   event: { findUnique: vi.fn() },
-  certWaitlistEntry: { upsert: vi.fn() },
+  certWaitlistEntry: { upsert: vi.fn(), count: vi.fn(async () => 0) },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
-vi.mock("next/headers", () => ({ headers: vi.fn(async () => ({ get: () => "10.0.0.1" })) }));
+const headerValues = vi.hoisted(() => ({ current: { "x-forwarded-for": "10.0.0.1" } as Record<string, string> }));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => ({ get: (name: string) => headerValues.current[name.toLowerCase()] ?? null })),
+}));
 
 import { joinCertWaitlist } from "@/lib/attend/cert-waitlist-actions";
 import { __resetRateLimit } from "@/lib/rate-limit";
@@ -28,6 +31,8 @@ function course(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  prismaMock.certWaitlistEntry.count.mockResolvedValue(0);
+  headerValues.current = { "x-forwarded-for": "10.0.0.1" };
   __resetRateLimit();
 });
 
@@ -79,6 +84,36 @@ describe("joinCertWaitlist", () => {
   it("rate-limits repeated sign-ups from one address", async () => {
     prismaMock.accreditedCourse.findUnique.mockResolvedValue(course());
     for (let i = 0; i < 5; i++) await joinCertWaitlist(COURSE_FORM);
+    await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "rate_limited" });
+  });
+});
+
+describe("joinCertWaitlist abuse limits", () => {
+  it("stops taking sign-ups once a company has 200 students waiting", async () => {
+    prismaMock.accreditedCourse.findUnique.mockResolvedValue(course());
+    prismaMock.certWaitlistEntry.count.mockResolvedValue(200);
+    await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "full" });
+    expect(prismaMock.certWaitlistEntry.count).toHaveBeenCalledWith({ where: { companyId: "c1", notifiedAt: null } });
+    expect(prismaMock.certWaitlistEntry.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not let a forged first X-Forwarded-For hop reset the rate limit", async () => {
+    prismaMock.accreditedCourse.findUnique.mockResolvedValue(course());
+    for (let i = 0; i < 5; i++) {
+      headerValues.current = { "x-forwarded-for": `203.0.113.${i}, 10.0.0.9` };
+      await joinCertWaitlist(COURSE_FORM);
+    }
+    headerValues.current = { "x-forwarded-for": "198.51.100.77, 10.0.0.9" };
+    await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "rate_limited" });
+  });
+
+  it("does not let a forged cf-connecting-ip reset the rate limit (no Cloudflare in front)", async () => {
+    prismaMock.accreditedCourse.findUnique.mockResolvedValue(course());
+    for (let i = 0; i < 5; i++) {
+      headerValues.current = { "cf-connecting-ip": `203.0.113.${i}`, "x-vercel-forwarded-for": "192.0.2.10" };
+      await joinCertWaitlist(COURSE_FORM);
+    }
+    headerValues.current = { "cf-connecting-ip": "198.51.100.77", "x-vercel-forwarded-for": "192.0.2.10" };
     await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "rate_limited" });
   });
 });
