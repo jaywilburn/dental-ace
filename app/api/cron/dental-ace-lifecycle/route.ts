@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email/send";
 import CourseExpiringEmail from "@/emails/course-expiring";
 import LowCertBalanceEmail from "@/emails/low-cert-balance";
 import CertBalanceExhaustedEmail from "@/emails/cert-balance-exhausted";
+import { sweepCertWaitlistsNow } from "@/lib/attend/cert-waitlist-live";
 import {
   daysUntil,
   dueCourseReminders,
@@ -17,6 +18,9 @@ import {
    - course-expiry reminders at 60 and 30 days (send-once per course+threshold)
    - cert-balance alerts: exhausted (==0) or low (<=threshold), rolling 7-day
      cooldown, mutually exclusive.
+   - certificate waitlist backstop: emails students waiting on a company whose
+     balance went back above 0 by a path that does not notify (the reconcile
+     script, SQL). Webhook and admin grants notify straight away.
 
   Auth: Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`. Reject any
   mismatch; with no secret set, allow only outside production (dev convenience).
@@ -172,5 +176,15 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, coursesReminded, lowBalance, exhausted });
+  // 3) Certificate waitlist backstop (lib/attend/cert-waitlist.ts). A failure
+  // here must not hide the counts above, so it is reported, not thrown.
+  let waitlist: Awaited<ReturnType<typeof sweepCertWaitlistsNow>> | { error: string };
+  try {
+    waitlist = await sweepCertWaitlistsNow();
+  } catch (err) {
+    console.error("[dental-ace-lifecycle] waitlist sweep failed", err);
+    waitlist = { error: err instanceof Error ? err.message : String(err) };
+  }
+
+  return NextResponse.json({ ok: true, coursesReminded, lowBalance, exhausted, waitlist });
 }

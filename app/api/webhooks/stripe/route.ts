@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import Stripe from "stripe";
 import { SubscriptionInterval, SubscriptionStatus } from "@prisma/client";
 import { isMockMode } from "@/lib/billing/checkout-mode";
 import { handleCheckoutCompleted } from "@/lib/billing/webhook-core";
+import { notifyCertWaitlistNow } from "@/lib/attend/cert-waitlist-live";
 import {
   syncProSubscription,
   cancelProSubscriptionBySubId,
@@ -243,6 +244,11 @@ export async function POST(request: NextRequest) {
             console.log(
               `[stripe-webhook] ${event.id} ${outcome.status}: ${skuId} x${quantity} -> company ${companyId}`,
             );
+            // Students turned away while the balance was 0 get their link now
+            // (lib/attend/cert-waitlist.ts). after(): never delays or fails the ack.
+            if (outcome.status === "applied" && outcome.sku.kind === "CERT_BUNDLE") {
+              after(() => notifyCertWaitlistNow(companyId));
+            }
             // Revshare AFTER the grant: the grant is idempotent, so a 500 here
             // makes Stripe redeliver and only the transfer is reattempted.
             const gross = session.amount_total ?? 0;

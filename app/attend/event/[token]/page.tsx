@@ -3,15 +3,20 @@ import { loadEventPageByToken, buildPublicForm, activeSurvey } from "@/lib/atten
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { EventAttendeeForm } from "@/components/attend/event-attendee-form";
 import { formatCeHours } from "@/lib/attend/format-ce-hours";
+import { after } from "next/server";
+import { CertWaitlistForm } from "@/components/attend/cert-waitlist-form";
+import { recordBlockedVisitNow } from "@/lib/attend/cert-waitlist-live";
 
 /*
   Public event attendee entry. Fails closed: invalid token, unapproved/expired
   event, or a company with no cert balance shows a notice and no form. The quiz
   is assembled and stripped of answers server-side (lib/attend/event-quiz.ts).
+  A zero balance also alerts the host and AADB (once a day, after the
+  response) and offers the certificate waitlist (lib/attend/cert-waitlist.ts).
 */
 export const dynamic = "force-dynamic";
 
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-md px-4 py-16 text-center">
       <p className="text-2xl font-bold tracking-tight">
@@ -21,6 +26,7 @@ function Notice({ title, body }: { title: string; body: string }) {
       <div className="mt-6 rounded-lg border border-border bg-white px-6 py-8">
         <h1 className="text-lg font-semibold text-navy">{title}</h1>
         <p className="mt-2 text-sm text-text-mid">{body}</p>
+        {children}
       </div>
       <p className="mt-6 text-xs text-text-muted">Questions? Contact info@dentalace.org</p>
     </main>
@@ -45,11 +51,20 @@ export default async function AttendEventPage({
     return <Notice title="Event expired" body="This event is no longer accepting certificate claims." />;
   }
   if (event.company.certBalance <= 0) {
+    const visit = {
+      companyId: event.companyId,
+      kind: "event" as const,
+      title: event.name,
+      idNumber: event.eventIdNumber ?? "Event",
+    };
+    after(() => recordBlockedVisitNow(visit));
     return (
       <Notice
         title="Certificates unavailable"
-        body="The event host has run out of certificate credits. Please contact them to continue."
-      />
+        body="The event host has no certificates available right now. We have let them know."
+      >
+        <CertWaitlistForm token={token} kind="event" />
+      </Notice>
     );
   }
 

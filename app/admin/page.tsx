@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { hasCertificateQuiz } from "@/lib/admin/course-quiz-status";
 import { draftLabel, parseDraftValues } from "@/lib/admin/course-add-rules";
 import { memberDisplayName } from "@/lib/admin/company-members";
+import { rankBlockedLinkCompanies, type BlockedLinkRow } from "@/lib/admin/blocked-links";
 
 /*
   AADB super-admin dashboard. Read-only platform stats. Company management and
@@ -13,6 +14,8 @@ import { memberDisplayName } from "@/lib/admin/company-members";
   Also surfaces active courses that cannot issue certificates for lack of a
   quiz, linking each company to its Courses section (Add quiz lives there),
   and every unfinished "Add approved course" draft, so none is forgotten.
+  First of all it lists providers whose live attendee links are turning
+  students away for lack of certificates (lib/admin/blocked-links.ts).
 */
 
 export default async function AdminDashboard() {
@@ -21,7 +24,7 @@ export default async function AdminDashboard() {
   const [
     companyCount, pendingApplications, certAgg, lowBalanceCount,
     totalUsers, staffUsers, dentalAceUsers, proUsers, verifyUsers, suspendedUsers, unverifiedUsers,
-    activeCourses, courseDrafts,
+    activeCourses, courseDrafts, blockedLinkRows,
   ] = await Promise.all([
     prisma.company.count(),
     prisma.courseApplication.count({ where: { status: "PENDING" } }),
@@ -50,6 +53,24 @@ export default async function AdminDashboard() {
         updatedBy: { select: { email: true, firstName: true, lastName: true } },
       },
     }),
+    // Zero-balance companies with live links; ranked + filtered in lib/admin/blocked-links.ts.
+    prisma.$queryRaw<BlockedLinkRow[]>`
+      select c.id, c.name,
+        (select count(*) from public.accredited_courses ac
+          where ac.company_id = c.id and ac.event_id is null and ac.superseded_at is null
+            and ac.retired_at is null and ac.expires_at > now())::int as "liveCourses",
+        (select count(*) from public.events e
+          where e.company_id = c.id and e.status = 'APPROVED' and e.expires_at > now())::int as "liveEvents",
+        (select count(*) from public.cert_waitlist_entries w
+          where w.company_id = c.id and w.notified_at is null)::int as "waiting",
+        (select count(*) from public.notification_log n
+          where n.company_id = c.id and n.kind = 'cert_link_blocked'
+            and n.sent_at > now() - interval '30 days')::int as "blockedDays",
+        (select max(n.sent_at) from public.notification_log n
+          where n.company_id = c.id and n.kind = 'cert_link_blocked') as "lastBlockedAt",
+        (select count(*) from public.users u where u.company_id = c.id)::int as "accountHolders"
+      from public.companies c
+      where c.cert_balance <= 0`,
   ]);
 
   const totalCerts = certAgg._sum.totalCertsIssued ?? 0;
@@ -71,10 +92,48 @@ export default async function AdminDashboard() {
   const missingQuizCourses = missingQuiz.reduce((n, c) => n + c.count, 0);
   const quizUrgent = missingQuiz.filter((c) => c.certBalance > 0);
   const quizLater = missingQuiz.filter((c) => c.certBalance <= 0);
+  const blockedLinks = rankBlockedLinkCompanies(blockedLinkRows);
+  const blockedWaiting = blockedLinks.reduce((n, c) => n + c.waiting, 0);
 
   return (
     <>
       <PageHeader title="Admin Dashboard" subtitle="AADB platform operations" />
+      {blockedLinks.length > 0 ? (
+        <section aria-labelledby="blocked-links-heading" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4">
+          <h2 id="blocked-links-heading" className="text-balance text-[13px] font-semibold text-red-900 tabular-nums">
+            {blockedLinks.length} provider{blockedLinks.length === 1 ? "'s" : "s'"} links are turning attendees away
+            {blockedWaiting > 0 ? ` · ${blockedWaiting} student${blockedWaiting === 1 ? "" : "s"} waiting` : ""}
+          </h2>
+          <p className="mt-1 max-w-prose text-pretty text-[12px] text-red-800">
+            These providers have live course or event links but no certificates, so every attendee who opens one sees
+            &ldquo;Certificates unavailable&rdquo;. Attendees can leave their email, and they are sent the link as soon as
+            the provider buys certificates or you grant some on the company page.
+          </p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {blockedLinks.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/admin/companies/${c.id}`}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-red-200 bg-white px-3 py-2 text-[12px] hover:bg-red-100"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-navy">{c.name}</span>
+                    <span className="block text-[11px] text-text-muted tabular-nums">
+                      {c.liveLinks} live link{c.liveLinks === 1 ? "" : "s"}
+                      {c.waiting > 0 ? ` · ${c.waiting} waiting` : ""}
+                      {c.blockedDays > 0
+                        ? ` · turned away on ${c.blockedDays} day${c.blockedDays === 1 ? "" : "s"} (30d)`
+                        : ""}
+                      {c.accountHolders === 0 ? " · no account holder" : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold text-ace-dark" aria-hidden="true">Open &rarr;</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {missingQuizCourses > 0 ? (
         <section aria-labelledby="missing-quiz-heading" className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <h2 id="missing-quiz-heading" className="text-balance text-[13px] font-semibold text-amber-900 tabular-nums">
