@@ -69,6 +69,11 @@ export function CertWaitlistForm({ token, kind }: { token: string; kind: "course
       {result?.status === "closed" ? (
         <p role="alert" className="text-xs text-red-600">This link is no longer accepting certificate claims.</p>
       ) : null}
+      {result?.status === "full" ? (
+        <p role="alert" className="text-xs text-red-600">
+          The waiting list for this provider is full. Please contact the course provider directly.
+        </p>
+      ) : null}
       {result?.status === "rate_limited" ? (
         <p role="alert" className="text-xs text-red-600">Too many tries. Please wait a few minutes and try again.</p>
       ) : null}

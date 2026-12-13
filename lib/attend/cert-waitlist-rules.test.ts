@@ -102,3 +102,23 @@ describe("mergeRecipients", () => {
     expect(mergeRecipients([], ["info@dentalace.org"])).toEqual(["info@dentalace.org"]);
   });
 });
+
+describe("parseWaitlistForm name hardening", () => {
+  const base = { token: TOKEN, kind: "course", attendeeEmail: "jane@example.com" };
+
+  it("accepts real names with accents, apostrophes, hyphens and credentials", () => {
+    for (const name of ["Elisha Allred, RDH", "José O'Neil-Smith", "Dr. Zoë Ann St. Clair", "Nguyễn Văn An"]) {
+      expect(parseWaitlistForm({ ...base, attendeeName: name }).ok).toBe(true);
+    }
+  });
+
+  it("refuses a name carrying a link or other markup, since it is echoed in our email", () => {
+    for (const name of ["Visit https://evil.example", "www.evil.example now", "evil.example/login", "<b>Jane</b>", "Jane @ evil"]) {
+      expect(parseWaitlistForm({ ...base, attendeeName: name }).ok).toBe(false);
+    }
+  });
+
+  it("caps the name at 100 characters", () => {
+    expect(parseWaitlistForm({ ...base, attendeeName: "A".repeat(101) }).ok).toBe(false);
+  });
+});

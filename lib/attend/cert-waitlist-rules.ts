@@ -24,10 +24,22 @@ export function blockedAlertKey(companyId: string, now: Date) {
   };
 }
 
+// The name is echoed in the email we send to the address given, and anyone can
+// submit this public form, so it must not be able to carry a link: letters
+// (any script), spaces, apostrophes, hyphens, periods and commas only, and no
+// domain-shaped run ("evil.example", "www.x"). Initials like "J.R." still pass.
+const NAME_CHARS = /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2019.,-]*$/u;
+const DOMAIN_LIKE = /[\p{L}\p{N}-]{2,}\.[\p{L}]{2,}/u;
+
 export const waitlistFormSchema = z.object({
   token: z.guid(),
   kind: z.enum(["course", "event"]),
-  attendeeName: z.string().trim().min(2, "Please enter your full name").max(200, "Name is too long"),
+  attendeeName: z
+    .string()
+    .trim()
+    .min(2, "Please enter your full name")
+    .max(100, "Name is too long")
+    .refine((n) => NAME_CHARS.test(n) && !DOMAIN_LIKE.test(n), "Please enter just your name"),
   attendeeEmail: attendeeEmailSchema.transform((e) => e.toLowerCase()),
 });
 
