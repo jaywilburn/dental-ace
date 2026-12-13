@@ -106,4 +106,14 @@ describe("joinCertWaitlist abuse limits", () => {
     headerValues.current = { "x-forwarded-for": "198.51.100.77, 10.0.0.9" };
     await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "rate_limited" });
   });
+
+  it("does not let a forged cf-connecting-ip reset the rate limit (no Cloudflare in front)", async () => {
+    prismaMock.accreditedCourse.findUnique.mockResolvedValue(course());
+    for (let i = 0; i < 5; i++) {
+      headerValues.current = { "cf-connecting-ip": `203.0.113.${i}`, "x-vercel-forwarded-for": "192.0.2.10" };
+      await joinCertWaitlist(COURSE_FORM);
+    }
+    headerValues.current = { "cf-connecting-ip": "198.51.100.77", "x-vercel-forwarded-for": "192.0.2.10" };
+    await expect(joinCertWaitlist(COURSE_FORM)).resolves.toEqual({ status: "rate_limited" });
+  });
 });
