@@ -4,6 +4,8 @@ import { SubscriptionInterval, SubscriptionStatus } from "@prisma/client";
 import { isMockMode } from "@/lib/billing/checkout-mode";
 import { handleCheckoutCompleted } from "@/lib/billing/webhook-core";
 import { notifyCertWaitlistNow } from "@/lib/attend/cert-waitlist-live";
+import { prisma } from "@/lib/prisma";
+import { proPaymentFromInvoice, recordProPayment, type ProInvoiceLike } from "@/lib/billing/pro-payments";
 import {
   syncProSubscription,
   cancelProSubscriptionBySubId,
@@ -22,9 +24,10 @@ import {
   - checkout.session.completed (mode "subscription") → activate ProTrack Pro.
   - checkout.session.completed (mode "payment")      → company one-time SKU
                                                        + revshare transfer.
-  - invoice.payment_succeeded                        → revshare transfer for
-                                                       Pro sub payments
-                                                       (initial + renewals).
+  - invoice.payment_succeeded                        → record the Pro payment
+                                                       (pro_payments) + revshare
+                                                       transfer (initial +
+                                                       renewals).
   - customer.subscription.updated                    → sync Pro status/period.
   - customer.subscription.deleted                    → downgrade to Free.
 
@@ -307,9 +310,17 @@ export async function POST(request: NextRequest) {
       // ProTrack Pro subscription revenue: the initial payment and every
       // renewal each produce one paid invoice, so this single handler covers
       // the whole subscription stream without double-counting the checkout.
-      const invoice = event.data.object as unknown as StripeInvoiceLike;
+      const invoice = event.data.object as unknown as StripeInvoiceLike & ProInvoiceLike;
       const gross = invoice.amount_paid ?? 0;
       if (gross <= 0) break;
+      // Record the payment for /admin/protrack-pro BEFORE the transfer, so a
+      // transfer failure (500, Stripe redelivers) never loses it. Idempotent on
+      // the invoice id, so the redelivery does not count it twice. A DB error
+      // here also returns 500 and is retried. Only subscription invoices count
+      // as Pro revenue; a manual Dashboard invoice still gets its transfer below
+      // (all platform revenue is shared) but is not added to the Pro figures.
+      const proPayment = proPaymentFromInvoice(invoice, event.created);
+      if (proPayment.stripeSubscriptionId) await recordProPayment(prisma, proPayment);
       const chargeId = await invoiceChargeId(stripe, invoice);
       if (!chargeId) {
         console.error(

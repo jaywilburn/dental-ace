@@ -33,7 +33,7 @@ export function QuizFields({
         <p className="leading-relaxed">
           Q1 and Q2 must be True/False. Q3, Q4, and Q5 must be 4-answer multiple
           choice with exactly one correct answer marked. Pass threshold: 3 of 5
-          correct. 1 retake allowed.
+          correct. 2 retakes allowed (3 attempts in total).
         </p>
       </div>
       {/* Quiz-level refinements (the TF/MC ordering rules) belong to no field. */}

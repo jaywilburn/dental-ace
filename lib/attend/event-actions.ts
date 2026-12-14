@@ -16,9 +16,11 @@ import {
 } from "@/lib/events/survey-schemas";
 import { scoreEventQuiz, creditSessions } from "@/lib/attend/event-scoring";
 import { decideAttempt } from "@/lib/attend/lockout";
+import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { issueEventCertificateTx } from "@/lib/attend/event-issue";
 import { CertBalanceExhaustedError } from "@/lib/attend/issue";
 import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
 import { appBaseUrl } from "@/lib/app-url";
 import { renderEventCertificatePdf } from "@/lib/pdf/event-certificate";
 import { uploadToStorage } from "@/lib/storage";
@@ -55,7 +57,7 @@ export type EventAttendResult =
   // result screen lists so a mistyped attendance code is visible. Empty for
   // full-attendance types.
   | { status: "passed"; certificateId: string; creditedSessionIds: string[] }
-  | { status: "failed"; correct: boolean[]; canRetake: boolean }
+  | { status: "failed"; correct: boolean[]; canRetake: boolean; retakesLeft: number }
   | { status: "locked_out" }
   | { status: "already_certified" }
   | { status: "rate_limited"; retryAfterMs: number }
@@ -83,7 +85,7 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
   const certFormat = sub.courseFormat ?? "LIVE In Person";
 
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const ip = rateLimitKeyFromHeaders(h as unknown as Headers);
   const limit = rateLimit(`attend-event:${ip}:${sub.token}`, { limit: 5, windowMs: 10 * 60 * 1000 });
   if (!limit.ok) return { status: "rate_limited", retryAfterMs: limit.retryAfterMs };
 
@@ -192,7 +194,22 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
         ...(surveyResponses ? { surveyResponses } : {}),
       },
     });
-    return { status: "failed", correct: scored.correct, canRetake: !decision.isFinalAttempt };
+    if (decision.isFinalAttempt) {
+      await notifyAttendeeLockedOut({
+        kind: "event",
+        title: event.name,
+        idNumber: event.eventIdNumber ?? "ACE-EVT",
+        companyName: event.company.name,
+        attendeeName: sub.attendeeName,
+        attendeeEmail: email,
+      });
+    }
+    return {
+      status: "failed",
+      correct: scored.correct,
+      canRetake: !decision.isFinalAttempt,
+      retakesLeft: decision.retakesLeftIfFailed,
+    };
   }
 
   // PASS — issue under a FOR UPDATE lock on the company row.
@@ -264,6 +281,7 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
       // (event-issue.ts / the FAIL path above): the attendee's chosen format.
       deliveryMethod: certFormat,
       licenseNumber: sub.licenseNumber ?? null,
+      companyName: event.company.name,
     });
   } catch (err) {
     console.error("[submitEventAttendance] cert PDF render failed", err);

@@ -6,6 +6,7 @@ import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { ErrorSummary, FieldError, toDisplayErrors } from "@/components/attend/form-errors";
 import { EmailField } from "@/components/attend/email-field";
+import { ATTEMPTS_NOTICE, lockedOutText, retakesLeftText } from "@/lib/attend/lockout";
 
 type CourseFormat = (typeof COURSE_FORMATS)[number];
 
@@ -311,6 +312,7 @@ export function AttendeeForm({
 
       {step === 2 && (
         <section className="space-y-5">
+          <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-slate-700">{ATTEMPTS_NOTICE}</p>
           {quiz.map((q, i) => (
             <fieldset key={i} className="space-y-2">
               <legend className="text-sm font-medium text-slate-900">{i + 1}. {q.question}</legend>
@@ -367,7 +369,7 @@ function ResultView({ result, quiz, onRetake }: { result: AttendResult; quiz: Pu
     case "failed":
       return (
         <div className="space-y-4">
-          <Banner tone="warn" title="Not passed yet" body={result.canRetake ? "You can retake the quiz once." : "You have used all attempts for this course."} />
+          <Banner tone="warn" title="Not passed yet" body={result.canRetake ? retakesLeftText(result.retakesLeft) : lockedOutText("course")} />
           {result.correctAnswers && (
             <div className="space-y-2 rounded-md border border-border bg-surface p-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">Correct answers</p>
@@ -394,7 +396,7 @@ function ResultView({ result, quiz, onRetake }: { result: AttendResult; quiz: Pu
         <Banner
           tone="warn"
           title="No attempts remaining"
-          body="You have used all attempts for this course. If you need another attempt, contact the course provider."
+          body={lockedOutText("course")}
         />
       );
     case "balance_exhausted":

@@ -52,8 +52,9 @@ function row(p: Partial<AttemptRow> & { at: string }): AttemptRow {
 }
 
 describe("lockedOutAttendees", () => {
-  it("lists an identity with two failures and no pass, newest name and time", () => {
+  it("lists an identity with three failures and no pass, newest name and time", () => {
     const out = lockedOutAttendees([
+      row({ at: "2026-10-02T22:00:10Z" }),
       row({ at: "2026-10-02T22:00:41Z", attendeeName: "amy w" }),
       row({ at: "2026-10-02T22:01:05Z", attendeeEmail: "AMY@example.com" }),
     ]);
@@ -63,14 +64,16 @@ describe("lockedOutAttendees", () => {
         targetId: EVENT,
         attendeeEmail: "amy@example.com",
         attendeeName: "Amy Winter",
-        failedCount: 2,
+        failedCount: 3,
         lastAttemptAt: new Date("2026-10-02T22:01:05Z"),
       },
     ]);
   });
 
-  it("leaves out one failure, and anyone who passed", () => {
-    expect(lockedOutAttendees([row({ at: "2026-10-02T22:00:00Z" })])).toEqual([]);
+  it("leaves out two failures, and anyone who passed", () => {
+    expect(
+      lockedOutAttendees([row({ at: "2026-10-02T22:00:00Z" }), row({ at: "2026-10-02T22:00:30Z" })]),
+    ).toEqual([]);
     expect(
       lockedOutAttendees([
         row({ at: "2026-10-02T22:00:00Z" }),
@@ -82,8 +85,10 @@ describe("lockedOutAttendees", () => {
 
   it("keeps the same email on a course and an event apart, newest lockout first", () => {
     const out = lockedOutAttendees([
+      row({ at: "2026-07-01T09:59:00Z", eventId: null, courseId: COURSE }),
       row({ at: "2026-07-01T10:00:00Z", eventId: null, courseId: COURSE }),
       row({ at: "2026-07-01T10:01:00Z", eventId: null, courseId: COURSE }),
+      row({ at: "2026-10-02T21:59:00Z" }),
       row({ at: "2026-10-02T22:00:00Z" }),
       row({ at: "2026-10-02T22:01:00Z" }),
     ]);
