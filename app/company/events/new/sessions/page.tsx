@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventType } from "@prisma/client";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormErrorBanner } from "@/components/application-form/form-controls";
 import { requireDentalAce } from "@/lib/auth/session";
 import { ensureEventDraft, getEventDraft } from "@/lib/events/event-actions";
@@ -74,7 +74,7 @@ export default async function EventSessionsPage({
 
     return (
       <>
-        <PageHeader title="New Event" subtitle="Step 3 of 4 — Sessions" />
+        <PageHeader title="New Event" subtitle="Step 3 of 4: Sessions" />
         {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
         {lowCredits}
 
@@ -171,7 +171,7 @@ export default async function EventSessionsPage({
             <span className="text-[11px] text-text-muted">
               {inline.length === 0
                 ? "Add at least one session to continue."
-                : `${completeCount}/${inline.length} sessions complete — finish each to continue.`}
+                : `${completeCount}/${inline.length} sessions complete. Finish each to continue.`}
             </span>
           )}
         </div>
@@ -185,7 +185,7 @@ export default async function EventSessionsPage({
 
   return (
     <>
-      <PageHeader title="New Event" subtitle="Step 3 of 4 — Sessions" />
+      <PageHeader title="New Event" subtitle="Step 3 of 4: Sessions" />
       {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
       {lowCredits}
 
@@ -277,7 +277,7 @@ export default async function EventSessionsPage({
           <span className="text-[11px] text-text-muted">
             {sessions.length === 0
               ? "Add at least one session to continue."
-              : `${completeCount}/${sessions.length} sessions complete — finish each to continue.`}
+              : `${completeCount}/${sessions.length} sessions complete. Finish each to continue.`}
           </span>
         )}
       </div>

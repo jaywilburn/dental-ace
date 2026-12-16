@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { applicationDataReadSchema } from "@/lib/forms/application/schemas";
@@ -70,20 +70,15 @@ export default async function ReviewerApplicationPage({
           title="Application Review"
           subtitle={`${app.company.name} · ${adminAdded ? "Added by an admin" : "Migrated course"}`}
           action={
-            <Link
-              href="/reviewer"
-              className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-navy hover:bg-surface"
-            >
-              ← Back to queue
-            </Link>
+            <Link href="/reviewer" className="btn">Back to queue</Link>
           }
         />
         <div className="max-w-2xl space-y-5">
-          <div className="rounded-md border border-border bg-surface p-4">
-            <p className="text-[12px] font-semibold text-navy">
+          <div className="panel">
+            <h2 className="panel-heading" style={{ marginBottom: 6 }}>
               {adminAdded ? "Added by an admin" : "Migrated course"}
-            </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-text-mid">
+            </h2>
+            <p className="field-hint">
               {adminAdded
                 ? "This course was approved for CE outside DentalACE One and added by an admin. Its application is not on file, so there is no application to review. The course record below shows the details entered when it was added."
                 : "This course was migrated from the previous ACE records system. The original application predates DentalACE One and is not on file, so there is no application to review. The course record below shows the imported data."}
@@ -114,15 +109,10 @@ export default async function ReviewerApplicationPage({
           title="Application Review"
           subtitle={`${app.company.name} · Application data is malformed`}
         />
-        <pre className="rounded-md border border-red-300 bg-red-50 p-4 text-xs text-red-700">
+        <pre className="banner banner-error mono" style={{ whiteSpace: "pre-wrap" }}>
           {parsed.error.message}
         </pre>
-        <Link
-          href="/reviewer"
-          className="mt-4 inline-block rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy"
-        >
-          ← Back to queue
-        </Link>
+        <Link href="/reviewer" className="btn">Back to queue</Link>
       </>
     );
   }
@@ -143,41 +133,33 @@ export default async function ReviewerApplicationPage({
         title="Application Review"
         subtitle={`${data.courseTitle} · ${app.company.name} · All ${countFields(data)} fields displayed`}
         action={
-          <Link
-            href="/reviewer"
-            className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-navy hover:bg-surface"
-          >
-            ← Back to queue
-          </Link>
+          <Link href="/reviewer" className="btn">Back to queue</Link>
         }
       />
 
       {ok === "reopened" ? (
-        <div
-          role="status"
-          className="mb-4 rounded-md border border-green-300 bg-green-50 px-4 py-2.5 text-[12px] text-green-800"
-        >
+        <div role="status" className="banner banner-ok">
           This application is back in the review queue and the provider has been
           notified.
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
+      <div className="page-wide grid gap-5 lg:grid-cols-[2fr_1fr]">
         <div className="space-y-5">
           <DetailSection title="Organization & Contact" rows={organizationRows(data)} />
 
           <DetailSection
-            title="Section A — Course Information (Fields 1-12)"
+            title="Section A: Course Information (Fields 1-12)"
             rows={courseInfoRows(data)}
           />
 
           <DetailSection
-            title="Section B — Course Creator (Fields 13-20)"
+            title="Section B: Course Creator (Fields 13-20)"
             rows={creatorRows(data)}
           />
 
           <DetailSection
-            title="Section C — Presenters (Fields 21-28)"
+            title="Section C: Presenters (Fields 21-28)"
             rows={presenterRows(data)}
           />
 
@@ -188,74 +170,68 @@ export default async function ReviewerApplicationPage({
           <QuizPreviewCard title="Quiz Preview (Fields 29-32)" quiz={data.quiz} />
 
           {app.status === "PENDING" ? (
-            <div className="space-y-3">
+            <div className="detail-stack">
               <CommitteeNotice error={error} />
               <CommitteePanel approvals={approvals} tally={tally} viewerCanVote={viewerCanVote} />
               {error === "reason_required" ? (
-                <p className="rounded-md border border-red-300 bg-red-50 p-2 text-[11px] text-red-700">
+                <p className="banner banner-error" style={{ marginBottom: 0 }}>
                   Rejection requires reviewer notes of at least 10 characters.
                 </p>
               ) : null}
               {!viewerCanVote ? null : myApproval ? (
-                <div className="rounded-lg border border-emerald-400 bg-emerald-50/40 p-4 text-[12px] text-emerald-800">
-                  <p className="font-semibold">
-                    ✓ You approved this on{" "}
+                <div className="panel vote-done">
+                  <p className="panel-heading" style={{ marginBottom: 4 }}>
+                    You approved this on{" "}
                     {myApproval.createdAt.toLocaleDateString("en-US", {
                       month: "long",
                       day: "numeric",
                       year: "numeric",
                     })}
                   </p>
-                  <p className="mt-1 text-pretty">
+                  <p className="field-hint">
                     It needs {tally.remaining} more committee approval
                     {tally.remaining === 1 ? "" : "s"}. You can still reject it below.
                   </p>
                 </div>
               ) : (
-              <form action={approveApplication} className="space-y-2 rounded-lg border border-emerald-400 bg-emerald-50/40 p-4">
+              <form action={approveApplication} className="panel decision-form">
                 <input type="hidden" name="applicationId" value={app.id} />
-                <label className="block text-[11px] font-semibold text-text-mid">
+                <label className="field-label">
                   Reviewer notes (internal)
+                  <textarea
+                    name="reviewerNotes"
+                    defaultValue="Course materials are thorough. Objectives clearly meet AADB guidelines. Approve."
+                    rows={3}
+                  />
                 </label>
-                <textarea
-                  name="reviewerNotes"
-                  defaultValue="Course materials are thorough. Objectives clearly meet AADB guidelines. Approve."
-                  className="min-h-[80px] w-full rounded-md border border-border bg-white px-3 py-2 text-[12px] text-navy"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-md bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-emerald-700"
-                >
+                <button type="submit" className="btn btn-approve decision-btn">
                   {approveLabel(tally, "course")}
                 </button>
               </form>
               )}
 
               {viewerCanVote ? (
-              <form action={rejectApplication} className="space-y-2 rounded-lg border border-red-300 bg-red-50/40 p-4">
+              <form action={rejectApplication} className="panel decision-form">
                 <input type="hidden" name="applicationId" value={app.id} />
-                <label className="block text-[11px] font-semibold text-text-mid">
+                <label className="field-label">
                   Rejection reason (sent to company)
+                  <textarea
+                    name="reason"
+                    required
+                    minLength={10}
+                    rows={3}
+                    placeholder="Explain why this application doesn't meet AADB accreditation standards."
+                  />
                 </label>
-                <textarea
-                  name="reason"
-                  required
-                  minLength={10}
-                  placeholder="Explain why this application doesn't meet AADB accreditation standards."
-                  className="min-h-[80px] w-full rounded-md border border-border bg-white px-3 py-2 text-[12px] text-navy"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-md bg-red-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-red-700"
-                >
-                  ✕ Reject
+                <button type="submit" className="btn btn-critical decision-btn">
+                  Reject
                 </button>
               </form>
               ) : null}
 
-              <div className="rounded-md border border-ace bg-ace-bg p-3 text-[11px] text-ace-dark">
-                <p className="font-semibold">On the third approval</p>
-                <p className="leading-relaxed">
+              <div className="sidebar-callout">
+                <p className="callout-title">On the third approval</p>
+                <p>
                   Course ID generated (ACE-YYYY-#####). QR code and approval letter PDF
                   generated, uploaded to Storage, and emailed to the company. Earlier
                   approvals keep it in the queue for the rest of the committee.
@@ -263,41 +239,42 @@ export default async function ReviewerApplicationPage({
               </div>
             </div>
           ) : (
-            <div className="rounded-md border border-border bg-white p-4 text-[12px]">
-              <p className="mb-1 font-semibold text-navy">
-                Already {app.status.toLowerCase()}
-              </p>
+            <div className="panel">
+              <div className="panel-heading-row" style={{ marginBottom: 8 }}>
+                <h2 className="panel-heading">Decision</h2>
+                <span className={app.status === "REJECTED" ? "tag-rejected" : app.status === "APPROVED" ? "tag-approved" : "tag-pending"}>
+                  Already {app.status.toLowerCase()}
+                </span>
+              </div>
               {app.status === "REJECTED" ? (
-                <form action={reopenApplication} className="mt-3 space-y-2 border-t border-border pt-3">
+                <form action={reopenApplication} className="inset" style={{ marginTop: 0, marginBottom: 12 }}>
                   <input type="hidden" name="applicationId" value={app.id} />
-                  <label className="block text-[11px] font-semibold text-text-mid">
+                  <label className="field-label">
                     Reopen for review (reason recorded in the audit log, not sent
                     to the provider)
+                    <textarea
+                      name="reason"
+                      required
+                      minLength={10}
+                      rows={2}
+                      placeholder="e.g. Rejected in error; the application was complete."
+                    />
                   </label>
-                  <textarea
-                    name="reason"
-                    required
-                    minLength={10}
-                    rows={2}
-                    className="w-full rounded-md border border-border px-3 py-2 text-[12px] text-navy outline-none focus:border-ace focus:ring-2 focus:ring-ace/30"
-                    placeholder="e.g. Rejected in error; the application was complete."
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-                  >
-                    Reopen for review
-                  </button>
+                  <div>
+                    <button type="submit" className="btn btn-primary">
+                      Reopen for review
+                    </button>
+                  </div>
                 </form>
               ) : null}
-              <p className="text-text-mid">
+              <p className="field-hint">
                 Reviewed{" "}
                 {app.reviewedAt?.toLocaleDateString("en-US", {
                   month: "long",
                   day: "numeric",
                   year: "numeric",
                 })}
-                . Notes: {app.reviewerNotes ?? "—"}
+                . Notes: {app.reviewerNotes ?? "None"}
               </p>
             </div>
           )}

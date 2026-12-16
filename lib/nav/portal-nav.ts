@@ -14,8 +14,15 @@ export type NavItem = {
   // External/static assets (e.g. a downloadable PDF) open in a new tab via a
   // plain anchor instead of client-side <Link> navigation.
   external?: boolean;
-  /** Console shell only (admin, Verify): which count to show as a badge. */
+  /** Which count the console shell shows as a badge beside this item. */
   badgeKey?: NavBadgeKey;
+  /**
+   * Let a portal's first item also claim the pages below it. The first item
+   * normally matches only its own URL so an unlisted page does not light up the
+   * dashboard; the review queue opts in because /reviewer/{id} and
+   * /reviewer/events/{id} are its detail pages.
+   */
+  matchChildren?: boolean;
 };
 
 /** Counts the console shell can show beside a nav item (loadNavCounts / loadBoardNavCounts). */
@@ -25,7 +32,8 @@ export type NavBadgeKey =
   | "blockedLinks"
   | "newLeads"
   | "openDeficiencies"
-  | "noticesToSend";
+  | "noticesToSend"
+  | "reviewWaiting";
 export type NavCounts = Partial<Record<NavBadgeKey, number>>;
 
 export type NavSection = {
@@ -34,42 +42,53 @@ export type NavSection = {
 };
 
 export const portalNav: Record<PortalArea, NavSection[]> = {
+  // DentalACE provider and reviewer areas: console shell, gold admin look
+  // (components/console/console-shell.tsx, products "company" / "reviewer").
+  // Every group is labeled and every label is Title Case and short enough to fit
+  // on one line, matching the admin sidebar. The worksheet PDF sits in its own
+  // Resources group so the one link that leaves the app is set apart.
   company: [
     {
-      label: "My Account",
+      label: "Accreditation",
       items: [
-        { label: "Dashboard", href: "/company", icon: "📊" },
-        { label: "New Application", href: "/company/applications/new", icon: "📝" },
-        {
-          label: "Downloadable Application Worksheet",
-          href: "/application-overview.pdf",
-          icon: "📄",
-          external: true,
-        },
-        { label: "My Courses", href: "/company/courses", icon: "🎓" },
-        { label: "Certificate Log", href: "/company/certificates", icon: "📜" },
-        { label: "Events", href: "/company/events", icon: "⭐" },
+        { label: "Dashboard", href: "/company", icon: "" },
+        { label: "New Application", href: "/company/applications/new", icon: "" },
+        { label: "My Courses", href: "/company/courses", icon: "" },
+        { label: "Events", href: "/company/events", icon: "" },
+        { label: "Certificate Log", href: "/company/certificates", icon: "" },
       ],
     },
     {
       label: "Billing",
       items: [
-        { label: "Buy App Credits", href: "/company/buy/credits", icon: "🪙" },
-        { label: "Buy Cert Bundles", href: "/company/buy/certs", icon: "🛒" },
-        { label: "Billing History", href: "/company/billing", icon: "💳" },
+        { label: "Buy Credits", href: "/company/buy/credits", icon: "" },
+        { label: "Buy Certificates", href: "/company/buy/certs", icon: "" },
+        { label: "Billing History", href: "/company/billing", icon: "" },
+      ],
+    },
+    {
+      label: "Resources",
+      items: [
+        {
+          label: "Application Worksheet",
+          href: "/application-overview.pdf",
+          icon: "",
+          external: true,
+        },
       ],
     },
   ],
   reviewer: [
     {
+      label: "Accreditation",
       items: [
-        { label: "Review Queue", href: "/reviewer", icon: "📋" },
-        { label: "Approved", href: "/reviewer/approved", icon: "✅" },
-        { label: "Rejected", href: "/reviewer/rejected", icon: "❌" },
+        { label: "Review Queue", href: "/reviewer", icon: "", badgeKey: "reviewWaiting", matchChildren: true },
+        { label: "Approved", href: "/reviewer/approved", icon: "" },
+        { label: "Rejected", href: "/reviewer/rejected", icon: "" },
       ],
     },
   ],
-  // Admin. Rendered by components/console/console-shell.tsx (not PortalShell);
+  // Admin. Rendered by components/console/console-shell.tsx;
   // icons are unused there. badgeKey names a count from loadNavCounts
   // (lib/admin/attention.ts) shown beside the item when it is above zero.
   admin: [

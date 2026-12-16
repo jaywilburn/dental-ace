@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
 import { FormNav } from "@/components/application-form/form-controls";
 import { StepErrors } from "@/components/application-form/field-errors";
@@ -34,7 +34,7 @@ export default async function ApplicationCourseInfoPage({
     <>
       <PageHeader
         title="Course Application"
-        subtitle="Step 2 of 6 — Course Information"
+        subtitle="Step 2 of 6: Course Information"
         action={
           <span className="rounded-full bg-ace-bg px-2.5 py-1 text-[10px] font-bold text-ace-dark">
             {totalCredits.applicationCredits} Credits Available

@@ -8,17 +8,16 @@ import {
 import { ConsoleSearch, type ConsoleSearchConfig } from "@/components/console/console-search";
 
 /*
-  Console shell for the AADB admin area and the Verify board portal: navy
-  sidebar with count badges, top bar with breadcrumb + global search, main
-  column. Styles: app/portal-ui.css (scoped under .pui). `product` picks the
-  accent: admin keeps the gold brand details; "verify" (blue) and "protrack"
-  (teal) show the product line, the user's second line and the Switch product
-  footer. ProTrack builds on the Verify layer and only swaps the colors.
-
-  The company and reviewer portals keep PortalShell unchanged.
+  Console shell for every signed-in area: admin, reviewer, the DentalACE
+  provider (company) portal, Verify (/board) and ProTrack. Navy sidebar with
+  count badges, top bar with breadcrumb + search, main column. Styles:
+  app/portal-ui.css (scoped under .pui). `product` picks the accent: admin,
+  reviewer and company keep the gold DentalACE details; "verify" (blue) and
+  "protrack" (teal) add the product line. ProTrack builds on the Verify layer
+  and only swaps the colors.
 */
 
-export type ConsoleProduct = "admin" | "verify" | "protrack";
+export type ConsoleProduct = "admin" | "reviewer" | "company" | "verify" | "protrack";
 
 function BrandRow() {
   return (
@@ -34,10 +33,27 @@ function BrandRow() {
   );
 }
 
-const PRODUCT_LABEL: Record<ConsoleProduct, string | null> = { admin: null, verify: "Verify", protrack: "ProTrack" };
+const PRODUCT_LABEL: Record<ConsoleProduct, string | null> = {
+  admin: null,
+  reviewer: null,
+  company: null,
+  verify: "Verify",
+  protrack: "ProTrack",
+};
+
+/** Breadcrumb lead when the matched nav group has no label. */
+const BREADCRUMB_FALLBACK: Record<ConsoleProduct, string> = {
+  admin: "Admin",
+  reviewer: "Accreditation",
+  company: "DentalACE",
+  verify: "Verify",
+  protrack: "ProTrack",
+};
 
 const PRODUCT_CLASS: Record<ConsoleProduct, string> = {
   admin: "pui pui-frame",
+  reviewer: "pui pui-frame",
+  company: "pui pui-frame",
   verify: "pui pui-verify pui-frame",
   protrack: "pui pui-verify pui-protrack pui-frame",
 };
@@ -51,6 +67,7 @@ export function ConsoleShell({
   initials,
   search,
   topBarExtra,
+  sidebarNote,
   switchLinks,
   homeHref,
   children,
@@ -66,6 +83,8 @@ export function ConsoleShell({
   search?: ConsoleSearchConfig;
   /** Shown at the right of the top bar instead of search (the plan tag on ProTrack). */
   topBarExtra?: React.ReactNode;
+  /** Small note under the nav (the committee rule, for reviewers). */
+  sidebarNote?: React.ReactNode;
   switchLinks?: NavItem[];
   homeHref?: string;
   children: React.ReactNode;
@@ -110,13 +129,14 @@ export function ConsoleShell({
             </div>
           )}
           <ConsoleNavGroups nav={nav} counts={counts} />
+          {sidebarNote ? <div className="sidebar-note">{sidebarNote}</div> : null}
         </div>
         <ConsoleSidebarFoot switchLinks={switchLinks} homeHref={homeHref} />
       </aside>
 
       <div className="main-area">
         <div className="top-bar">
-          <ConsoleBreadcrumb nav={nav} fallback={productLabel ?? "Admin"} />
+          <ConsoleBreadcrumb nav={nav} fallback={BREADCRUMB_FALLBACK[product]} />
           {search ? <ConsoleSearch {...search} /> : topBarExtra ?? null}
         </div>
         <main className="main-column">{children}</main>

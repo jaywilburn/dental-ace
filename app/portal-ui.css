@@ -1662,6 +1662,11 @@
   --accent: var(--navy);
   --accent-hover: var(--navy-hover);
   --accent-light: var(--gold);
+  /* Neutral defaults for secondary buttons and soft accents; ProTrack's
+     teal layer overrides them. */
+  --accent-soft: var(--btn-bg);
+  --accent-border: var(--border);
+  --accent-text: var(--ink-heading);
   --ok-text: #1E6049;
   --ok-bg: #E9F7F1;
   --ok-border: #9AD4BC;
@@ -2235,4 +2240,644 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pui .step-item { opacity: 1; transform: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Reviewer + company (DentalACE provider) layer, from the Juice review-queue
+   and company-dashboard directions. Gold admin look; these add the pieces
+   those screens introduced: the sidebar committee note, the filter bar, panel
+   counts, format and decision tags, the wait column, the onboarding banner and
+   activity amounts.
+   --------------------------------------------------------------------------- */
+
+.pui .sidebar-note {
+  margin-top: 24px;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ink-placeholder);
+}
+
+.pui .sidebar-note strong {
+  display: block;
+  font-family: var(--pui-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: var(--gold);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+/* Filter bar (review queue, lists) */
+.pui .filter-bar {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pui .filter-input-wrap {
+  flex: 1 1 240px;
+  height: 34px;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-placeholder);
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.pui .filter-input-wrap:focus-within {
+  border-color: var(--med-border);
+  background-color: #FFFFFF;
+}
+
+.pui .filter-input-wrap input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 12.5px;
+  color: var(--ink-heading);
+}
+
+.pui .filter-input-wrap input::placeholder { color: var(--ink-placeholder); }
+
+.pui .filter-select {
+  height: 34px;
+  background-color: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 28px 0 10px;
+  font-size: 12.5px;
+  color: var(--ink-heading);
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2356708A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.pui .filter-select:focus { outline: none; border-color: var(--med-border); }
+
+.pui .filter-reset-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.pui .filter-reset-btn:hover { background-color: var(--btn-bg); color: var(--ink-heading); }
+
+/* Panel heading with a count and a note on the right */
+.pui .panel-heading-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pui .panel-heading-wrap .panel-heading { margin-bottom: 0; }
+
+.pui .section-count {
+  font-family: var(--pui-mono);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 7px;
+  border-radius: 4px;
+}
+
+.pui .panel-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+/* Table cells */
+.pui .data-table.wide { min-width: 720px; }
+.pui .data-table td { vertical-align: middle; }
+.pui .data-table th.action-col,
+.pui .data-table td.action-col { text-align: right; white-space: nowrap; }
+
+.pui .cell-strong { font-weight: 500; color: var(--ink-heading); }
+.pui .cell-course { font-weight: 500; color: var(--ink-heading); display: block; }
+.pui .cell-id {
+  font-family: var(--pui-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  display: inline-block;
+  margin-top: 2px;
+}
+
+.pui .format-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background-color: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-body);
+  white-space: nowrap;
+}
+
+.pui .waiting-text { font-size: 12.5px; color: var(--ink-body); white-space: nowrap; }
+.pui .waiting-text.aging { color: var(--high-text); font-weight: 500; }
+
+.pui .approval-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.pui .vote-ratio {
+  font-family: var(--pui-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.pui .tag-approved,
+.pui .tag-rejected,
+.pui .tag-pending {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--pui-mono);
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pui .tag-approved { color: var(--ok-text); background-color: var(--ok-bg); border: 1px solid var(--ok-border); }
+.pui .tag-rejected { color: var(--crit-text); background-color: var(--crit-bg); border: 1px solid var(--crit-border); }
+.pui .tag-pending { color: var(--med-text); background-color: var(--med-bg); border: 1px solid var(--med-border); }
+
+.pui .open-btn {
+  height: 29px;
+  padding: 0 13px;
+  border-radius: 5px;
+  background-color: var(--btn-bg);
+  color: var(--ink-heading);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, transform 100ms ease;
+}
+
+.pui .open-btn:hover { background-color: var(--med-bg); border-color: var(--med-border); }
+.pui .open-btn:active { transform: translateY(1px); }
+
+/* Onboarding banner (company dashboard) */
+.pui .onboarding-banner {
+  background-color: #FCF8EC;
+  border: 1px solid #E5C878;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pui .banner-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pui .banner-title { font-size: 13.5px; line-height: 19px; font-weight: 600; color: var(--ink-heading); }
+.pui .banner-desc { font-size: 12.5px; line-height: 18px; color: var(--ink-body); }
+.pui .banner-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.pui .banner-ok {
+  border-color: var(--ok-border);
+  background-color: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+/* Activity rows with an amount (company dashboard) */
+.pui .activity-meta { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.pui .activity-amount {
+  font-family: var(--pui-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .pui .onboarding-banner { flex-direction: column; align-items: flex-start; }
+  .pui .filter-bar { padding: 12px; }
+  .pui .filter-select { flex: 1 1 140px; }
+}
+
+/* Company pages (My Courses, Certificate Log, Events, event detail, Billing,
+   Buy pages, application detail), built from the Juice company direction. */
+
+.pui .stack { display: flex; flex-direction: column; gap: 16px; }
+.pui .stack > .panel + .panel { margin-top: 0; }
+.pui .stack-tight { display: flex; flex-direction: column; gap: 6px; }
+
+.pui .detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+/* Deliverables (attendee link, QR, letter, logo) */
+.pui .deliverable-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.pui .deliverable-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pui .qr-block {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.pui .qr-thumb {
+  width: 88px;
+  height: 88px;
+  padding: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background-color: #FFFFFF;
+}
+
+.pui .qr-thumb-lg { width: 112px; height: 112px; }
+
+.pui .asset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* Key/value summary */
+.pui .kv-list { display: flex; flex-direction: column; }
+
+.pui .kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.pui .kv-row:first-child { border-top: none; padding-top: 0; }
+.pui .kv-row dt { color: var(--ink-muted); }
+.pui .kv-row dd { color: var(--ink-heading); font-weight: 500; text-align: right; }
+
+/* Reviewer feedback */
+.pui .feedback-box {
+  margin-top: 14px;
+  border: 1px solid var(--high-border);
+  background-color: var(--high-bg);
+  color: var(--high-text);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.pui .feedback-box.is-rejected {
+  border-color: var(--crit-border);
+  background-color: var(--crit-bg);
+  color: var(--crit-text);
+}
+
+.pui .feedback-title {
+  font-family: var(--pui-mono);
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.42px;
+}
+
+.pui .feedback-body {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 19px;
+  white-space: pre-line;
+}
+
+.pui .feedback-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Event sessions */
+.pui .session-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background-color: #FFFFFF;
+}
+
+.pui .session-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.pui details.session-item > summary { cursor: pointer; }
+.pui details.session-item[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+.pui .session-body { padding: 14px; }
+.pui li.session-item > .session-summary { border-bottom: 1px solid var(--border-subtle); }
+
+.pui .survey-strip {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Buy pages */
+.pui .price-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pui .price-grid form { display: contents; }
+
+.pui .price-card {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 100ms ease;
+}
+
+.pui .price-card:hover { border-color: var(--med-border); background-color: var(--bg-hover); }
+.pui .price-card:active { transform: translateY(1px); }
+.pui .price-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pui .price-card.is-featured { border: 1px solid #E5C878; border-left: 3px solid var(--gold); background-color: #FCF8EC; }
+
+.pui .price-badge {
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: var(--gold);
+  color: var(--navy);
+  font-family: var(--pui-mono);
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+
+.pui .price-amount {
+  font-family: var(--pui-serif);
+  font-size: 28px;
+  line-height: 32px;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-heading);
+}
+
+.pui .tier-list {
+  list-style: none;
+  margin-top: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pui .tier-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-body);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pui .tier-row:first-child { border-top: none; }
+.pui .tier-row.active { background-color: #FCF8EC; color: var(--ink-heading); font-weight: 500; }
+
+.pui .checkout-row {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.pui .checkout-btn { margin-left: auto; height: 36px; padding: 0 18px; font-size: 13px; }
+
+@media (max-width: 1080px) {
+  .pui .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  .pui .price-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .pui .price-grid { grid-template-columns: minmax(0, 1fr); }
+  .pui .checkout-btn { margin-left: 0; width: 100%; justify-content: center; }
+}
+
+/* Reviewer detail pages (approved / rejected lists, application and event
+   review). Built from the Juice review-queue system: panel, tag and ok/crit
+   tones, mono counts, subtle borders. */
+.pui .detail-stack { display: flex; flex-direction: column; gap: 14px; }
+.pui .detail-stack > .panel,
+.pui .detail-stack > .banner { margin-top: 0; margin-bottom: 0; }
+
+.pui .reason-cell { color: var(--crit-text); max-width: 420px; white-space: pre-line; }
+
+.pui .fact-list { display: flex; flex-direction: column; gap: 8px; }
+.pui .fact-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.pui .fact-row dd { text-align: right; }
+
+/* Committee tally */
+.pui .vote-track { display: flex; gap: 4px; margin-bottom: 12px; }
+.pui .vote-seg { height: 6px; flex: 1; border-radius: 999px; background-color: var(--border-subtle); }
+.pui .vote-seg.is-in { background-color: var(--ok-border); }
+.pui .vote-list { display: flex; flex-direction: column; gap: 10px; }
+.pui .vote-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; line-height: 18px; }
+.pui .vote-notes {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-body);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.pui .vote-done { border-color: var(--ok-border); background-color: var(--ok-bg); }
+
+/* Approve / reject / reopen forms */
+.pui .decision-form { display: flex; flex-direction: column; gap: 10px; }
+.pui .decision-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.pui .decision-grid > .panel { margin-top: 0; }
+.pui .decision-btn { width: 100%; height: 34px; font-size: 12.5px; font-weight: 600; }
+.pui .btn-approve { border-color: var(--ok-border); background-color: var(--ok-bg); color: var(--ok-text); }
+.pui .btn.btn-approve:hover { background-color: #DCF1E7; border-color: var(--ok-text); }
+
+.pui .sidebar-callout {
+  border: 1px solid #E5C878;
+  border-left: 3px solid var(--gold);
+  background-color: #FCF8EC;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-body);
+}
+.pui .callout-title { font-weight: 600; color: var(--ink-heading); margin-bottom: 2px; }
+
+/* Event sessions */
+.pui .session-stack { display: flex; flex-direction: column; gap: 10px; }
+.pui .session-block {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background-color: #FFFFFF;
+}
+.pui .session-block > .session-summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink-heading);
+}
+.pui .session-block > .session-summary:hover { background-color: var(--bg-hover); }
+.pui .session-block > .session-body {
+  border-top: 1px solid var(--border-subtle);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background-color: var(--bg-table-head);
+}
+.pui .session-card {
+  scroll-margin-top: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.pui .session-ribbon { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* Legacy event quiz */
+.pui .quiz-list { display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; line-height: 18px; list-style: none; padding: 0; }
+.pui .quiz-options { margin-top: 4px; padding-left: 18px; list-style: decimal; color: var(--ink-muted); }
+.pui .quiz-correct { font-weight: 600; color: var(--ok-text); }
+
+@media (max-width: 720px) {
+  .pui .decision-grid { grid-template-columns: 1fr; }
+  .pui .fact-row { flex-direction: column; gap: 2px; }
+  .pui .fact-row dd { text-align: left; }
+}
+
+/* Sidebar labels never wrap. .nav-link is a fixed 30px row, so a wrapped label
+   spilled into the next item; truncate instead, and keep the badge and the
+   external-link arrow from being squeezed. */
+.pui .nav-link { gap: 8px; min-width: 0; }
+.pui .nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pui .nav-badge,
+.pui .nav-external { flex-shrink: 0; }
+.pui .nav-external { color: var(--ink-placeholder); }
+.pui .nav-link:hover .nav-external { color: #FFFFFF; }
+
+/* Reviewer event summary: a row of short facts, label above value, so a
+   full-width page does not push each value to the far edge. */
+.pui .fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px 24px;
+}
+.pui .fact-grid dt {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+.pui .fact-grid dd {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink-heading);
 }

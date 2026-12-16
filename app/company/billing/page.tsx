@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { txnLabel, txnQuantityText } from "@/lib/billing/transaction-labels";
@@ -32,67 +32,53 @@ export default async function BillingHistoryPage({
     take: 50,
   });
 
+  const fmtDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
   return (
-    <>
-      <PageHeader
-        title="Billing History"
-        subtitle="All Stripe transactions on this company · Most recent first"
-      />
+    <div className="page-wide">
+      <PageHeader title="Billing History" subtitle="Every purchase and balance change on this company, newest first" />
 
       {just === "success" ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
-          ✓ Payment successful. Your balance has been updated.
-        </div>
+        <p className="banner banner-ok" role="status">
+          Payment successful. Your balance has been updated.
+        </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
         {txns.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[12px] text-text-muted">
-            No billing transactions yet. Visit Buy App Credits or Buy Cert Bundles
-            to get started.
+          <p className="empty-state" style={{ padding: 24 }}>
+            No billing transactions yet. Buy application credits or a certificate bundle to get started.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Date</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 font-semibold">Description</th>
-                  <th className="px-4 py-2 text-right font-semibold">Amount</th>
-                  <th className="px-4 py-2 font-semibold">Receipt</th>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th className="num">Amount</th>
+                  <th>Receipt</th>
                 </tr>
               </thead>
               <tbody>
                 {txns.map((txn) => (
-                  <tr key={txn.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-muted">
-                      {new Intl.DateTimeFormat("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      }).format(txn.createdAt)}
-                    </td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {txnLabel(txn.type)}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">
-                      {txnQuantityText(txn.type, txn.quantity)}
-                    </td>
-                    <td className="px-4 py-2 text-right font-medium text-navy tabular-nums">
+                  <tr key={txn.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDate.format(txn.createdAt)}</td>
+                    <td className="cell-strong">{txnLabel(txn.type)}</td>
+                    <td>{txnQuantityText(txn.type, txn.quantity)}</td>
+                    <td className="num cell-strong">
                       {txn.amountCents > 0
-                        ? `$${(txn.amountCents / 100).toLocaleString("en-US", {
-                            minimumFractionDigits: 2,
-                          })}`
-                        : "—"}
+                        ? `$${(txn.amountCents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                        : "No charge"}
                     </td>
-                    <td className="px-4 py-2 text-text-muted">
+                    <td>
                       {txn.stripePaymentId ? (
-                        <code className="font-mono text-[10px]">
+                        <span className="cell-id" title={txn.stripePaymentId}>
                           {txn.stripePaymentId.slice(0, 14)}…
-                        </code>
+                        </span>
                       ) : (
-                        "—"
+                        <span className="row-meta">None</span>
                       )}
                     </td>
                   </tr>
@@ -101,8 +87,7 @@ export default async function BillingHistoryPage({
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }
-

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import {
   FormInput,
   FormLabel,
@@ -94,7 +94,7 @@ export default async function InlineSessionQuestionPage({
 
   return (
     <>
-      <PageHeader title="Event Session" subtitle="Step 4 of 4 — Question" />
+      <PageHeader title="Event Session" subtitle="Step 4 of 4: Question" />
       <StepErrors error={error} errors={errors} />
       {showPicker ? (
         <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Question type">

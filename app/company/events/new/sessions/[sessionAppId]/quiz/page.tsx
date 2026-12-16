@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import {
   FormInput,
   FormLabel,
@@ -63,7 +63,7 @@ export default async function SessionQuizPage({
 
   return (
     <>
-      <PageHeader title="Event Session" subtitle="Step 4 of 4 — Question" />
+      <PageHeader title="Event Session" subtitle="Step 4 of 4: Question" />
       <StepErrors error={error} errors={errors} />
       <form action={saveSessionQuiz} className="space-y-5">
         <input type="hidden" name="sessionAppId" value={app.id} />

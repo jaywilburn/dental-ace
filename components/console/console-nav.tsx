@@ -14,14 +14,15 @@ import type { NavBadgeKey, NavCounts, NavItem, NavSection } from "@/lib/nav/port
 */
 
 function activeItem(nav: NavSection[], pathname: string): { section?: string; item: NavItem } | null {
-  // The portal root (/admin, /board, /protrack) is the first item; it only
+  // The portal root (/admin, /board, /protrack, /company, /reviewer) is the first item; it only
   // matches its own URL, so a page outside the nav (e.g. /protrack/upgrade)
   // does not light up the dashboard.
   const root = nav[0]?.items[0]?.href;
   let best: { section?: string; item: NavItem } | null = null;
   for (const s of nav) {
     for (const i of s.items) {
-      const match = pathname === i.href || (i.href !== root && pathname.startsWith(i.href + "/"));
+      const match =
+        pathname === i.href || ((i.href !== root || i.matchChildren) && pathname.startsWith(i.href + "/"));
       if (match && (!best || i.href.length > best.item.href.length)) best = { section: s.label, item: i };
     }
   }
@@ -36,6 +37,7 @@ const BADGE_NOUN: Record<NavBadgeKey, [string, string]> = {
   newLeads: ["new lead this week", "new leads this week"],
   openDeficiencies: ["open deficiency", "open deficiencies"],
   noticesToSend: ["deficiency waiting for a notice", "deficiencies waiting for a notice"],
+  reviewWaiting: ["item waiting for your vote", "items waiting for your vote"],
 };
 
 export function ConsoleNavGroups({
@@ -60,6 +62,21 @@ export function ConsoleNavGroups({
               const count = item.badgeKey ? (counts[item.badgeKey] ?? 0) : 0;
               const isActive = item.href === activeHref;
               const [one, many] = item.badgeKey ? BADGE_NOUN[item.badgeKey] : ["", ""];
+              if (item.external) {
+                // Static files (the application worksheet PDF) open in a new tab.
+                return (
+                  <li key={item.href}>
+                    <a href={item.href} target="_blank" rel="noopener noreferrer" className="nav-link">
+                      <span className="nav-label">{item.label}</span>
+                      <span className="sr-only"> (PDF, opens in a new tab)</span>
+                      <svg className="nav-external" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M7 17L17 7" />
+                        <polyline points="8 7 17 7 17 16" />
+                      </svg>
+                    </a>
+                  </li>
+                );
+              }
               return (
                 <li key={item.href}>
                   <Link
@@ -67,7 +84,7 @@ export function ConsoleNavGroups({
                     className={isActive ? "nav-link active" : "nav-link"}
                     aria-current={isActive ? "page" : undefined}
                   >
-                    <span>{item.label}</span>
+                    <span className="nav-label">{item.label}</span>
                     {count > 0 ? (
                       <span className="nav-badge">
                         <span aria-hidden="true">{count}</span>
@@ -196,7 +213,7 @@ export function ConsoleMobileHeader({
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
-  // Close on navigation (state reset during render, as in PortalSidebar).
+  // Close on navigation (state reset during render, not in an effect).
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);

@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import {
   FormCard,
   FormField,
@@ -64,7 +64,7 @@ export default async function EventDetailsPage({
       : {};
   return (
     <>
-      <PageHeader title="New Event" subtitle="Step 1 of 4 — Organization & Event" />
+      <PageHeader title="New Event" subtitle="Step 1 of 4: Organization & Event" />
       <StepErrors error={error} errors={errors} />
       <form action={saveEventDetails} className="space-y-5">
         <input type="hidden" name="eventId" value={eventId} />

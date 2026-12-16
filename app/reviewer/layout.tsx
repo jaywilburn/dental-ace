@@ -1,9 +1,26 @@
 import { redirect } from "next/navigation";
-import { PortalShell } from "@/components/portal-shell";
+import { ConsoleShell } from "@/components/console/console-shell";
 import { navFor } from "@/lib/nav/portal-nav";
 import { requireUser } from "@/lib/auth/session";
 import { AccessPendingGate } from "@/components/access/access-pending-gate";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
+import { loadReviewerNavCounts } from "@/lib/reviewer/queue";
+import { REQUIRED_APPROVALS } from "@/lib/reviewer/committee-rules";
+import "../portal-ui.css";
+
+/*
+  AADB reviewer area (REVIEWER or ADMIN). Rendered with the console shell in
+  the gold DentalACE look (Juice review-queue direction). The Review Queue
+  badge counts pending items still waiting for this reviewer's vote
+  (lib/reviewer/queue.ts); search finds pending and decided applications and
+  events (app/api/reviewer/search).
+*/
+
+const REVIEWER_SEARCH = {
+  endpoint: "/api/reviewer/search",
+  placeholder: "Search company, course title or course ID",
+  hint: "Search pending and decided items by company, course or event title, Course ID or Event ID.",
+};
 
 export default async function ReviewerLayout({
   children,
@@ -20,14 +37,23 @@ export default async function ReviewerLayout({
   }
 
   return (
-    <PortalShell
+    <ConsoleShell
+      product="reviewer"
       nav={navFor("reviewer")}
-      userInitials={initialsFromEmail(user.email)}
+      counts={await loadReviewerNavCounts(user)}
       userName={user.email}
-      userRole="AADB Reviewer"
+      userSubtitle={user.staffRole === "ADMIN" ? "AADB Admin" : "AADB Reviewer"}
+      initials={initialsFromEmail(user.email)}
+      search={REVIEWER_SEARCH}
+      sidebarNote={
+        <>
+          <strong>Committee rule</strong>
+          {REQUIRED_APPROVALS} different reviewer approvals accredit an item. 1 rejection decides it.
+        </>
+      }
     >
       {children}
-    </PortalShell>
+    </ConsoleShell>
   );
 }
 

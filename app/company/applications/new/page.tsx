@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
 import {
   FormCard,
@@ -57,7 +57,7 @@ export default async function ApplicationOrgStepPage({
     <>
       <PageHeader
         title="Course Application"
-        subtitle="Step 1 of 6 — Organization & Contact"
+        subtitle="Step 1 of 6: Organization & Contact"
         action={
           <span className="rounded-full bg-ace-bg px-2.5 py-1 text-[10px] font-bold text-ace-dark">
             {totalCredits.applicationCredits} Credits Available
@@ -82,7 +82,7 @@ export default async function ApplicationOrgStepPage({
       <StepErrors error={error} errors={errors} />
       <form action={saveOrgStep} className="space-y-5">
         <input type="hidden" name="applicationId" value={applicationId} />
-        <FormCard title="Step 1 — Organization & Contact">
+        <FormCard title="Step 1: Organization & Contact">
           <FormField fullWidth>
             <FormLabel required>
               Name of Organization / Company / Association / Individual

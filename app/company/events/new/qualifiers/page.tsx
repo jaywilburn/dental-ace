@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormErrorBanner, FormNav } from "@/components/application-form/form-controls";
 import { requireDentalAce } from "@/lib/auth/session";
 import { ensureEventDraft, getEventDraft, saveQualifiers } from "@/lib/events/event-actions";
@@ -25,7 +25,7 @@ export default async function EventQualifiersPage({
 
   return (
     <>
-      <PageHeader title="New Event" subtitle="Step 2 of 4 — Event Type" />
+      <PageHeader title="New Event" subtitle="Step 2 of 4: Event Type" />
       {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
       <form action={saveQualifiers} className="space-y-5">
         <input type="hidden" name="eventId" value={eventId} />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
 import { requireApplicationCredits } from "@/lib/company/credit-guards";
 import {
@@ -44,7 +44,7 @@ export default async function ApplicationStep5Page() {
 
       <section className="space-y-5">
         <ReviewCard
-          title="Section A — Organization & Contact"
+          title="Section A: Organization & Contact"
           editHref="/company/applications/new"
           rows={[
             { label: "Organization", value: data.organizationName },
@@ -56,7 +56,7 @@ export default async function ApplicationStep5Page() {
         />
 
         <ReviewCard
-          title="Section B — Course Information"
+          title="Section B: Course Information"
           editHref="/company/applications/new/course"
           rows={[
             { label: "Course Title", value: data.courseTitle },
@@ -72,7 +72,7 @@ export default async function ApplicationStep5Page() {
         />
 
         <ReviewCard
-          title="Section C — Course Creator"
+          title="Section C: Course Creator"
           editHref="/company/applications/new/creator"
           rows={[
             { label: "Creator Name", value: data.creatorName },
@@ -97,7 +97,7 @@ export default async function ApplicationStep5Page() {
         />
 
         <ReviewCard
-          title="Section D — Presenters"
+          title="Section D: Presenters"
           editHref="/company/applications/new/presenters"
           rows={data.presenters.flatMap((p, i) => [
             { label: `Presenter ${i + 1}`, value: `${p.name} · ${p.role}` },
@@ -109,20 +109,20 @@ export default async function ApplicationStep5Page() {
         />
 
         <ReviewCard
-          title="Section E — Quiz (5 questions)"
+          title="Section E: Quiz (5 questions)"
           editHref="/company/applications/new/quiz"
           rows={data.quiz.map((q, i) => ({
             label: `Q${i + 1} (${q.type})`,
             value:
               q.type === "TF"
-                ? `${q.question} — Correct: ${q.correctAnswer}`
-                : `${q.question} — Correct: ${q.options[q.correctIndex] ?? "(not set)"}`,
+                ? `${q.question} (Correct: ${q.correctAnswer})`
+                : `${q.question} (Correct: ${q.options[q.correctIndex] ?? "not set"})`,
             full: true,
           }))}
         />
 
         {attachments.length > 0 ? (
-          <AttachmentsCard title="Section F — Attachments" links={attachments} />
+          <AttachmentsCard title="Section F: Attachments" links={attachments} />
         ) : null}
       </section>
 
