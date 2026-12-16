@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
-import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { appBaseUrl } from "@/lib/app-url";
 import { uploadToStorage } from "@/lib/storage";
@@ -19,6 +18,12 @@ import {
 } from "@/lib/forms/event/schemas";
 import { accreditApplicationTx, renderCourseAssets } from "@/lib/reviewer/accredit";
 import { getLetterSignatory } from "@/lib/admin/letter-settings";
+import {
+  castApprovalTx,
+  lockSubjectStatus,
+  requireCommitteeReviewer,
+  voidLiveApprovalsTx,
+} from "@/lib/reviewer/committee";
 
 /*
   Approve / reject server actions for events, mirroring lib/reviewer/actions.ts.
@@ -26,15 +31,12 @@ import { getLetterSignatory } from "@/lib/admin/letter-settings";
   two-arg lock namespace from courses), flips the event to APPROVED, then renders
   + uploads the event QR and approval letter and emails the company. No credit is
   consumed here (it was taken at submit for event-level types).
-*/
 
-async function requireReviewer() {
-  const user = await getCurrentUser();
-  if (!user || (user.staffRole !== "REVIEWER" && user.staffRole !== "ADMIN")) {
-    redirect("/login");
-  }
-  return user;
-}
+  Committee approval (AADB, 2026-12): Approve casts one committee member's vote
+  and only the vote reaching REQUIRED_APPROVALS accredits the event; see
+  lib/reviewer/committee-rules.ts. Admins do not vote. One Reject decides and
+  voids the round's approvals.
+*/
 
 async function nextEventIdNumber(
   tx: Prisma.TransactionClient,
@@ -50,10 +52,10 @@ async function nextEventIdNumber(
 }
 
 export async function approveEvent(formData: FormData) {
-  const reviewer = await requireReviewer();
   const eventId = String(formData.get("eventId") ?? "");
   const reviewerNotes = String(formData.get("reviewerNotes") ?? "");
   if (!eventId) throw new Error("eventId required");
+  const reviewer = await requireCommitteeReviewer(`/reviewer/events/${eventId}`);
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
@@ -78,7 +80,7 @@ export async function approveEvent(formData: FormData) {
     },
   });
   if (!event) throw new Error("Event not found");
-  if (event.status !== "PENDING") throw new Error("Only PENDING events can be approved");
+  if (event.status !== "PENDING") redirect(`/reviewer/events/${eventId}?error=already_decided`);
   if (!event.eventType) throw new Error("Event has no type");
 
   // Which accreditation model this event was submitted under, keyed by data
@@ -129,11 +131,25 @@ export async function approveEvent(formData: FormData) {
   // event. Locks are taken in a fixed global order — course namespace first (so
   // it never deadlocks with standalone approveApplication, which takes only the
   // course lock), then the event namespace.
-  const { eventIdNumber, sessionResults } = await prisma.$transaction(async (tx) => {
+  // The event row lock comes last and serializes committee votes on this
+  // event, so two concurrent "third" votes cannot both accredit it.
+  const tally = await prisma.$transaction(async (tx) => {
     if (fullCourseModel) {
       await tx.$executeRaw`select pg_advisory_xact_lock(${year})`;
     }
     await tx.$executeRaw`select pg_advisory_xact_lock(${year}, 1)`;
+    const status = await lockSubjectStatus(tx, { kind: "event", id: event.id });
+    if (status !== "PENDING") return { outcome: "closed" as const };
+
+    const vote = await castApprovalTx(tx, {
+      subject: { kind: "event", id: event.id },
+      reviewerId: reviewer.id,
+      notes: reviewerNotes,
+      title: event.name,
+      companyId: event.company.id,
+      companyName: event.company.name,
+    });
+    if (vote.outcome !== "finalize") return vote;
 
     const results: Array<{
       applicationId: string;
@@ -197,8 +213,16 @@ export async function approveEvent(formData: FormData) {
       },
     });
     if (updated.count !== 1) throw new Error("Event status changed during approval");
-    return { eventIdNumber: id, sessionResults: results };
+    return { outcome: "finalize" as const, eventIdNumber: id, sessionResults: results };
   });
+
+  if (tally.outcome === "closed") redirect(`/reviewer/events/${eventId}?error=already_decided`);
+  if (tally.outcome === "duplicate") redirect(`/reviewer/events/${eventId}?error=already_voted`);
+  if (tally.outcome === "recorded") {
+    revalidatePath("/reviewer");
+    redirect(`/reviewer?just=voted&count=${tally.count}`);
+  }
+  const { eventIdNumber, sessionResults } = tally;
 
   // Per-session approval letters (event-scoped courses attend via the event
   // token, so no per-session QR). Non-fatal, best-effort.
@@ -287,10 +311,10 @@ export async function approveEvent(formData: FormData) {
 }
 
 export async function rejectEvent(formData: FormData) {
-  const reviewer = await requireReviewer();
   const eventId = String(formData.get("eventId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
   if (!eventId) throw new Error("eventId required");
+  const reviewer = await requireCommitteeReviewer(`/reviewer/events/${eventId}`);
   if (reason.length < 10) redirect(`/reviewer/events/${eventId}?error=reason_required`);
 
   const event = await prisma.event.findUnique({
@@ -298,13 +322,22 @@ export async function rejectEvent(formData: FormData) {
     include: { company: { select: { name: true, users: { select: { email: true }, take: 1 } } } },
   });
   if (!event) throw new Error("Event not found");
-  if (event.status !== "PENDING") throw new Error("Only PENDING events can be rejected");
+  if (event.status !== "PENDING") redirect(`/reviewer/events/${eventId}?error=already_decided`);
 
+  // One rejection decides and voids the round's approvals in the same
+  // transaction (a revised event starts again at zero). Guarded on PENDING so
+  // it cannot race the accrediting vote.
   const rejectedAt = new Date();
-  await prisma.event.update({
-    where: { id: eventId },
-    data: { status: "REJECTED", reviewedById: reviewer.id, reviewedAt: rejectedAt, reviewerNotes: reason },
+  const rejected = await prisma.$transaction(async (tx) => {
+    const updated = await tx.event.updateMany({
+      where: { id: eventId, status: "PENDING" },
+      data: { status: "REJECTED", reviewedById: reviewer.id, reviewedAt: rejectedAt, reviewerNotes: reason },
+    });
+    if (updated.count !== 1) return false;
+    await voidLiveApprovalsTx(tx, { kind: "event", id: eventId }, rejectedAt);
+    return true;
   });
+  if (!rejected) redirect(`/reviewer/events/${eventId}?error=already_decided`);
 
   const customerEmail = event.company.users[0]?.email;
   if (customerEmail) {

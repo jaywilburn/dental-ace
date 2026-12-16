@@ -23,11 +23,19 @@ import {
 } from "@/components/application-form/detail-section";
 import { approveApplication, rejectApplication } from "@/lib/reviewer/actions";
 import { reopenApplication } from "@/lib/reviewer/reopen-actions";
+import { liveApprovalsFor } from "@/lib/reviewer/committee";
+import { canVote, tallyState } from "@/lib/reviewer/committee-rules";
+import {
+  CommitteeNotice,
+  CommitteePanel,
+  approveLabel,
+} from "@/components/reviewer/committee-panel";
 
 /*
   Application review detail. Shows all fields read-only with approve/reject
-  controls. Quiz preview lives in its own column. Approve generates the Course
-  ID + assets via the reviewer action; Reject requires notes >= 10 chars.
+  controls. Quiz preview lives in its own column. Approve casts a committee
+  vote; the third approval generates the Course ID + assets via the reviewer
+  action. Reject requires notes >= 10 chars. Admins see the tally, no forms.
   Parses with the tolerant read schema so applications submitted before the
   2026-06 form changes (old formats, duration, ADA CERP) stay reviewable.
 */
@@ -38,7 +46,7 @@ export default async function ReviewerApplicationPage({
   params: Promise<{ applicationId: string }>;
   searchParams: Promise<{ error?: string; ok?: string }>;
 }) {
-  await requireStaff("REVIEWER");
+  const viewer = await requireStaff("REVIEWER");
   const { applicationId } = await params;
   const { error, ok } = await searchParams;
 
@@ -119,7 +127,15 @@ export default async function ReviewerApplicationPage({
     );
   }
   const data = parsed.data;
-  const attachments = await resolveAttachmentLinks(data);
+  const [attachments, approvals] = await Promise.all([
+    resolveAttachmentLinks(data),
+    app.status === "PENDING"
+      ? liveApprovalsFor({ kind: "application", id: app.id })
+      : Promise.resolve([]),
+  ]);
+  const viewerCanVote = canVote(viewer);
+  const tally = tallyState(approvals, viewer.id);
+  const myApproval = approvals.find((a) => a.reviewerId === viewer.id);
 
   return (
     <>
@@ -173,11 +189,29 @@ export default async function ReviewerApplicationPage({
 
           {app.status === "PENDING" ? (
             <div className="space-y-3">
+              <CommitteeNotice error={error} />
+              <CommitteePanel approvals={approvals} tally={tally} viewerCanVote={viewerCanVote} />
               {error === "reason_required" ? (
                 <p className="rounded-md border border-red-300 bg-red-50 p-2 text-[11px] text-red-700">
                   Rejection requires reviewer notes of at least 10 characters.
                 </p>
               ) : null}
+              {!viewerCanVote ? null : myApproval ? (
+                <div className="rounded-lg border border-emerald-400 bg-emerald-50/40 p-4 text-[12px] text-emerald-800">
+                  <p className="font-semibold">
+                    ✓ You approved this on{" "}
+                    {myApproval.createdAt.toLocaleDateString("en-US", {
+                      month: "long",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </p>
+                  <p className="mt-1 text-pretty">
+                    It needs {tally.remaining} more committee approval
+                    {tally.remaining === 1 ? "" : "s"}. You can still reject it below.
+                  </p>
+                </div>
+              ) : (
               <form action={approveApplication} className="space-y-2 rounded-lg border border-emerald-400 bg-emerald-50/40 p-4">
                 <input type="hidden" name="applicationId" value={app.id} />
                 <label className="block text-[11px] font-semibold text-text-mid">
@@ -192,10 +226,12 @@ export default async function ReviewerApplicationPage({
                   type="submit"
                   className="w-full rounded-md bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-emerald-700"
                 >
-                  ✓ Approve Course
+                  {approveLabel(tally, "course")}
                 </button>
               </form>
+              )}
 
+              {viewerCanVote ? (
               <form action={rejectApplication} className="space-y-2 rounded-lg border border-red-300 bg-red-50/40 p-4">
                 <input type="hidden" name="applicationId" value={app.id} />
                 <label className="block text-[11px] font-semibold text-text-mid">
@@ -215,12 +251,14 @@ export default async function ReviewerApplicationPage({
                   ✕ Reject
                 </button>
               </form>
+              ) : null}
 
               <div className="rounded-md border border-ace bg-ace-bg p-3 text-[11px] text-ace-dark">
-                <p className="font-semibold">On approve</p>
+                <p className="font-semibold">On the third approval</p>
                 <p className="leading-relaxed">
-                  Course ID generated (ACE-YYYY-#####). QR code + approval letter PDF
-                  generated, uploaded to Storage, and emailed to the company.
+                  Course ID generated (ACE-YYYY-#####). QR code and approval letter PDF
+                  generated, uploaded to Storage, and emailed to the company. Earlier
+                  approvals keep it in the queue for the rest of the committee.
                 </p>
               </div>
             </div>
