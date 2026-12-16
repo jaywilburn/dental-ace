@@ -201,6 +201,7 @@ model User {
   accessRequests          AccessRequest[]     @relation("AccessRequester")
   accessRequestsDecided   AccessRequest[]     @relation("AccessDecider")
   platformSettingsUpdated PlatformSettings[]  @relation("PlatformSettingsUpdatedBy")
+  reviewApprovals         ReviewApproval[]    @relation("ReviewApprovalReviewer")
 
   @@map("users")
 }
@@ -297,6 +298,12 @@ enum AdminAuditAction {
   // carries certificateId, legacyCertNumber, courseIdNumber, companyId,
   // companyName, attendeeEmail, hadPdf, emailed, emailError and reason.
   CERTIFICATE_REGENERATED
+  // A committee reviewer approved a pending course application or event
+  // (lib/reviewer/committee.ts). Written in the SAME transaction as the
+  // review_approvals row; the third live approval also accredits the item.
+  // targetUserId is null; details carries entity, entityId, title, companyId,
+  // companyName, approvalCount, required and finalized.
+  REVIEW_APPROVAL_RECORDED
 }
 
 model AdminAuditLog {
@@ -440,9 +447,10 @@ model CourseApplication {
   // course: excluded from /company/courses, the event attach picker, the standalone
   // application wizard, and the reviewer's standalone application queue. sessionPosition
   // orders the sessions within the event.
-  eventId         String? @map("event_id") @db.Uuid
-  event           Event?  @relation("EventSessionApplications", fields: [eventId], references: [id], onDelete: Cascade)
-  sessionPosition Int?    @map("session_position")
+  eventId         String?          @map("event_id") @db.Uuid
+  event           Event?           @relation("EventSessionApplications", fields: [eventId], references: [id], onDelete: Cascade)
+  sessionPosition Int?             @map("session_position")
+  reviewApprovals ReviewApproval[]
 
   @@index([companyId, status])
   @@index([status, submittedAt])
@@ -550,10 +558,36 @@ model Event {
   sessionApplications CourseApplication[] @relation("EventSessionApplications")
   scopedCourses       AccreditedCourse[]  @relation("EventScopedCourses")
   certWaitlistEntries CertWaitlistEntry[]
+  reviewApprovals     ReviewApproval[]
 
   @@index([companyId])
   @@index([status, submittedAt])
   @@map("events")
+}
+
+// One committee approval of a PENDING course application or event. AADB
+// accredits an item once REQUIRED_APPROVALS (lib/reviewer/committee-rules.ts)
+// distinct REVIEWERs have approved it; admins do not vote, and any single
+// rejection decides. A rejection voids the round (voided_at), so a reopened or
+// revised item starts again at zero. Rows are voided, never deleted. Exactly
+// one of courseApplicationId / eventId is set (CHECK in the migration), and a
+// partial unique index allows one live (voided_at IS NULL) approval per
+// reviewer per item. Staff-only (sql-migrations/0020).
+model ReviewApproval {
+  id                  String             @id @default(uuid()) @db.Uuid
+  courseApplicationId String?            @map("course_application_id") @db.Uuid
+  courseApplication   CourseApplication? @relation(fields: [courseApplicationId], references: [id], onDelete: Cascade)
+  eventId             String?            @map("event_id") @db.Uuid
+  event               Event?             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  reviewerId          String             @map("reviewer_id") @db.Uuid
+  reviewer            User               @relation("ReviewApprovalReviewer", fields: [reviewerId], references: [id])
+  notes               String?
+  createdAt           DateTime           @default(now()) @map("created_at")
+  voidedAt            DateTime?          @map("voided_at")
+
+  @@index([courseApplicationId, voidedAt])
+  @@index([eventId, voidedAt])
+  @@map("review_approvals")
 }
 
 model EventSession {

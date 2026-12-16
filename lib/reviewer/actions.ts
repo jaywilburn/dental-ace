@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { appBaseUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/email/send";
@@ -13,11 +12,23 @@ import {
   type ApplicationDataRead,
 } from "@/lib/forms/application/schemas";
 import { accreditApplicationTx, renderCourseAssets } from "@/lib/reviewer/accredit";
+import {
+  castApprovalTx,
+  lockSubjectStatus,
+  requireCommitteeReviewer,
+  voidLiveApprovalsTx,
+} from "@/lib/reviewer/committee";
 
 /*
   Approve / reject server actions invoked from the reviewer detail page.
 
-  Approve generates the Course ID, QR code PNG, approval letter PDF, persists
+  Committee approval (AADB, 2026-12): Approve casts one committee member's vote
+  (lib/reviewer/committee.ts). Only the vote that brings the item to
+  REQUIRED_APPROVALS accredits it; earlier votes leave it PENDING in the queue
+  for the rest of the committee. Admins do not vote. One Reject decides and
+  voids the round's approvals.
+
+  The accrediting approval generates the Course ID, QR code PNG, approval letter PDF, persists
   an accredited_courses row, transitions the application to APPROVED, and
   fires the approval email with attachments. The accreditation core is shared
   with event approval via lib/reviewer/accredit.ts.
@@ -26,24 +37,18 @@ import { accreditApplicationTx, renderCourseAssets } from "@/lib/reviewer/accred
   email. Credit is NOT refunded.
 */
 
-async function requireReviewer() {
-  const user = await getCurrentUser();
-  if (!user || (user.staffRole !== "REVIEWER" && user.staffRole !== "ADMIN")) redirect("/login");
-  return user;
-}
-
 export async function approveApplication(formData: FormData) {
-  const reviewer = await requireReviewer();
   const applicationId = String(formData.get("applicationId") ?? "");
   const reviewerNotes = String(formData.get("reviewerNotes") ?? "");
   if (!applicationId) throw new Error("applicationId required");
+  const reviewer = await requireCommitteeReviewer(`/reviewer/${applicationId}`);
 
   const application = await prisma.courseApplication.findUnique({
     where: { id: applicationId },
     include: { company: { select: { id: true, name: true, users: { select: { email: true }, take: 1 } } } },
   });
   if (!application) throw new Error("Application not found");
-  if (application.status !== "PENDING") throw new Error("Only PENDING applications can be approved");
+  if (application.status !== "PENDING") redirect(`/reviewer/${applicationId}?error=already_decided`);
 
   // Tolerant read schema: applications submitted before the 2026-06 form
   // changes must stay approvable despite retired enum values / removed fields.
@@ -59,11 +64,27 @@ export async function approveApplication(formData: FormData) {
   const year = approvedAt.getFullYear();
   const appBase = appBaseUrl();
 
-  // 1) Commit the DB transition first, with the Course ID generated UNDER a
-  //    year-scoped advisory lock so two reviewers can't compute the same id.
-  const result = await prisma.$transaction(async (tx) => {
+  // 1) Record the vote and, on the accrediting vote, commit the DB transition
+  //    in the same transaction. The Course ID is generated UNDER a year-scoped
+  //    advisory lock so two reviewers can't compute the same id; the row lock
+  //    after it serializes votes on this application, so two concurrent
+  //    "third" votes cannot both accredit.
+  const tally = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`select pg_advisory_xact_lock(${year})`;
-    return accreditApplicationTx(tx, {
+    const status = await lockSubjectStatus(tx, { kind: "application", id: application.id });
+    if (status !== "PENDING") return { outcome: "closed" as const };
+
+    const vote = await castApprovalTx(tx, {
+      subject: { kind: "application", id: application.id },
+      reviewerId: reviewer.id,
+      notes: reviewerNotes,
+      title: data.courseTitle,
+      companyId: application.companyId,
+      companyName: application.company.name,
+    });
+    if (vote.outcome !== "finalize") return vote;
+
+    const accredited = await accreditApplicationTx(tx, {
       application: {
         id: application.id,
         companyId: application.companyId,
@@ -76,7 +97,16 @@ export async function approveApplication(formData: FormData) {
       expiresAt,
       year,
     });
+    return { outcome: "finalize" as const, count: vote.count, result: accredited };
   });
+
+  if (tally.outcome === "closed") redirect(`/reviewer/${applicationId}?error=already_decided`);
+  if (tally.outcome === "duplicate") redirect(`/reviewer/${applicationId}?error=already_voted`);
+  if (tally.outcome === "recorded") {
+    revalidatePath("/reviewer");
+    redirect(`/reviewer?just=voted&count=${tally.count}`);
+  }
+  const result = tally.result;
   const courseIdNumber = result.courseIdNumber;
 
   // 2) Render + upload assets AFTER commit (non-fatal; My Courses self-heals).
@@ -143,10 +173,10 @@ export async function approveApplication(formData: FormData) {
 }
 
 export async function rejectApplication(formData: FormData) {
-  const reviewer = await requireReviewer();
   const applicationId = String(formData.get("applicationId") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
   if (!applicationId) throw new Error("applicationId required");
+  const reviewer = await requireCommitteeReviewer(`/reviewer/${applicationId}`);
   if (reason.length < 10) {
     redirect(`/reviewer/${applicationId}?error=reason_required`);
   }
@@ -156,21 +186,31 @@ export async function rejectApplication(formData: FormData) {
     include: { company: { select: { name: true, users: { select: { email: true }, take: 1 } } } },
   });
   if (!application) throw new Error("Application not found");
-  if (application.status !== "PENDING") throw new Error("Only PENDING applications can be rejected");
+  if (application.status !== "PENDING") redirect(`/reviewer/${applicationId}?error=already_decided`);
 
   const parsed = applicationDataReadSchema.safeParse(application.applicationData);
   const courseTitle = parsed.success ? parsed.data.courseTitle : "(unknown course)";
 
+  // One rejection decides, and it ends the round: the approvals already cast
+  // are voided in the same transaction, so a reopened or resubmitted item
+  // starts again at zero. Guarded on PENDING so it cannot race the accrediting
+  // vote.
   const rejectedAt = new Date();
-  await prisma.courseApplication.update({
-    where: { id: applicationId },
-    data: {
-      status: "REJECTED",
-      reviewedById: reviewer.id,
-      reviewedAt: rejectedAt,
-      reviewerNotes: reason,
-    },
+  const rejected = await prisma.$transaction(async (tx) => {
+    const updated = await tx.courseApplication.updateMany({
+      where: { id: applicationId, status: "PENDING" },
+      data: {
+        status: "REJECTED",
+        reviewedById: reviewer.id,
+        reviewedAt: rejectedAt,
+        reviewerNotes: reason,
+      },
+    });
+    if (updated.count !== 1) return false;
+    await voidLiveApprovalsTx(tx, { kind: "application", id: applicationId }, rejectedAt);
+    return true;
   });
+  if (!rejected) redirect(`/reviewer/${applicationId}?error=already_decided`);
 
   const customerEmail = application.company.users[0]?.email;
   if (customerEmail) {

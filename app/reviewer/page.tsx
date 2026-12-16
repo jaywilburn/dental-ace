@@ -4,23 +4,46 @@ import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import type { Prisma } from "@prisma/client";
+import { liveApproverIds } from "@/lib/reviewer/committee";
+import { REQUIRED_APPROVALS } from "@/lib/reviewer/committee-rules";
+
+/** "1 / 3" plus a marker when the viewer has already approved. */
+function ApprovalsCell({ approvers, viewerId }: { approvers: string[] | undefined; viewerId: string }) {
+  const count = approvers?.length ?? 0;
+  const mine = approvers?.includes(viewerId) ?? false;
+  return (
+    <td className="px-4 py-2 whitespace-nowrap">
+      <span className={`font-semibold tabular-nums ${count > 0 ? "text-emerald-700" : "text-text-muted"}`}>
+        {count} / {REQUIRED_APPROVALS}
+      </span>
+      {mine ? (
+        <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+          You approved
+        </span>
+      ) : null}
+    </td>
+  );
+}
 
 /*
   Reviewer queue. Lists PENDING applications across all companies with a
-  company search, delivery-format filter, and oldest/newest sort.
+  company search, delivery-format filter, and oldest/newest sort. Each row
+  shows its committee approvals (x / REQUIRED_APPROVALS); an item stays here
+  until the third approval accredits it or a rejection decides it.
 */
 export default async function ReviewerQueuePage({
   searchParams,
 }: {
   searchParams: Promise<{
     just?: string;
+    count?: string;
     q?: string;
     format?: string;
     sort?: string;
   }>;
 }) {
-  await requireStaff("REVIEWER");
-  const { just, q, format, sort } = await searchParams;
+  const viewer = await requireStaff("REVIEWER");
+  const { just, count, q, format, sort } = await searchParams;
 
   const query = (q ?? "").trim();
   const formatFilter =
@@ -54,6 +77,12 @@ export default async function ReviewerQueuePage({
     include: { company: { select: { name: true } } },
     take: 100,
   });
+
+  const [appApprovers, eventApprovers] = await Promise.all([
+    liveApproverIds("application", pending.map((a) => a.id)),
+    liveApproverIds("event", pendingEvents.map((e) => e.id)),
+  ]);
+  const votedCount = Number.parseInt(count ?? "", 10);
 
   const now = new Date().getTime();
   const fieldClass =
@@ -113,7 +142,14 @@ export default async function ReviewerQueuePage({
 
       {just === "approved" ? (
         <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
-          ✓ Application approved. Course ID generated, assets uploaded, approval email sent.
+          ✓ Third committee approval recorded. Accredited: ID generated, assets uploaded, approval email sent.
+        </div>
+      ) : null}
+      {just === "voted" ? (
+        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
+          ✓ Your approval is recorded
+          {Number.isFinite(votedCount) ? ` (${votedCount} of ${REQUIRED_APPROVALS})` : ""}. It stays in
+          the queue until {REQUIRED_APPROVALS} committee members approve.
         </div>
       ) : null}
       {just === "rejected" ? (
@@ -140,6 +176,7 @@ export default async function ReviewerQueuePage({
                   <th className="px-4 py-2 font-semibold">CE</th>
                   <th className="px-4 py-2 font-semibold">Format</th>
                   <th className="px-4 py-2 font-semibold">Days Pending</th>
+                  <th className="px-4 py-2 font-semibold">Approvals</th>
                   <th className="px-4 py-2 font-semibold">Action</th>
                 </tr>
               </thead>
@@ -175,6 +212,7 @@ export default async function ReviewerQueuePage({
                       >
                         {days} day{days === 1 ? "" : "s"}
                       </td>
+                      <ApprovalsCell approvers={appApprovers.get(app.id)} viewerId={viewer.id} />
                       <td className="px-4 py-2">
                         <Link
                           href={`/reviewer/${app.id}`}
@@ -206,6 +244,7 @@ export default async function ReviewerQueuePage({
                     <th className="px-4 py-2 font-semibold">Company</th>
                     <th className="px-4 py-2 font-semibold">Event</th>
                     <th className="px-4 py-2 text-right font-semibold">Hours</th>
+                    <th className="px-4 py-2 font-semibold">Approvals</th>
                     <th className="px-4 py-2 font-semibold">Action</th>
                   </tr>
                 </thead>
@@ -222,6 +261,7 @@ export default async function ReviewerQueuePage({
                         <td className="px-4 py-2 text-right tabular-nums text-text-mid">
                           {ev.totalHours ? Number(ev.totalHours).toFixed(1) : "—"}
                         </td>
+                        <ApprovalsCell approvers={eventApprovers.get(ev.id)} viewerId={viewer.id} />
                         <td className="px-4 py-2">
                           <Link
                             href={`/reviewer/events/${ev.id}`}

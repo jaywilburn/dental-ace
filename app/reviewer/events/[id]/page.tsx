@@ -5,6 +5,13 @@ import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { approveEvent, rejectEvent } from "@/lib/reviewer/event-actions";
 import { reopenEvent } from "@/lib/reviewer/reopen-actions";
+import { liveApprovalsFor } from "@/lib/reviewer/committee";
+import { canVote, tallyState } from "@/lib/reviewer/committee-rules";
+import {
+  CommitteeNotice,
+  CommitteePanel,
+  approveLabel,
+} from "@/components/reviewer/committee-panel";
 import {
   isEventOnly,
   eventOrgFields,
@@ -98,6 +105,10 @@ export default async function ReviewEventPage({
   const data = (event.eventData as Record<string, unknown>) ?? {};
   const quiz = (data.quiz as QuizItem[] | undefined) ?? [];
   const pending = event.status === "PENDING";
+  const approvals = pending ? await liveApprovalsFor({ kind: "event", id: event.id }) : [];
+  const viewerCanVote = canVote(staff);
+  const tally = tallyState(approvals, staff.id);
+  const myApproval = approvals.find((a) => a.reviewerId === staff.id);
   const eventOnly = event.eventType ? isEventOnly(event.eventType) : false;
 
   // Full-course model: parse each session's full application for display.
@@ -468,7 +479,27 @@ export default async function ReviewEventPage({
         ) : null}
 
         {pending ? (
+          <div className="space-y-4">
+          <CommitteeNotice error={error} />
+          <CommitteePanel approvals={approvals} tally={tally} viewerCanVote={viewerCanVote} />
+          {viewerCanVote ? (
           <div className="grid gap-4 md:grid-cols-2">
+            {myApproval ? (
+              <div className="rounded-lg border border-green-300 bg-green-50/40 p-4 text-[12px] text-green-800">
+                <p className="font-semibold">
+                  ✓ You approved this on{" "}
+                  {myApproval.createdAt.toLocaleDateString("en-US", {
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </p>
+                <p className="mt-1 text-pretty">
+                  It needs {tally.remaining} more committee approval
+                  {tally.remaining === 1 ? "" : "s"}. You can still reject it.
+                </p>
+              </div>
+            ) : (
             <form action={approveEvent} className="rounded-lg border border-green-300 bg-green-50/40 p-4">
               <input type="hidden" name="eventId" value={event.id} />
               <p className="mb-2 text-[13px] font-semibold text-navy">Approve</p>
@@ -479,9 +510,10 @@ export default async function ReviewEventPage({
                 rows={2}
               />
               <button type="submit" className="mt-2 w-full rounded-md bg-green-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-green-800">
-                Approve event
+                {approveLabel(tally, "event")}
               </button>
             </form>
+            )}
             <form action={rejectEvent} className="rounded-lg border border-red-300 bg-red-50/40 p-4">
               <input type="hidden" name="eventId" value={event.id} />
               <p className="mb-2 text-[13px] font-semibold text-navy">Reject</p>
@@ -499,6 +531,8 @@ export default async function ReviewEventPage({
                 Reject event
               </button>
             </form>
+          </div>
+          ) : null}
           </div>
         ) : event.status === "REJECTED" ? (
           <div className="rounded-lg border border-border bg-white p-5">
