@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireBoard } from "@/lib/board/scope";
 import { updateBoardSettings } from "@/lib/board/settings/update";
 import { parseStoredSettings } from "@/lib/board/settings/schema";

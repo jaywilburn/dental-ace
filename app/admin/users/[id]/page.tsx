@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { EntitlementBadges } from "@/components/admin/entitlement-badges";
 import { ConfirmSuspendUser } from "@/components/admin/confirm-suspend-user";
 import { ConfirmDeleteUser } from "@/components/admin/confirm-delete-user";

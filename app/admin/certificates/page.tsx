@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";

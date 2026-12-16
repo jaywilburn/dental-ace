@@ -172,7 +172,5 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
   return items;
 }
 
-/** Counts for the sidebar badges, keyed by the nav item that shows them. */
-export const NAV_BADGE_KEYS = ["lockedAttendees", "accessRequests", "blockedLinks", "newLeads"] as const;
-export type NavBadgeKey = (typeof NAV_BADGE_KEYS)[number];
-export type NavCounts = Partial<Record<NavBadgeKey, number>>;
+/** Sidebar badge counts; the keys live with the nav config. */
+export type { NavCounts } from "@/lib/nav/portal-nav";

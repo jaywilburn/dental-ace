@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { NavItem, NavSection } from "@/lib/nav/portal-nav";
-import type { NavCounts } from "@/lib/admin/attention-rules";
+import type { NavBadgeKey, NavCounts, NavItem, NavSection } from "@/lib/nav/portal-nav";
 
 /*
-  Client pieces of the admin shell (components/admin/admin-shell.tsx): the
-  grouped nav with count badges, the breadcrumb in the top bar, and the
-  mobile header with its drawer. Client components because only they can
-  read the current path in the App Router.
+  Client pieces of the console shell (components/console/console-shell.tsx):
+  the grouped nav with count badges, the breadcrumb in the top bar, the
+  sidebar footer (Switch product, Back to Home, Sign out) and the mobile
+  header with its drawer. Client components because only they can read the
+  current path in the App Router.
 */
 
 function activeItem(nav: NavSection[], pathname: string): { section?: string; item: NavItem } | null {
@@ -24,14 +24,17 @@ function activeItem(nav: NavSection[], pathname: string): { section?: string; it
   return best;
 }
 
-const BADGE_NOUN: Record<NonNullable<NavItem["badgeKey"]>, [string, string]> = {
+// Screen-reader wording for each badge, so "Leads 5" is read as "5 new leads this week".
+const BADGE_NOUN: Record<NavBadgeKey, [string, string]> = {
   lockedAttendees: ["locked attendee", "locked attendees"],
   accessRequests: ["access request waiting", "access requests waiting"],
   blockedLinks: ["provider turning students away", "providers turning students away"],
   newLeads: ["new lead this week", "new leads this week"],
+  openDeficiencies: ["open deficiency", "open deficiencies"],
+  noticesToSend: ["deficiency waiting for a notice", "deficiencies waiting for a notice"],
 };
 
-export function AdminNavGroups({
+export function ConsoleNavGroups({
   nav,
   counts,
   style,
@@ -44,9 +47,9 @@ export function AdminNavGroups({
   const activeHref = activeItem(nav, pathname)?.item.href;
 
   return (
-    <nav className="nav-groups" aria-label="Admin navigation" style={style}>
+    <nav className="nav-groups" aria-label="Main navigation" style={style}>
       {nav.map((section) => (
-        <div key={section.label}>
+        <div key={section.label ?? section.items[0]?.href}>
           {section.label ? <div className="nav-group-label">{section.label}</div> : null}
           <ul className="nav-list">
             {section.items.map((item) => {
@@ -80,7 +83,7 @@ export function AdminNavGroups({
   );
 }
 
-export function AdminBreadcrumb({ nav }: { nav: NavSection[] }) {
+export function ConsoleBreadcrumb({ nav, fallback }: { nav: NavSection[]; fallback: string }) {
   const pathname = usePathname();
   const hit = activeItem(nav, pathname);
   if (!hit) return <div className="breadcrumb" />;
@@ -95,7 +98,7 @@ export function AdminBreadcrumb({ nav }: { nav: NavSection[] }) {
         </>
       ) : (
         <>
-          <span>{hit.section ?? "Admin"}</span>
+          <span>{hit.section ?? fallback}</span>
           <span className="breadcrumb-sep">/</span>
           <span className="breadcrumb-current">{hit.item.label}</span>
         </>
@@ -104,16 +107,87 @@ export function AdminBreadcrumb({ nav }: { nav: NavSection[] }) {
   );
 }
 
-export function AdminMobileHeader({
+function ChevronRight() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="9 18 15 12 9 6" />
+    </svg>
+  );
+}
+
+function SignOutButton() {
+  return (
+    <form action="/api/auth/signout" method="POST">
+      <button className="sign-out-btn" type="submit">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Sidebar footer. Admin shows only Sign out; product portals (Verify) also
+ * list the account's other products and the Back to Home link.
+ */
+export function ConsoleSidebarFoot({ switchLinks, homeHref }: { switchLinks?: NavItem[]; homeHref?: string }) {
+  if (!switchLinks?.length && !homeHref) {
+    return (
+      <div className="sidebar-foot">
+        <SignOutButton />
+      </div>
+    );
+  }
+  return (
+    <div className="sidebar-foot has-switch">
+      {switchLinks?.length ? (
+        <div>
+          <div className="nav-group-label">Switch product</div>
+          <ul className="switch-links">
+            {switchLinks.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="switch-link">
+                  <span>{l.label}</span>
+                  <ChevronRight />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="foot-actions">
+        {homeHref ? (
+          <Link href={homeHref} className="sign-out-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Back to Home</span>
+          </Link>
+        ) : null}
+        <SignOutButton />
+      </div>
+    </div>
+  );
+}
+
+export function ConsoleMobileHeader({
   nav,
   counts,
   initials,
   brand,
+  switchLinks,
+  homeHref,
 }: {
   nav: NavSection[];
   counts: NavCounts;
   initials: string;
   brand: React.ReactNode;
+  switchLinks?: NavItem[];
+  homeHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -132,7 +206,7 @@ export function AdminMobileHeader({
         className="mobile-menu-btn"
         aria-label={open ? "Close navigation" : "Open navigation"}
         aria-expanded={open}
-        aria-controls="admin-mobile-drawer"
+        aria-controls="console-mobile-drawer"
         onClick={() => setOpen((v) => !v)}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -150,11 +224,9 @@ export function AdminMobileHeader({
       {brand}
       <div className="admin-avatar" aria-hidden="true">{initials}</div>
 
-      <div className={open ? "mobile-drawer open" : "mobile-drawer"} id="admin-mobile-drawer">
-        <AdminNavGroups nav={nav} counts={counts} style={{ marginTop: 0, gap: 14 }} />
-        <form action="/api/auth/signout" method="POST" className="sidebar-foot">
-          <button type="submit" className="sign-out-btn">Sign out</button>
-        </form>
+      <div className={open ? "mobile-drawer open" : "mobile-drawer"} id="console-mobile-drawer">
+        <ConsoleNavGroups nav={nav} counts={counts} style={{ marginTop: 0, gap: 14 }} />
+        <ConsoleSidebarFoot switchLinks={switchLinks} homeHref={homeHref} />
       </div>
     </header>
   );

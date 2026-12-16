@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { QuizFields } from "@/components/application-form/steps/quiz-fields";
 import { QuizPreviewCard } from "@/components/application-form/detail-section";
 import { requireStaff } from "@/lib/auth/session";

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { loadAdminAttention } from "@/lib/admin/attention";
 import { loadDashboardStats } from "@/lib/admin/dashboard-stats";
 import { barHeights, relativeTime } from "@/lib/admin/dashboard-stats-rules";
-import type { AttentionItem } from "@/lib/admin/attention-rules";
+import { AttentionList } from "@/components/console/attention-list";
 import { certBalanceState } from "@/lib/admin/company-tabs";
 
 /*
@@ -13,74 +13,10 @@ import { certBalanceState } from "@/lib/admin/company-tabs";
   action, and rows that involve several companies expand to list them. Below
   it: platform numbers (each opens the page behind it), certificates per
   month, the busiest providers, and the latest admin actions from the audit
-  log. Design: app/admin/admin.css.
+  log. Design: app/portal-ui.css.
 */
 
 const BAR_MAX_PX = 150;
-const ROW_DELAY_MS = 250;
-const ROW_STAGGER_MS = 45;
-
-function Chevron() {
-  return (
-    <span className="finding-chevron" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="9 18 15 12 9 6" />
-      </svg>
-    </span>
-  );
-}
-
-function FindingRowContent({ item }: { item: AttentionItem }) {
-  return (
-    <>
-      <span className={`severity-badge sev-${item.severity}`}>
-        <span className="severity-diamond" />
-        {item.severity}
-      </span>
-      <span className="finding-copy">
-        <span className="finding-title">{item.title}</span>
-        {item.detail ? <span className="finding-desc">{item.detail}</span> : null}
-      </span>
-      <Link href={item.href} className={`action-btn btn-${item.severity}`}>
-        {item.actionLabel}
-      </Link>
-      <Chevron />
-    </>
-  );
-}
-
-function Finding({ item, index }: { item: AttentionItem; index: number }) {
-  const style = { animationDelay: `${ROW_DELAY_MS + index * ROW_STAGGER_MS}ms` };
-  if (item.chips?.length) {
-    // Native <details>: expands with no client JS; the action link inside the
-    // summary still navigates.
-    return (
-      <details className="finding-item" style={style}>
-        <summary className="finding-row is-expandable">
-          <FindingRowContent item={item} />
-        </summary>
-        <div className="finding-details">
-          <ul className="company-chip-list">
-            {item.chips.map((c) => (
-              <li key={c.key}>
-                <Link href={c.href} className="company-chip">
-                  {c.label} <span className="company-chip-meta">{c.meta}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </details>
-    );
-  }
-  return (
-    <div className="finding-item" style={style}>
-      <div className="finding-row">
-        <FindingRowContent item={item} />
-      </div>
-    </div>
-  );
-}
 
 function CertsLeft({ left, threshold }: { left: number; threshold: number }) {
   const state = certBalanceState(left, threshold);
@@ -111,7 +47,7 @@ export default async function AdminDashboard() {
 
   return (
     <div className="page-wide">
-      <AdminPageHeader
+      <ConsolePageHeader
         title="Dashboard"
         subtitle={`DentalACE One platform operations for ${now.toLocaleDateString("en-US", {
           weekday: "long",
@@ -123,17 +59,14 @@ export default async function AdminDashboard() {
 
       <section className="panel" aria-labelledby="needs-attention-heading">
         <h2 className="panel-heading" id="needs-attention-heading">Needs attention</h2>
-        {attention.length === 0 ? (
-          <p className="empty-state">
-            <strong>All clear.</strong> No blocked links, missing quizzes, locked attendees or waiting requests.
-          </p>
-        ) : (
-          <div className="finding-list">
-            {attention.map((item, i) => (
-              <Finding key={item.key} item={item} index={i} />
-            ))}
-          </div>
-        )}
+        <AttentionList
+          items={attention}
+          empty={
+            <>
+              <strong>All clear.</strong> No blocked links, missing quizzes, locked attendees or waiting requests.
+            </>
+          }
+        />
       </section>
 
       <section className="kpi-row" aria-label="Platform totals" style={{ marginTop: 18 }}>

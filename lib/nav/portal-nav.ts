@@ -14,9 +14,19 @@ export type NavItem = {
   // External/static assets (e.g. a downloadable PDF) open in a new tab via a
   // plain anchor instead of client-side <Link> navigation.
   external?: boolean;
-  /** Admin sidebar only: which count to show as a badge (lib/admin/attention-rules.ts). */
-  badgeKey?: "lockedAttendees" | "accessRequests" | "blockedLinks" | "newLeads";
+  /** Console shell only (admin, Verify): which count to show as a badge. */
+  badgeKey?: NavBadgeKey;
 };
+
+/** Counts the console shell can show beside a nav item (loadNavCounts / loadBoardNavCounts). */
+export type NavBadgeKey =
+  | "lockedAttendees"
+  | "accessRequests"
+  | "blockedLinks"
+  | "newLeads"
+  | "openDeficiencies"
+  | "noticesToSend";
+export type NavCounts = Partial<Record<NavBadgeKey, number>>;
 
 export type NavSection = {
   label?: string;
@@ -59,7 +69,7 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
       ],
     },
   ],
-  // Admin. Rendered by components/admin/admin-shell.tsx (not PortalShell);
+  // Admin. Rendered by components/console/console-shell.tsx (not PortalShell);
   // icons are unused there. badgeKey names a count from loadNavCounts
   // (lib/admin/attention.ts) shown beside the item when it is above zero.
   admin: [
@@ -92,7 +102,8 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
       ],
     },
   ],
-  // Verify (Phase 3 — state-board portal). Marketing/branding says "Verify"; the
+  // Verify (Phase 3, state-board portal), rendered by the console shell like
+  // admin. Marketing/branding says "Verify"; the
   // URL segment is /board to match the role-named convention of the other
   // portals (/admin, /reviewer, /company).
   board: [
@@ -108,8 +119,8 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
     {
       label: "Compliance",
       items: [
-        { label: "Deficiencies", href: "/board/deficiencies", icon: "⚠️" },
-        { label: "Notices", href: "/board/notices", icon: "✉️" },
+        { label: "Deficiencies", href: "/board/deficiencies", icon: "⚠️", badgeKey: "openDeficiencies" },
+        { label: "Notices", href: "/board/notices", icon: "✉️", badgeKey: "noticesToSend" },
       ],
     },
     {

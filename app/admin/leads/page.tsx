@@ -1,4 +1,4 @@
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import type { MarketingLeadSource } from "@prisma/client";
@@ -51,7 +51,7 @@ export default async function AdminLeadsPage() {
 
   return (
     <div className="page-wide">
-      <AdminPageHeader
+      <ConsolePageHeader
         title="Marketing Leads"
         subtitle={`${total} lead${total === 1 ? "" : "s"} from VerifyIQ and Verify contact forms. Click a lead to read the full message.`}
       />

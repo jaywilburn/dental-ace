@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { loadCompanyRecord } from "@/lib/admin/company-record";
 import { COMPANY_FEATURES, type CompanyFeature } from "@/lib/admin/company-feature-rules";
@@ -57,7 +57,7 @@ export default async function AdminCompanyDetailPage({
 
   return (
     <>
-      <AdminPageHeader
+      <ConsolePageHeader
         title={company.name}
         subtitle={
           <span className="record-meta" style={{ marginTop: 0 }}>

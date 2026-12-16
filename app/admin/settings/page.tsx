@@ -1,4 +1,4 @@
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { getLetterSettingsRow } from "@/lib/admin/letter-settings";
 import { createSignedUrl } from "@/lib/storage";

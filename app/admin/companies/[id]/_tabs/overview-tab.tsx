@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { memberDisplayName, pointOfContactId } from "@/lib/admin/company-members";
 import { companyTabHref } from "@/lib/admin/company-tabs";
+import { AttentionList, type AttentionRow } from "@/components/console/attention-list";
 import type { CompanyRecord } from "@/lib/admin/company-record";
 
 /*
@@ -8,16 +9,6 @@ import type { CompanyRecord } from "@/lib/admin/company-record";
   account. The two health rows mirror the dashboard's "Needs attention" items
   for this one company and link to the tab that fixes them.
 */
-
-function Chevron() {
-  return (
-    <span className="finding-chevron" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="9 18 15 12 9 6" />
-      </svg>
-    </span>
-  );
-}
 
 export function OverviewTab({ record }: { record: CompanyRecord }) {
   const { company, needsQuiz, liveLinks, waiting } = record;
@@ -31,64 +22,47 @@ export function OverviewTab({ record }: { record: CompanyRecord }) {
     .filter(Boolean)
     .join(", ");
 
+  // Same rows as the dashboard inbox, for this one company.
+  const health: AttentionRow[] = [];
+  if (blocked) {
+    health.push({
+      key: "blocked",
+      severity: "critical",
+      title: `${liveLinks} attendee ${liveLinks === 1 ? "link is" : "links are"} turning students away`,
+      detail:
+        "No certificates left" +
+        (waiting > 0 ? ` · ${waiting} ${waiting === 1 ? "student" : "students"} waiting to be emailed` : ""),
+      href: companyTabHref(company.id, "billing"),
+      actionLabel: "Add certificates",
+    });
+  }
+  if (needsQuiz > 0) {
+    health.push({
+      key: "quiz",
+      severity: "high",
+      title: `${needsQuiz} active ${needsQuiz === 1 ? "course is" : "courses are"} missing a certificate quiz`,
+      detail: "Attendees see \u201cnot configured for certificates\u201d",
+      href: companyTabHref(company.id, "courses"),
+      actionLabel: "Fix courses",
+    });
+  }
+
   return (
     <>
       <section className="panel" aria-labelledby="health-heading">
         <h2 className="panel-heading" id="health-heading">Attendee links</h2>
-        {!blocked && needsQuiz === 0 ? (
-          <p className="empty-state">
-            <strong>Working.</strong>{" "}
-            {liveLinks > 0
-              ? `${liveLinks} live ${liveLinks === 1 ? "link" : "links"} can issue certificates.`
-              : "This company has no live course or event links right now."}
-          </p>
-        ) : (
-          <div className="finding-list">
-            {blocked ? (
-              <div className="finding-item" style={{ opacity: 1, transform: "none" }}>
-                <div className="finding-row">
-                  <span className="severity-badge sev-critical">
-                    <span className="severity-diamond" />
-                    critical
-                  </span>
-                  <span className="finding-copy">
-                    <span className="finding-title">
-                      {liveLinks} attendee {liveLinks === 1 ? "link is" : "links are"} turning students away
-                    </span>
-                    <span className="finding-desc">
-                      No certificates left
-                      {waiting > 0 ? ` · ${waiting} ${waiting === 1 ? "student" : "students"} waiting to be emailed` : ""}
-                    </span>
-                  </span>
-                  <Link href={companyTabHref(company.id, "billing")} className="action-btn btn-critical">
-                    Add certificates
-                  </Link>
-                  <Chevron />
-                </div>
-              </div>
-            ) : null}
-            {needsQuiz > 0 ? (
-              <div className="finding-item" style={{ opacity: 1, transform: "none" }}>
-                <div className="finding-row">
-                  <span className="severity-badge sev-high">
-                    <span className="severity-diamond" />
-                    high
-                  </span>
-                  <span className="finding-copy">
-                    <span className="finding-title">
-                      {needsQuiz} active {needsQuiz === 1 ? "course is" : "courses are"} missing a certificate quiz
-                    </span>
-                    <span className="finding-desc">Attendees see &ldquo;not configured for certificates&rdquo;</span>
-                  </span>
-                  <Link href={companyTabHref(company.id, "courses")} className="action-btn btn-high">
-                    Fix courses
-                  </Link>
-                  <Chevron />
-                </div>
-              </div>
-            ) : null}
-          </div>
-        )}
+        <AttentionList
+          animate={false}
+          items={health}
+          empty={
+            <>
+              <strong>Working.</strong>{" "}
+              {liveLinks > 0
+                ? `${liveLinks} live ${liveLinks === 1 ? "link" : "links"} can issue certificates.`
+                : "This company has no live course or event links right now."}
+            </>
+          }
+        />
       </section>
 
       <section className="panel" aria-labelledby="contact-heading">

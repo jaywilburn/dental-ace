@@ -16,7 +16,7 @@ import {
 export const runtime = "nodejs";
 
 /*
-  Admin global search behind the top-bar box (components/admin/admin-search.tsx).
+  Admin global search behind the top-bar box (components/console/console-search.tsx).
   GET ?q= returns up to SEARCH_PER_GROUP results each for people, companies,
   certificates and courses, grouped and linked by lib/admin/search-rules.ts.
 

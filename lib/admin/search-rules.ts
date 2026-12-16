@@ -36,7 +36,7 @@ export type SearchResult = {
   tag?: { label: string; tone: "critical" | "high" | "low" };
 };
 
-export type SearchGroup = { key: SearchGroupKey; label: string; results: SearchResult[] };
+export type SearchGroup = { key: string; label: string; results: SearchResult[] };
 
 /** People match on email or either name; "jane smith" also matches first + last. */
 export function userSearchWhere(q: string): Prisma.UserWhereInput {

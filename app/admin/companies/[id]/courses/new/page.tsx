@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { AddCourseForm } from "@/components/admin/add-course-form";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";

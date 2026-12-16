@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminPageHeader } from "@/components/admin/admin-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -77,7 +77,7 @@ export default async function AdminCompaniesPage({
 
   return (
     <div className="page-wide">
-      <AdminPageHeader title="Companies" subtitle={`${total} provider account${total === 1 ? "" : "s"}`} />
+      <ConsolePageHeader title="Companies" subtitle={`${total} provider account${total === 1 ? "" : "s"}`} />
 
       <form action="/admin/companies" method="get" style={{ marginBottom: 14, maxWidth: 380 }}>
         {filter !== "all" ? <input type="hidden" name="filter" value={filter} /> : null}

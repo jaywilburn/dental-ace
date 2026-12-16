@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { SEARCH_MIN, type SearchGroup } from "@/lib/admin/search-rules";
 
 /*
-  Top-bar global search for admins. Always visible (non-technical admins find
-  it without a shortcut); Cmd/Ctrl-K focuses it for everyone else. Typing
-  queries /api/admin/search (debounced, stale requests aborted) and shows
+  Top-bar global search for the console shell (admin and Verify). Always
+  visible (non-technical users find it without a shortcut); Cmd/Ctrl-K focuses
+  it for everyone else. Typing queries `endpoint` (/api/admin/search or
+  /api/board/search) (debounced, stale requests aborted) and shows
   grouped results in an ARIA combobox: arrow keys move, Enter opens, Esc closes.
 */
 
@@ -15,7 +16,16 @@ type Status = "idle" | "loading" | "done" | "error";
 
 const DEBOUNCE_MS = 200;
 
-export function AdminSearch() {
+export type ConsoleSearchConfig = {
+  endpoint: string;
+  placeholder: string;
+  /** Shown before the user has typed enough to search. */
+  hint: string;
+  /** Extra advice after "Nothing matches". */
+  noMatchHint?: string;
+};
+
+export function ConsoleSearch({ endpoint, placeholder, hint, noMatchHint }: ConsoleSearchConfig) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,7 +69,7 @@ export function AdminSearch() {
     const timer = setTimeout(async () => {
       setStatus("loading");
       try {
-        const res = await fetch(`/api/admin/search?${new URLSearchParams({ q: trimmed })}`, {
+        const res = await fetch(`${endpoint}?${new URLSearchParams({ q: trimmed })}`, {
           signal: controller.signal,
         });
         if (!res.ok) throw new Error(String(res.status));
@@ -75,7 +85,7 @@ export function AdminSearch() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed]);
+  }, [trimmed, endpoint]);
 
   function go(href: string) {
     setOpen(false);
@@ -127,12 +137,12 @@ export function AdminSearch() {
           <circle cx="11" cy="11" r="8" />
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-        <span className="sr-only">Search people, companies, certificates and courses</span>
+        <span className="sr-only">{placeholder}</span>
         <input
           ref={inputRef}
           type="search"
           value={q}
-          placeholder="Search people, companies, certificates, courses"
+          placeholder={placeholder}
           autoComplete="off"
           spellCheck={false}
           role="combobox"
@@ -151,7 +161,7 @@ export function AdminSearch() {
         <div className="search-results" id={listId} role="listbox" aria-label="Search results">
           {trimmed.length < SEARCH_MIN ? (
             <p className="search-empty">
-              Search by name, email, company, legacy certificate number or course ID.
+              {hint}
             </p>
           ) : status === "error" ? (
             <p className="search-empty">Search failed. Try again in a moment.</p>
@@ -159,7 +169,7 @@ export function AdminSearch() {
             <p className="search-empty">Searching&hellip;</p>
           ) : flat.length === 0 && status === "done" ? (
             <p className="search-empty">
-              Nothing matches &ldquo;{trimmed}&rdquo;. Attendees sometimes use a different email; try a last name.
+              Nothing matches &ldquo;{trimmed}&rdquo;.{noMatchHint ? ` ${noMatchHint}` : ""}
             </p>
           ) : (
             groups.map((g) => (
