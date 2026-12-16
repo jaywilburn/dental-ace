@@ -11,13 +11,14 @@ import { ConsoleSearch, type ConsoleSearchConfig } from "@/components/console/co
   Console shell for the AADB admin area and the Verify board portal: navy
   sidebar with count badges, top bar with breadcrumb + global search, main
   column. Styles: app/portal-ui.css (scoped under .pui). `product` picks the
-  accent: admin keeps the gold brand details, "verify" switches to blue and
-  shows the product line, the board line and the Switch product footer.
+  accent: admin keeps the gold brand details; "verify" (blue) and "protrack"
+  (teal) show the product line, the user's second line and the Switch product
+  footer. ProTrack builds on the Verify layer and only swaps the colors.
 
-  The company, reviewer and ProTrack portals keep PortalShell unchanged.
+  The company and reviewer portals keep PortalShell unchanged.
 */
 
-export type ConsoleProduct = "admin" | "verify";
+export type ConsoleProduct = "admin" | "verify" | "protrack";
 
 function BrandRow() {
   return (
@@ -33,7 +34,13 @@ function BrandRow() {
   );
 }
 
-const PRODUCT_LABEL: Record<ConsoleProduct, string | null> = { admin: null, verify: "Verify" };
+const PRODUCT_LABEL: Record<ConsoleProduct, string | null> = { admin: null, verify: "Verify", protrack: "ProTrack" };
+
+const PRODUCT_CLASS: Record<ConsoleProduct, string> = {
+  admin: "pui pui-frame",
+  verify: "pui pui-verify pui-frame",
+  protrack: "pui pui-verify pui-protrack pui-frame",
+};
 
 export function ConsoleShell({
   product,
@@ -43,6 +50,7 @@ export function ConsoleShell({
   userSubtitle,
   initials,
   search,
+  topBarExtra,
   switchLinks,
   homeHref,
   children,
@@ -54,14 +62,17 @@ export function ConsoleShell({
   /** Second line under the name (the board, on Verify). */
   userSubtitle?: string;
   initials: string;
-  search: ConsoleSearchConfig;
+  /** Top-bar search; omitted on ProTrack (a licensee's own data is small). */
+  search?: ConsoleSearchConfig;
+  /** Shown at the right of the top bar instead of search (the plan tag on ProTrack). */
+  topBarExtra?: React.ReactNode;
   switchLinks?: NavItem[];
   homeHref?: string;
   children: React.ReactNode;
 }) {
   const productLabel = PRODUCT_LABEL[product];
   return (
-    <div className={product === "verify" ? "pui pui-verify pui-frame" : "pui pui-frame"}>
+    <div className={PRODUCT_CLASS[product]}>
       <ConsoleMobileHeader
         nav={nav}
         counts={counts}
@@ -106,7 +117,7 @@ export function ConsoleShell({
       <div className="main-area">
         <div className="top-bar">
           <ConsoleBreadcrumb nav={nav} fallback={productLabel ?? "Admin"} />
-          <ConsoleSearch {...search} />
+          {search ? <ConsoleSearch {...search} /> : topBarExtra ?? null}
         </div>
         <main className="main-column">{children}</main>
       </div>

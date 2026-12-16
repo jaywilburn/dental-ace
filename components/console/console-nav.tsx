@@ -14,10 +14,14 @@ import type { NavBadgeKey, NavCounts, NavItem, NavSection } from "@/lib/nav/port
 */
 
 function activeItem(nav: NavSection[], pathname: string): { section?: string; item: NavItem } | null {
+  // The portal root (/admin, /board, /protrack) is the first item; it only
+  // matches its own URL, so a page outside the nav (e.g. /protrack/upgrade)
+  // does not light up the dashboard.
+  const root = nav[0]?.items[0]?.href;
   let best: { section?: string; item: NavItem } | null = null;
   for (const s of nav) {
     for (const i of s.items) {
-      const match = pathname === i.href || pathname.startsWith(i.href + "/");
+      const match = pathname === i.href || (i.href !== root && pathname.startsWith(i.href + "/"));
       if (match && (!best || i.href.length > best.item.href.length)) best = { section: s.label, item: i };
     }
   }
@@ -86,7 +90,7 @@ export function ConsoleNavGroups({
 export function ConsoleBreadcrumb({ nav, fallback }: { nav: NavSection[]; fallback: string }) {
   const pathname = usePathname();
   const hit = activeItem(nav, pathname);
-  if (!hit) return <div className="breadcrumb" />;
+  if (!hit) return <div className="breadcrumb">{fallback}</div>;
   const deeper = pathname !== hit.item.href;
   return (
     <div className="breadcrumb">

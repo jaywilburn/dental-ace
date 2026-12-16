@@ -10,9 +10,9 @@ import {
 } from "@/lib/protrack/cert-options";
 import { cn } from "@/lib/utils";
 
-const fieldClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none focus:border-ace";
-const labelClass = "mb-1 block text-[11px] font-semibold text-text-mid";
+// Console design system classes (app/portal-ui.css): ProTrack renders inside .pui-protrack.
+const fieldClass = "field";
+const labelClass = "field-label";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
@@ -63,12 +63,14 @@ export function CertUploadForm({
         onDrop={handleDrop}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-white px-4 py-8 text-center transition-colors",
-          dragOver ? "border-ace bg-ace-bg" : "border-border hover:border-ace",
+          dragOver ? "border-pro bg-pro-bg" : "border-border hover:border-pro",
         )}
       >
-        <span aria-hidden className="text-2xl">
-          ⬆️
-        </span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-pro">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
         <span className="text-[13px] font-semibold text-navy">
           {fileName ?? "Drag a certificate here, or click to browse"}
         </span>
@@ -217,13 +219,13 @@ export function CertUploadForm({
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90 disabled:opacity-60"
+          className="btn btn-primary disabled:opacity-60"
         >
           {isPending ? "Saving…" : "Save Certificate"}
         </button>
         <a
           href="/protrack/certificates"
-          className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
+          className="btn"
         >
           Cancel
         </a>

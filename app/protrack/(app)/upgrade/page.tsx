@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { formatPrice } from "@/lib/billing/catalog";
 import { PRO_PLANS } from "@/lib/billing/pro-plans";
 import { requireUser } from "@/lib/auth/session";
@@ -38,133 +38,124 @@ export default async function UpgradePage({
   const pro = isProActive(user);
 
   return (
-    <>
-      <PageHeader
-        title="ProTrack Pro"
-        subtitle="Stay audit-ready and never miss a renewal deadline."
-      />
+    <div className="page-wide">
+      <ConsolePageHeader title="ProTrack Pro" subtitle="Stay audit-ready and never miss a renewal deadline." />
 
       {gate === "pro" ? (
-        <p className="mb-4 rounded-md border border-ace/40 bg-ace-bg px-3 py-2 text-[12px] text-ace-dark text-pretty">
-          Renewal reminders and a downloadable PDF for your dental board are Pro
-          features. Upgrade below to unlock them.
+        <p className="banner">
+          Renewal reminders and a downloadable PDF for your dental board are Pro features. Upgrade below to unlock
+          them.
         </p>
       ) : null}
       {canceled ? (
-        <p className="mb-4 rounded-md border border-border bg-surface px-3 py-2 text-[12px] text-text-mid">
+        <p className="banner" role="status">
           Your Pro plan was canceled. You are back on the Free plan.
         </p>
       ) : null}
       {error ? (
-        <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+        <p className="banner banner-error" role="alert">
           Something went wrong starting checkout. Please try again.
         </p>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="two-col">
         {/* Free */}
-        <div className="rounded-xl border border-border bg-white p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <section className="panel" aria-labelledby="free-plan-heading" style={{ display: "flex", flexDirection: "column" }}>
+          <span className="hero-kicker" id="free-plan-heading" style={{ color: "var(--ink-muted)" }}>
             Free
-          </p>
-          <p className="mt-1 font-serif text-3xl font-bold text-navy tabular-nums">
+          </span>
+          <span className="hero-big-num" style={{ marginTop: 6 }}>
             $0
-          </p>
-          <ul className="mt-4 space-y-2">
+          </span>
+          <ul className="row-list" style={{ marginTop: 14, flex: 1 }}>
             {FREE_FEATURES.map((f) => (
-              <li key={f} className="flex gap-2 text-[12px] text-text-mid">
-                <span className="text-green-600">✓</span> {f}
+              <li key={f} className="row-item" style={{ padding: "8px 0" }}>
+                <span className="step-desc" style={{ display: "flex", gap: 8, color: "var(--ink-body)" }}>
+                  <CheckIcon /> {f}
+                </span>
               </li>
             ))}
           </ul>
           {!pro ? (
-            <p className="mt-5 rounded-md border border-border bg-surface py-2 text-center text-[12px] font-semibold text-text-muted">
+            <p className="plan-pill" style={{ marginTop: 18, textAlign: "center", padding: "8px 0" }}>
               Your current plan
             </p>
           ) : null}
-        </div>
+        </section>
 
         {/* Pro */}
-        <div className="rounded-xl border-2 border-ace bg-white p-6">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ace-dark">
+        <section
+          className="panel hero-panel"
+          aria-labelledby="pro-plan-heading"
+          style={{ display: "flex", flexDirection: "column", borderColor: "var(--accent)", marginTop: 0 }}
+        >
+          <div className="panel-heading-row" style={{ marginBottom: 0 }}>
+            <span className="hero-kicker" id="pro-plan-heading">
               ProTrack Pro
-            </p>
-            {pro ? (
-              <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[10px] font-semibold text-green-700">
-                Active
-              </span>
-            ) : null}
+            </span>
+            {pro ? <span className="status-pill status-complete">Active</span> : null}
           </div>
-
-          <ul className="mt-4 space-y-2">
+          <span className="hero-big-num" style={{ marginTop: 6 }}>
+            {formatPrice(PRO_PLANS.pro_monthly.amountCents)}
+            <span className="hero-big-unit">/mo</span>
+          </span>
+          <ul className="row-list" style={{ marginTop: 14, flex: 1 }}>
             {PRO_FEATURES.map((f) => (
-              <li key={f} className="flex gap-2 text-[12px] text-navy">
-                <span className="text-ace-dark">✓</span> {f}
+              <li key={f} className="row-item" style={{ padding: "8px 0" }}>
+                <span className="step-desc" style={{ display: "flex", gap: 8, color: "var(--ink-heading)" }}>
+                  <CheckIcon /> {f}
+                </span>
               </li>
             ))}
           </ul>
 
           {pro ? (
-            <div className="mt-5 border-t border-border pt-4">
-              <p className="text-[12px] text-text-mid text-pretty">
-                Active{" "}
-                {user.proExpiresAt
-                  ? `until ${dateFmt.format(user.proExpiresAt)}`
-                  : ""}
-                .
+            <div className="inset">
+              <p className="step-desc">
+                Active{user.proExpiresAt ? ` until ${dateFmt.format(user.proExpiresAt)}` : ""}.
               </p>
-              <form action={cancelProSubscription} className="mt-3">
-                <button
-                  type="submit"
-                  className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-                >
+              <form action={cancelProSubscription}>
+                <button type="submit" className="btn">
                   Cancel subscription
                 </button>
               </form>
             </div>
           ) : (
-            <div className="mt-5 space-y-2 border-t border-border pt-4">
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 18 }}>
               <form action={startProCheckout}>
                 <input type="hidden" name="planId" value={PRO_PLANS.pro_annual.id} />
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-between rounded-md bg-navy px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-                >
-                  <span>Go Pro · Annual</span>
-                  <span className="tabular-nums">
+                <button type="submit" className="primary-btn" style={{ width: "100%", justifyContent: "space-between" }}>
+                  <span>Go Pro, annual</span>
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>
                     {formatPrice(PRO_PLANS.pro_annual.amountCents)}/yr
                   </span>
                 </button>
               </form>
               <form action={startProCheckout}>
-                <input
-                  type="hidden"
-                  name="planId"
-                  value={PRO_PLANS.pro_monthly.id}
-                />
-                <button
-                  type="submit"
-                  className="flex w-full items-center justify-between rounded-md border border-border bg-white px-4 py-2.5 text-[13px] font-semibold text-navy transition-colors hover:bg-surface"
-                >
-                  <span>Go Pro · Monthly</span>
-                  <span className="tabular-nums">
+                <input type="hidden" name="planId" value={PRO_PLANS.pro_monthly.id} />
+                <button type="submit" className="secondary-btn" style={{ width: "100%", justifyContent: "space-between" }}>
+                  <span>Go Pro, monthly</span>
+                  <span style={{ fontVariantNumeric: "tabular-nums" }}>
                     {formatPrice(PRO_PLANS.pro_monthly.amountCents)}/mo
                   </span>
                 </button>
               </form>
-              <p className="pt-1 text-center text-[10px] text-text-muted">
+              <p className="field-hint" style={{ textAlign: "center" }}>
                 Annual saves about{" "}
-                {formatPrice(
-                  PRO_PLANS.pro_monthly.amountCents * 12 -
-                    PRO_PLANS.pro_annual.amountCents,
-                )}{" "}
-                a year.
+                {formatPrice(PRO_PLANS.pro_monthly.amountCents * 12 - PRO_PLANS.pro_annual.amountCents)} a year.
               </p>
             </div>
           )}
-        </div>
+        </section>
       </div>
-    </>
+    </div>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }}>
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
   );
 }

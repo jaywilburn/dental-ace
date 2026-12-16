@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireProtrackPro } from "@/lib/protrack/require-pro";
 import { prisma } from "@/lib/prisma";
 import {
@@ -28,66 +28,48 @@ export default async function RemindersPage({
   const settings = parseReminderSettings(record?.reminderSettings);
 
   return (
-    <>
-      <PageHeader
+    <div className="page-wide">
+      <ConsolePageHeader
         title="Renewal Reminders"
-        subtitle="Automated email alerts so you never miss a deadline."
+        subtitle="Email alerts as your renewal date gets close, so you never miss a deadline."
       />
 
       {saved ? (
-        <p className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[12px] text-green-700">
+        <p className="banner" role="status">
           Reminder preferences saved.
         </p>
       ) : null}
 
-      <form
-        action={saveReminderSettings}
-        className="max-w-2xl space-y-5 rounded-lg border border-border bg-white p-5"
-      >
-        <fieldset>
-          <legend className="text-[12px] font-semibold text-navy">
-            Renewal deadline reminders
-          </legend>
-          <p className="mb-3 text-[11px] text-text-muted">
+      <form action={saveReminderSettings}>
+        <section className="panel" aria-labelledby="renewal-reminders-heading">
+          <h2 className="panel-heading" id="renewal-reminders-heading">Renewal deadline reminders</h2>
+          <p className="field-hint" style={{ marginTop: -8, marginBottom: 8 }}>
             We email you as your renewal date approaches.
           </p>
-          <div className="divide-y divide-border">
+          <ul className="row-list">
             {RENEWAL_THRESHOLDS.map((t) => (
-              <ToggleRow
-                key={t.key}
-                name={t.key}
-                label={REMINDER_LABELS[t.key]}
-                defaultChecked={settings[t.key]}
-              />
+              <ToggleRow key={t.key} name={t.key} label={REMINDER_LABELS[t.key]} defaultChecked={settings[t.key]} />
             ))}
-          </div>
-        </fieldset>
+          </ul>
+        </section>
 
-        <fieldset className="border-t border-border pt-4">
-          <legend className="text-[12px] font-semibold text-navy">
-            Category gap alerts
-          </legend>
-          <p className="mb-3 text-[11px] text-text-muted">
-            We flag required CE categories you have not completed as your deadline
-            nears.
+        <section className="panel" aria-labelledby="gap-alerts-heading">
+          <h2 className="panel-heading" id="gap-alerts-heading">Category gap alerts</h2>
+          <p className="field-hint" style={{ marginTop: -8, marginBottom: 8 }}>
+            We flag required CE categories you have not completed as your deadline nears.
           </p>
-          <div className="divide-y divide-border">
-            <ToggleRow
-              name="categoryGap"
-              label={REMINDER_LABELS.categoryGap}
-              defaultChecked={settings.categoryGap}
-            />
-          </div>
-        </fieldset>
+          <ul className="row-list">
+            <ToggleRow name="categoryGap" label={REMINDER_LABELS.categoryGap} defaultChecked={settings.categoryGap} />
+          </ul>
+        </section>
 
-        <button
-          type="submit"
-          className="rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-        >
-          Save preferences
-        </button>
+        <div style={{ marginTop: 18 }}>
+          <button type="submit" className="btn btn-primary">
+            Save preferences
+          </button>
+        </div>
       </form>
-    </>
+    </div>
   );
 }
 
@@ -101,14 +83,18 @@ function ToggleRow({
   defaultChecked: boolean;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between py-2.5">
-      <span className="text-[12px] text-navy">{label}</span>
-      <input
-        type="checkbox"
-        name={name}
-        defaultChecked={defaultChecked}
-        className="size-4 accent-ace"
-      />
-    </label>
+    <li className="row-item">
+      <label className="row-main" style={{ cursor: "pointer" }}>
+        <span className="row-title" style={{ fontWeight: 400 }}>
+          {label}
+        </span>
+        <input
+          type="checkbox"
+          name={name}
+          defaultChecked={defaultChecked}
+          style={{ width: 16, height: 16, accentColor: "var(--accent)" }}
+        />
+      </label>
+    </li>
   );
 }
