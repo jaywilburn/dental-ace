@@ -29,7 +29,7 @@ export function SettingsTab({ record }: { record: CompanyRecord }) {
     <>
       <section className="panel" aria-labelledby="name-heading">
         <h2 className="panel-heading" id="name-heading">Company name</h2>
-        <form action={renameCompany} style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
+        <form action={renameCompany} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <input type="hidden" name="companyId" value={company.id} />
           <label className="field-label">
             Name

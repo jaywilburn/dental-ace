@@ -96,7 +96,7 @@ export default async function NoticesComposerPage({
 
           <section className="panel" aria-labelledby="notice-settings-heading">
             <h2 className="panel-heading" id="notice-settings-heading">Notice</h2>
-            <div className="form-grid" style={{ maxWidth: 720 }}>
+            <div className="form-grid">
               <div>
                 <label className="field-label">
                   Notice type

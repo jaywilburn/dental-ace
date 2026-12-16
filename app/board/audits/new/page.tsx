@@ -50,7 +50,7 @@ export default async function NewAuditPage({
   );
 
   return (
-    <>
+    <div className="page-wide">
       <ConsolePageHeader
         title="Run an audit"
         subtitle={`Pick a sample size and license type. Verify checks CE compliance for a random sample of ${board.state} licensees.`}
@@ -63,7 +63,7 @@ export default async function NewAuditPage({
       ) : null}
 
       <section className="panel">
-        <form action={runAudit} style={{ display: "flex", flexDirection: "column", gap: 18, maxWidth: 640 }}>
+        <form action={runAudit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <label className="field-label">
             Audit name
             <input name="name" placeholder="Spring 2026 audit" required minLength={3} maxLength={120} />
@@ -119,6 +119,6 @@ export default async function NewAuditPage({
           </div>
         </form>
       </section>
-    </>
+    </div>
   );
 }
