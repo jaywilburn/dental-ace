@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { PortalStatCard } from "@/components/portal-stat-card";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";

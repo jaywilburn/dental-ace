@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { EntitlementBadges } from "@/components/admin/entitlement-badges";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -75,32 +75,29 @@ export default async function AdminUsersPage({
   };
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader title="Users" subtitle={`${total} account${total === 1 ? "" : "s"}`} />
 
       {ok ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
+        <p className="banner" role="status">
           {OK_MESSAGES[ok] ?? "Done."}
-        </div>
+        </p>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-md border border-red-400 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">{error}</div>
+        <p className="banner banner-error" role="alert">
+          {error}
+        </p>
       ) : null}
 
-      {/* Search + filter */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <form action="/admin/users" method="get" className="flex-1 min-w-[220px] max-w-full">
-          {activeFilter.key !== "all" ? <input type="hidden" name="filter" value={activeFilter.key} /> : null}
-          <input
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Search name or email"
-            className="w-full max-w-sm rounded-md border border-border px-3 py-2 text-[13px]"
-          />
-        </form>
-      </div>
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      <form action="/admin/users" method="get" style={{ marginBottom: 14, maxWidth: 380 }}>
+        {activeFilter.key !== "all" ? <input type="hidden" name="filter" value={activeFilter.key} /> : null}
+        <label className="field-label">
+          <span className="sr-only">Search name or email</span>
+          <input type="search" name="q" defaultValue={query} placeholder="Search name or email" style={{ marginTop: 0 }} />
+        </label>
+      </form>
+
+      <nav className="filter-chips" aria-label="Filter accounts">
         {FILTERS.map((f) => {
           const sp = new URLSearchParams();
           if (query) sp.set("q", query);
@@ -110,61 +107,52 @@ export default async function AdminUsersPage({
             <Link
               key={f.key}
               href={`/admin/users${sp.toString() ? `?${sp.toString()}` : ""}`}
-              className={
-                active
-                  ? "rounded-full bg-navy px-3 py-1 text-[11px] font-semibold text-white"
-                  : "rounded-full border border-border px-3 py-1 text-[11px] font-medium text-text-mid hover:bg-surface"
-              }
+              className={active ? "filter-chip active" : "filter-chip"}
+              aria-current={active ? "page" : undefined}
             >
               {f.label}
             </Link>
           );
         })}
-      </div>
+      </nav>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
         {users.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">No accounts found.</p>
+          <p className="empty-state" style={{ padding: "24px" }}>No accounts found.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Name</th>
-                  <th className="px-4 py-2 font-semibold">Email</th>
-                  <th className="px-4 py-2 font-semibold">Access</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">Created</th>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Access</th>
+                  <th>Status</th>
+                  <th className="num">Created</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 font-medium text-navy">
-                      <Link href={`/admin/users/${u.id}`} className="text-ace-dark underline">
-                        {[u.firstName, u.lastName].filter(Boolean).join(" ") || "—"}
+                  <tr key={u.id}>
+                    <td className="company-name">
+                      <Link href={`/admin/users/${u.id}`} className="text-link">
+                        {[u.firstName, u.lastName].filter(Boolean).join(" ") || "No name"}
                       </Link>
                     </td>
-                    <td className="px-4 py-2 text-text-mid">{u.email}</td>
-                    <td className="px-4 py-2">
+                    <td>{u.email}</td>
+                    <td>
                       <EntitlementBadges user={u} />
                     </td>
-                    <td className="px-4 py-2">
+                    <td>
                       {u.disabledAt ? (
-                        <span className="inline-flex items-center rounded-full bg-red-bg px-2 py-0.5 text-[10px] font-semibold text-red">
-                          Suspended
-                        </span>
+                        <span className="tag tag-critical">Suspended</span>
                       ) : u.emailVerifiedAt ? (
-                        <span className="inline-flex items-center rounded-full bg-green-bg px-2 py-0.5 text-[10px] font-semibold text-green">
-                          Verified
-                        </span>
+                        <span className="tag tag-medium">Verified</span>
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-orange-bg px-2 py-0.5 text-[10px] font-semibold text-orange">
-                          Unverified
-                        </span>
+                        <span className="tag tag-high">Unverified</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-text-muted tabular-nums">
+                    <td className="num">
                       {u.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                     </td>
                   </tr>
@@ -173,41 +161,58 @@ export default async function AdminUsersPage({
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-[12px] text-text-muted">
-          <span>Page {pageNum} of {totalPages}</span>
-          <div className="flex gap-2">
-            {pageNum > 1 && (
-              <Link className="rounded-md border border-border px-3 py-1" href={pageHref({ page: String(pageNum - 1) })}>
+      {totalPages > 1 ? (
+        <div className="pager">
+          <span>
+            Page {pageNum} of {totalPages}
+          </span>
+          <div className="row-actions">
+            {pageNum > 1 ? (
+              <Link className="btn" href={pageHref({ page: String(pageNum - 1) })}>
                 Previous
               </Link>
-            )}
-            {pageNum < totalPages && (
-              <Link className="rounded-md border border-border px-3 py-1" href={pageHref({ page: String(pageNum + 1) })}>
+            ) : null}
+            {pageNum < totalPages ? (
+              <Link className="btn" href={pageHref({ page: String(pageNum + 1) })}>
                 Next
               </Link>
-            )}
+            ) : null}
           </div>
         </div>
-      )}
+      ) : null}
 
-      {/* Create account */}
-      <h2 className="mt-8 mb-3 text-[13px] font-semibold text-navy">Create account</h2>
-      <form action={createUserAccount} className="grid gap-3 rounded-lg border border-border bg-white p-4 sm:grid-cols-2">
-        <input name="firstName" required placeholder="First name" className="rounded-md border border-border px-3 py-2 text-[13px]" />
-        <input name="lastName" required placeholder="Last name" className="rounded-md border border-border px-3 py-2 text-[13px]" />
-        <input name="email" type="email" required placeholder="Email" className="rounded-md border border-border px-3 py-2 text-[13px]" />
-        <select name="staffRole" defaultValue="NONE" className="rounded-md border border-border px-3 py-2 text-[13px]">
-          <option value="NONE">No staff role (regular account)</option>
-          <option value="REVIEWER">Reviewer</option>
-          <option value="ADMIN">Admin</option>
-        </select>
-        <button type="submit" className="justify-self-start rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white sm:col-span-2">
-          Create + send set-password invite
-        </button>
-      </form>
-    </>
+      <section className="panel" aria-labelledby="create-account-heading" style={{ marginTop: 18 }}>
+        <h2 className="panel-heading" id="create-account-heading">Create account</h2>
+        <form action={createUserAccount} className="form-grid">
+          <label className="field-label">
+            First name
+            <input name="firstName" required />
+          </label>
+          <label className="field-label">
+            Last name
+            <input name="lastName" required />
+          </label>
+          <label className="field-label">
+            Email
+            <input name="email" type="email" required />
+          </label>
+          <label className="field-label">
+            Staff role
+            <select name="staffRole" defaultValue="NONE">
+              <option value="NONE">No staff role (regular account)</option>
+              <option value="REVIEWER">Reviewer</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </label>
+          <div>
+            <button type="submit" className="btn btn-primary">
+              Create and send set-password invite
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }

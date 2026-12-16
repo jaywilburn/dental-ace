@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
@@ -60,7 +60,7 @@ export default async function AdminCertificatesPage({
   );
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="Certificates"
         subtitle="Find an attendee's certificate, download it, or create and email its PDF"
@@ -211,6 +211,6 @@ export default async function AdminCertificatesPage({
           Showing the newest {LIMIT}. Search by full email or certificate ID to narrow it down.
         </p>
       ) : null}
-    </>
+    </div>
   );
 }

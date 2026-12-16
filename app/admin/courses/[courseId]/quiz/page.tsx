@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { QuizFields } from "@/components/application-form/steps/quiz-fields";
 import { QuizPreviewCard } from "@/components/application-form/detail-section";
 import { requireStaff } from "@/lib/auth/session";
@@ -66,7 +66,7 @@ export default async function AdminCourseQuizPage({
           subtitle={`${course.courseIdNumber} · ${title}`}
           action={
             <Link
-              href={`/admin/companies/${course.company.id}#courses`}
+              href={`/admin/companies/${course.company.id}?tab=courses`}
               className="whitespace-nowrap rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy hover:bg-surface"
             >
               Back to {course.company.name}
@@ -88,7 +88,7 @@ export default async function AdminCourseQuizPage({
         subtitle={`${course.courseIdNumber} · ${title}`}
         action={
           <Link
-            href={`/admin/companies/${course.company.id}#courses`}
+            href={`/admin/companies/${course.company.id}?tab=courses`}
             className="whitespace-nowrap rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy hover:bg-surface"
           >
             Back to {course.company.name}

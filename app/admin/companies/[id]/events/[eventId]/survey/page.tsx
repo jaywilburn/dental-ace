@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { SurveyEditor } from "@/components/events/survey-editor";
 import { SurveyPreview } from "@/components/events/survey-preview";
 import { requireStaff } from "@/lib/auth/session";
@@ -63,7 +63,7 @@ export default async function AdminEventSurveyPage({
           </li>
           <li aria-hidden>/</li>
           <li>
-            <Link href={`/admin/companies/${event.company.id}#events`} className="text-ace-dark underline">
+            <Link href={`/admin/companies/${event.company.id}?tab=events`} className="text-ace-dark underline">
               {event.company.name}
             </Link>
           </li>
@@ -76,7 +76,7 @@ export default async function AdminEventSurveyPage({
         subtitle={[event.eventIdNumber, event.eventDate, "Attendee survey"].filter(Boolean).join(" · ")}
         action={
           <Link
-            href={`/admin/companies/${event.company.id}#events`}
+            href={`/admin/companies/${event.company.id}?tab=events`}
             className="whitespace-nowrap rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy hover:bg-surface"
           >
             Back to {event.company.name}
@@ -95,7 +95,7 @@ export default async function AdminEventSurveyPage({
             <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-pretty text-amber-900">
               Event surveys are turned off for this company, so attendees do not see this survey and it is
               read-only here. Turn on Event surveys under{" "}
-              <Link href={`/admin/companies/${event.company.id}#features`} className="font-semibold underline">
+              <Link href={`/admin/companies/${event.company.id}?tab=settings`} className="font-semibold underline">
                 Features
               </Link>{" "}
               to edit it and download responses.

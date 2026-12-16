@@ -14,6 +14,8 @@ export type NavItem = {
   // External/static assets (e.g. a downloadable PDF) open in a new tab via a
   // plain anchor instead of client-side <Link> navigation.
   external?: boolean;
+  /** Admin sidebar only: which count to show as a badge (lib/admin/attention-rules.ts). */
+  badgeKey?: "lockedAttendees" | "accessRequests" | "blockedLinks" | "newLeads";
 };
 
 export type NavSection = {
@@ -57,23 +59,34 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
       ],
     },
   ],
+  // Admin. Rendered by components/admin/admin-shell.tsx (not PortalShell);
+  // icons are unused there. badgeKey names a count from loadNavCounts
+  // (lib/admin/attention.ts) shown beside the item when it is above zero.
   admin: [
     {
-      label: "Operations",
+      label: "Today",
+      items: [{ label: "Dashboard", href: "/admin", icon: "📊" }],
+    },
+    {
+      label: "Support",
       items: [
-        { label: "Dashboard", href: "/admin", icon: "📊" },
-        { label: "Companies", href: "/admin/companies", icon: "🏢" },
         { label: "Users", href: "/admin/users", icon: "👥" },
-        { label: "Locked Attendees", href: "/admin/attempts", icon: "🔁" },
-        { label: "ProTrack Pro", href: "/admin/protrack-pro", icon: "💳" },
         { label: "Certificates", href: "/admin/certificates", icon: "📜" },
+        { label: "Locked Attendees", href: "/admin/attempts", icon: "🔁", badgeKey: "lockedAttendees" },
+      ],
+    },
+    {
+      label: "Providers",
+      items: [
+        { label: "Companies", href: "/admin/companies", icon: "🏢", badgeKey: "blockedLinks" },
+        { label: "ProTrack Pro", href: "/admin/protrack-pro", icon: "💳" },
       ],
     },
     {
       label: "Governance",
       items: [
-        { label: "Access Requests", href: "/admin/access-requests", icon: "🔑" },
-        { label: "Leads", href: "/admin/leads", icon: "📨" },
+        { label: "Access Requests", href: "/admin/access-requests", icon: "🔑", badgeKey: "accessRequests" },
+        { label: "Leads", href: "/admin/leads", icon: "📨", badgeKey: "newLeads" },
         { label: "Audit Log", href: "/admin/audit", icon: "🧾" },
         { label: "Settings", href: "/admin/settings", icon: "⚙️" },
       ],

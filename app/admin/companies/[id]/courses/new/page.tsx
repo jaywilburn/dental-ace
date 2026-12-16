@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { AddCourseForm } from "@/components/admin/add-course-form";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -64,7 +64,7 @@ export default async function AdminAddCoursePage({
         subtitle={company.name}
         action={
           <Link
-            href={`/admin/companies/${company.id}#courses`}
+            href={`/admin/companies/${company.id}?tab=courses`}
             className="whitespace-nowrap rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy hover:bg-surface"
           >
             Back to {company.name}

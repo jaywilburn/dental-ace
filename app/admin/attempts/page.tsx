@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
+import { loadLockedAttendees } from "@/lib/admin/locked-attendees";
 import { resetAttendeeAttempts } from "@/lib/admin/attempt-reset";
-import { RESET_REASON_MAX, lockedOutAttendees } from "@/lib/admin/attempt-reset-rules";
+import { RESET_REASON_MAX } from "@/lib/admin/attempt-reset-rules";
 
 /*
   Locked-out attendees: everyone the attendee form currently refuses with "No
@@ -30,25 +31,7 @@ export default async function AdminAttemptsPage({
   await requireStaff("ADMIN");
   const { ok, error } = await searchParams;
 
-  const candidates = await prisma.issuedCertificate.groupBy({
-    by: ["courseId", "eventId", "attendeeEmail"],
-    where: { passed: false, attemptResetAt: null },
-    having: { id: { _count: { gte: MAX_ATTEMPTS } } },
-  });
-
-  const rows = candidates.length
-    ? await prisma.issuedCertificate.findMany({
-        where: {
-          attemptResetAt: null,
-          OR: candidates.map((c) => ({
-            ...(c.eventId ? { eventId: c.eventId } : { courseId: c.courseId }),
-            attendeeEmail: { equals: c.attendeeEmail, mode: "insensitive" as const },
-          })),
-        },
-        select: { courseId: true, eventId: true, attendeeEmail: true, attendeeName: true, passed: true, issuedAt: true },
-      })
-    : [];
-  const locked = lockedOutAttendees(rows);
+  const locked = await loadLockedAttendees();
 
   const courseIds = [...new Set(locked.filter((l) => l.scope === "course").map((l) => l.targetId))];
   const eventIds = [...new Set(locked.filter((l) => l.scope === "event").map((l) => l.targetId))];

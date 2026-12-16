@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { AdminPageHeader as PageHeader } from "@/components/admin/admin-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -35,7 +35,7 @@ export default async function AdminAuditPage({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader title="Audit Log" subtitle={`${total} admin action${total === 1 ? "" : "s"}`} />
       <div className="overflow-hidden rounded-lg border border-border bg-white">
         {entries.length === 0 ? (
@@ -110,6 +110,6 @@ export default async function AdminAuditPage({
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
