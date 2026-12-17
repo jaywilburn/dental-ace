@@ -6,12 +6,14 @@ import {
   ConsoleSidebarFoot,
 } from "@/components/console/console-nav";
 import { ConsoleSearch, type ConsoleSearchConfig } from "@/components/console/console-search";
+import { SiteLogo } from "@/components/site-logo";
 
 /*
   Console shell for every signed-in area: admin, reviewer, the DentalACE
   provider (company) portal, Verify (/board) and ProTrack. Navy sidebar with
   count badges, top bar with breadcrumb + search, main column. Styles:
-  app/portal-ui.css (scoped under .pui). `product` picks the accent: admin,
+  app/portal-ui.css (scoped under .pui). The sidebar shows the homepage logo
+  (components/site-logo.tsx) and the area's feature name. `product` picks the accent: admin,
   reviewer and company keep the gold DentalACE details; "verify" (blue) and
   "protrack" (teal) add the product line. ProTrack builds on the Verify layer
   and only swaps the colors.
@@ -19,24 +21,12 @@ import { ConsoleSearch, type ConsoleSearchConfig } from "@/components/console/co
 
 export type ConsoleProduct = "admin" | "reviewer" | "company" | "verify" | "protrack";
 
-function BrandRow() {
-  return (
-    <div className="brand-row">
-      <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M7 4C4.8 4 3.5 5.8 3.5 8.5c0 3.2 1.5 5.4 2.3 8.2.5 1.8 1.2 3.3 2.4 3.3 1.1 0 1.6-1.6 2.2-3.4.4-1.2 1.1-1.6 1.6-1.6s1.2.4 1.6 1.6c.6 1.8 1.1 3.4 2.2 3.4 1.2 0 1.9-1.5 2.4-3.3.8-2.8 2.3-5 2.3-8.2C20.5 5.8 19.2 4 17 4c-1.8 0-3.1 1-5 1s-3.2-1-5-1z" />
-      </svg>
-      <span className="wordmark">
-        Dental<span className="wordmark-ace">ACE</span>
-      </span>
-      <span className="wordmark-tag">One</span>
-    </div>
-  );
-}
-
-const PRODUCT_LABEL: Record<ConsoleProduct, string | null> = {
-  admin: null,
-  reviewer: null,
-  company: null,
+/** The feature name under the logo, the same names as the /home hub cards.
+ *  Shown in the area's accent colour (gold, Verify blue, ProTrack teal). */
+const FEATURE_NAME: Record<ConsoleProduct, string> = {
+  admin: "Admin",
+  reviewer: "Review Queue",
+  company: "DentalACE",
   verify: "Verify",
   protrack: "ProTrack",
 };
@@ -89,28 +79,26 @@ export function ConsoleShell({
   homeHref?: string;
   children: React.ReactNode;
 }) {
-  const productLabel = PRODUCT_LABEL[product];
+  const featureName = FEATURE_NAME[product];
   return (
     <div className={PRODUCT_CLASS[product]}>
       <ConsoleMobileHeader
         nav={nav}
         counts={counts}
         initials={initials}
-        brand={<BrandRow />}
+        brand={<SiteLogo badge={false} />}
         switchLinks={switchLinks}
         homeHref={homeHref}
       />
 
       <aside className="sidebar">
         <div className="sidebar-top">
-          <div>
-            <BrandRow />
-            {productLabel ? (
-              <div className="product-wordmark">
-                <span className="product-dot" aria-hidden="true" />
-                <span>{productLabel}</span>
-              </div>
-            ) : null}
+          <div className="sidebar-brand">
+            {/* The homepage logo (always this one). Its "AADB Program" badge
+                is left off here, as the homepage does on narrow screens: the
+                230px sidebar cannot fit both on one line. */}
+            <SiteLogo badge={false} />
+            <p className="feature-name">{featureName}</p>
           </div>
           {userSubtitle ? (
             <div className="admin-row has-meta">

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BrandMark } from "@/components/brand-mark";
+import { SiteLogo } from "@/components/site-logo";
 import {
   FormCard,
   FormField,
@@ -47,7 +47,7 @@ export default async function CompanyRegisterPage({
   const shell = (children: ReactNode) => (
     <main className="min-h-dvh bg-surface">
       <header className="flex items-center justify-between bg-navy px-6 py-4 text-white">
-        <BrandMark tag="AADB" />
+        <SiteLogo href="/home" />
         <Link
           href="/home"
           className="rounded-md border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
@@ -85,7 +85,7 @@ export default async function CompanyRegisterPage({
   return (
     <main className="min-h-dvh bg-surface">
       <header className="flex items-center justify-between bg-navy px-6 py-4 text-white">
-        <BrandMark tag="AADB" />
+        <SiteLogo href="/home" />
         <Link
           href="/home"
           className="rounded-md border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"

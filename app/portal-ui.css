@@ -93,47 +93,6 @@
   flex-direction: column;
 }
 
-.pui .brand-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-}
-
-.pui .brand-mark {
-  width: 18px;
-  height: 20px;
-  color: #FFFFFF;
-  flex-shrink: 0;
-}
-
-.pui .wordmark {
-  font-family: var(--pui-serif);
-  font-size: 20px;
-  line-height: 24px;
-  font-weight: 400;
-  letter-spacing: -0.4px;
-  color: #FFFFFF;
-}
-
-.pui .wordmark-ace {
-  color: var(--gold);
-}
-
-.pui .wordmark-tag {
-  margin-left: 3px;
-  font-family: var(--pui-mono);
-  font-size: 10px;
-  line-height: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--navy);
-  background-color: var(--gold);
-  padding: 2px 5px;
-  border-radius: 4px;
-}
-
 .pui .admin-row {
   margin-top: 20px;
   display: flex;
@@ -1697,8 +1656,6 @@
   --med-dot: #2B6CB0;
 }
 
-.pui-verify .wordmark-ace { color: var(--accent-light); }
-.pui-verify .wordmark-tag { color: #FFFFFF; background-color: var(--accent); }
 .pui-verify .admin-avatar { background-color: var(--accent); color: #FFFFFF; }
 .pui-verify .nav-link.active { background-color: rgba(43, 108, 176, 0.32); }
 .pui-verify .top-search:focus-within { border-color: var(--accent); }
@@ -1710,26 +1667,22 @@
 .pui-verify .btn-primary:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
 .pui-verify .tab.active { border-bottom-color: var(--accent); }
 
-.pui .product-wordmark {
-  margin-top: 5px;
-  padding-left: 24px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--pui-sans);
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  color: #D5E0EE;
+/* Sidebar brand: the homepage logo (components/site-logo.tsx), then the
+   area's feature name in its accent colour (gold for DentalACE, Review Queue
+   and Admin; blue on Verify; teal on ProTrack). Replaced the small grey name
+   with a dot (Jay, 2026-12-17: more prominent, no dot). */
+.pui .sidebar-brand {
+  padding: 0 4px;
 }
 
-.pui .product-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--accent-light);
-  flex-shrink: 0;
+.pui .feature-name {
+  margin-top: 6px;
+  font-family: var(--pui-serif);
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: -0.2px;
+  color: var(--accent-light);
 }
 
 /* Signed-in row with a second line (the board, for Verify). */

@@ -1,11 +1,11 @@
-import { BrandMark } from "@/components/brand-mark";
+import { SiteLogo } from "@/components/site-logo";
 
 export default function ForbiddenPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-navy p-8">
       <div className="w-full max-w-[420px] rounded-xl border border-white/10 bg-white/[0.05] p-7">
         <div className="flex flex-col items-center gap-1">
-          <BrandMark size="lg" />
+          <SiteLogo size="lg" />
           <p className="text-center text-xs text-white/35">
             AADB Accredited Continuing Education Program
           </p>
