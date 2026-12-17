@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventType } from "@prisma/client";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormNav } from "@/components/application-form/form-controls";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -85,7 +85,7 @@ export default async function EventReviewPage({
     <>
       <PageHeader
         title="New Event"
-        subtitle="Step 4 of 4 — Review & Submit"
+        subtitle="Step 4 of 4: Review & Submit"
       />
       {error === "rate_limited" ? (
         <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] text-red-700">
@@ -116,7 +116,7 @@ export default async function EventReviewPage({
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-text-muted">Total hours</dt>
-              <dd className="font-medium text-navy">{displayHours ? displayHours.toFixed(1) : "—"}</dd>
+              <dd className="font-medium text-navy">{displayHours ? displayHours.toFixed(1) : "Not set"}</dd>
             </div>
           </dl>
         </div>
@@ -137,7 +137,7 @@ export default async function EventReviewPage({
                     {s.issue ? <span className="ml-2 text-orange-600">{s.issue}</span> : null}
                   </span>
                   <span className="tabular-nums text-text-muted">
-                    {s.durationHours != null ? `${s.durationHours.toFixed(1)} hrs` : "—"}
+                    {s.durationHours != null ? `${s.durationHours.toFixed(1)} hrs` : "Not set"}
                   </span>
                 </li>
               ))}
@@ -146,7 +146,7 @@ export default async function EventReviewPage({
         ) : inlineFull ? (
           <div className="rounded-lg border border-border bg-white p-5">
             <p className="mb-2 text-[13px] font-semibold text-navy">
-              Sessions ({sessionCount}) — each accredited as a course
+              Sessions ({sessionCount}), each accredited as a course
             </p>
             <ul className="space-y-1 text-[12px] text-text-mid">
               {sessionApps.map((s) => (
@@ -158,7 +158,7 @@ export default async function EventReviewPage({
                     ) : null}
                   </span>
                   <span className="tabular-nums text-text-muted">
-                    {s.ceHours != null ? `${s.ceHours.toFixed(1)} hrs` : "—"}
+                    {s.ceHours != null ? `${s.ceHours.toFixed(1)} hrs` : "Not set"}
                   </span>
                 </li>
               ))}

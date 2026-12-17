@@ -41,4 +41,9 @@ describe("txnQuantityText", () => {
     expect(txnQuantityText("ADMIN_OVERRIDE_APP_CREDITS", -155)).toBe("155 credits removed");
     expect(txnQuantityText("ADMIN_OVERRIDE_CERTS", -1)).toBe("1 certificate removed");
   });
+
+  it("names no balance for a legacy adjustment, which never recorded one", () => {
+    expect(txnQuantityText("ADMIN_OVERRIDE", 250)).toBe("250 added");
+    expect(txnQuantityText("ADMIN_OVERRIDE", -10)).toBe("10 removed");
+  });
 });

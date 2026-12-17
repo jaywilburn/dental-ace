@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { submitAttendance, type AttendResult } from "@/lib/attend/actions";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { ErrorSummary, FieldError, toDisplayErrors } from "@/components/attend/form-errors";
 import { EmailField } from "@/components/attend/email-field";
 import { ATTEMPTS_NOTICE, lockedOutText, retakesLeftText } from "@/lib/attend/lockout";
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { CheckboxRow, Choice, ChoiceGrid, Input, NativeSelect } from "@/components/ui/input";
+import { Button, FormActions } from "@/components/ui/button";
 
 type CourseFormat = (typeof COURSE_FORMATS)[number];
 
 /*
   4-step mobile attendee form: identity → affirmation → quiz → review/submit.
   The quiz arrives WITHOUT correct answers; scoring is server-side only.
+  Styled with the shared form design (components/ui + app/forms.css). There is
+  no <form> element: every control is client state, posted by onSubmit.
 */
 
 export type PublicQuizQuestion =
@@ -151,192 +156,209 @@ export function AttendeeForm({
     <div className="mt-6 space-y-4">
       <ErrorSummary fieldErrors={toDisplayErrors(fieldErrors)} />
       {step === 0 && (
-        <section className="space-y-3">
-          <Field
-            label="Full name"
-            value={name}
-            onChange={(v) => {
-              setName(v);
-              clearFieldError("attendeeName");
-            }}
-            error={fieldErrors.attendeeName}
-          />
-          <EmailField
-            value={email}
-            onChange={(v) => {
-              setEmail(v);
-              clearFieldError("attendeeEmail");
-            }}
-            error={fieldErrors.attendeeEmail}
-          />
-          <label className="block text-sm">
-            <span className="text-slate-700">Date you completed the course</span>
-            <input
-              type="date"
-              value={completedOn}
-              max={today || undefined}
-              onChange={(e) => {
-                setCompletedOn(e.target.value);
-                clearFieldError("completionDate");
+        <section>
+          <FieldGroup>
+            <TextField
+              label="Full name"
+              value={name}
+              onChange={(v) => {
+                setName(v);
+                clearFieldError("attendeeName");
               }}
-              aria-invalid={fieldErrors.completionDate ? true : undefined}
-              className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.completionDate ? "border-red-400" : "border-slate-300"}`}
+              error={fieldErrors.attendeeName}
             />
-            <FieldError messages={fieldErrors.completionDate} />
-          </label>
-          <label className="block text-sm">
-            <span className="text-slate-700">Course format</span>
-            <select
-              value={courseFormat}
-              onChange={(e) => setCourseFormat(e.target.value as CourseFormat)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            >
-              {COURSE_FORMATS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Field label="License number" value={licenseNumber} onChange={setLicenseNumber} />
-          <label className="block text-sm">
-            <span className="text-slate-700">License type</span>
-            <select
-              value={licenseType}
-              onChange={(e) => setLicenseType(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value="">Select…</option>
-              <option value="RDH">Dental Hygienist (RDH)</option>
-              <option value="DDS/DMD">Dentist (DDS / DMD)</option>
-              <option value="DA">Dental Assistant (DA)</option>
-              <option value="Other">Other</option>
-            </select>
-          </label>
-          <div className="space-y-2">
-            <span className="block text-sm text-slate-700">State of licensure</span>
-            <select
-              value={licenseStates[0] ?? ""}
-              onChange={(e) => {
-                setStateAt(0, e.target.value);
-                clearFieldError("licenseStates");
+            <EmailField
+              value={email}
+              onChange={(v) => {
+                setEmail(v);
+                clearFieldError("attendeeEmail");
               }}
-              aria-invalid={fieldErrors.licenseStates ? true : undefined}
-              className={`w-full rounded-md border px-3 py-2 text-sm ${fieldErrors.licenseStates ? "border-red-400" : "border-slate-300"}`}
-            >
-              <option value="">Select your state…</option>
-              <JurisdictionOptions />
-            </select>
-            <FieldError messages={fieldErrors.licenseStates} />
-          </div>
-          <div className="space-y-1">
-            <span className="block text-sm text-slate-700">
-              Are you licensed in more than one state?
-            </span>
-            <div className="flex gap-2">
-              {([["Yes", true], ["No", false]] as const).map(([label, val]) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setMulti(val)}
-                  className={`flex-1 rounded-md border px-3 py-2 text-sm ${multiState === val ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-700"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {multiState && (
-            <div className="space-y-2">
-              <span className="block text-sm text-slate-700">
-                Additional state(s) of licensure
-              </span>
-              {licenseStates.slice(1).map((st, idx) => {
-                const i = idx + 1;
-                return (
-                  <div key={i} className="flex items-center gap-2">
-                    <select
-                      value={st}
-                      onChange={(e) => setStateAt(i, e.target.value)}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    >
-                      <option value="">Select another state…</option>
-                      <JurisdictionOptions />
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => removeState(i)}
-                      className="shrink-0 rounded-md border border-slate-300 px-2.5 py-2 text-xs text-slate-500"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                );
-              })}
-              {licenseStates.length < 5 && (
-                <button
-                  type="button"
-                  onClick={addState}
-                  className="text-sm font-medium text-ace-dark hover:underline"
-                >
-                  + Add another state where you are licensed
-                </button>
-              )}
-            </div>
-          )}
-          <NavButtons
-            onNext={() => setStep(1)}
-            nextDisabled={!name || !email || !completedOn || !cleanStates.length}
-          />
+              error={fieldErrors.attendeeEmail}
+            />
+            <Field>
+              <FieldLabel htmlFor="attend-completed-on">Date you completed the course</FieldLabel>
+              <Input
+                id="attend-completed-on"
+                type="date"
+                value={completedOn}
+                max={today || undefined}
+                onChange={(e) => {
+                  setCompletedOn(e.target.value);
+                  clearFieldError("completionDate");
+                }}
+                aria-invalid={fieldErrors.completionDate ? true : undefined}
+              />
+              <FieldError messages={fieldErrors.completionDate} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="attend-course-format">Course format</FieldLabel>
+              <NativeSelect
+                id="attend-course-format"
+                value={courseFormat}
+                onChange={(e) => setCourseFormat(e.target.value as CourseFormat)}
+              >
+                {COURSE_FORMATS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <TextField label="License number" value={licenseNumber} onChange={setLicenseNumber} />
+            <Field>
+              <FieldLabel htmlFor="attend-license-type">License type</FieldLabel>
+              <NativeSelect
+                id="attend-license-type"
+                value={licenseType}
+                onChange={(e) => setLicenseType(e.target.value)}
+              >
+                <option value="">Select…</option>
+                <option value="RDH">Dental Hygienist (RDH)</option>
+                <option value="DDS/DMD">Dentist (DDS / DMD)</option>
+                <option value="DA">Dental Assistant (DA)</option>
+                <option value="Other">Other</option>
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="attend-license-state-0">State of licensure</FieldLabel>
+              <NativeSelect
+                id="attend-license-state-0"
+                value={licenseStates[0] ?? ""}
+                onChange={(e) => {
+                  setStateAt(0, e.target.value);
+                  clearFieldError("licenseStates");
+                }}
+                aria-invalid={fieldErrors.licenseStates ? true : undefined}
+              >
+                <option value="">Select your state…</option>
+                <JurisdictionOptions />
+              </NativeSelect>
+              <FieldError messages={fieldErrors.licenseStates} />
+            </Field>
+            <FieldSet>
+              <FieldLegend>Are you licensed in more than one state?</FieldLegend>
+              <ChoiceGrid>
+                {([["Yes", true], ["No", false]] as const).map(([label, val]) => (
+                  <Choice
+                    key={label}
+                    name="attend-multi-state"
+                    checked={multiState === val}
+                    // onClick (not onChange) so a tap on the already-selected
+                    // option still runs setMulti, exactly like the old toggle
+                    // buttons: Yes again re-adds a state row after every extra
+                    // row was removed. Keyboard selection fires click too.
+                    onClick={() => setMulti(val)}
+                    readOnly
+                  >
+                    {label}
+                  </Choice>
+                ))}
+              </ChoiceGrid>
+            </FieldSet>
+            {multiState && (
+              <FieldSet>
+                <FieldLegend>Additional state(s) of licensure</FieldLegend>
+                {licenseStates.slice(1).map((st, idx) => {
+                  const i = idx + 1;
+                  return (
+                    <div key={i} className="flex items-center gap-2">
+                      <NativeSelect
+                        wrapperClassName="min-w-0 flex-1"
+                        aria-label={`Additional state ${i}`}
+                        value={st}
+                        onChange={(e) => setStateAt(i, e.target.value)}
+                      >
+                        <option value="">Select another state…</option>
+                        <JurisdictionOptions />
+                      </NativeSelect>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => removeState(i)}
+                        className="shrink-0"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  );
+                })}
+                {licenseStates.length < 5 && (
+                  <button
+                    type="button"
+                    onClick={addState}
+                    className="self-start text-left text-sm font-medium text-ace-dark hover:underline"
+                  >
+                    + Add another state where you are licensed
+                  </button>
+                )}
+              </FieldSet>
+            )}
+            <NavButtons
+              onNext={() => setStep(1)}
+              nextDisabled={!name || !email || !completedOn || !cleanStates.length}
+            />
+          </FieldGroup>
         </section>
       )}
 
       {step === 1 && (
-        <section className="space-y-3">
-          <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={affirmed}
-              onChange={(e) => {
-                setAffirmed(e.target.checked);
-                clearFieldError("affirmed");
-              }}
-              className="mt-1"
-            />
-            <span>I affirm that I attended and completed this course in full.</span>
-          </label>
-          <FieldError messages={fieldErrors.affirmed} />
-          <NavButtons onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!affirmed} />
+        <section>
+          <FieldGroup>
+            <Field>
+              <CheckboxRow
+                checked={affirmed}
+                onChange={(e) => {
+                  setAffirmed(e.target.checked);
+                  clearFieldError("affirmed");
+                }}
+                aria-invalid={fieldErrors.affirmed ? true : undefined}
+              >
+                I affirm that I attended and completed this course in full.
+              </CheckboxRow>
+              <FieldError messages={fieldErrors.affirmed} />
+            </Field>
+            <NavButtons onBack={() => setStep(0)} onNext={() => setStep(2)} nextDisabled={!affirmed} />
+          </FieldGroup>
         </section>
       )}
 
       {step === 2 && (
-        <section className="space-y-5">
-          <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-slate-700">{ATTEMPTS_NOTICE}</p>
-          {quiz.map((q, i) => (
-            <fieldset key={i} className="space-y-2">
-              <legend className="text-sm font-medium text-slate-900">{i + 1}. {q.question}</legend>
-              {q.type === "TF"
-                ? (["True", "False"] as const).map((opt) => (
-                    <Option
-                      key={opt}
-                      label={opt}
-                      selected={answers[i]?.type === "TF" && answers[i]?.answer === opt}
-                      onSelect={() => setAnswer(i, { type: "TF", answer: opt })}
-                    />
-                  ))
-                : q.options.map((opt, j) => (
-                    <Option
-                      key={j}
-                      label={opt}
-                      selected={answers[i]?.type === "MC" && answers[i]?.answer === j}
-                      onSelect={() => setAnswer(i, { type: "MC", answer: j })}
-                    />
-                  ))}
-            </fieldset>
-          ))}
-          <FieldError messages={fieldErrors.answers} />
-          <NavButtons onBack={() => setStep(1)} onNext={() => setStep(3)} nextDisabled={!allAnswered} />
+        <section>
+          <FieldGroup>
+            <p className="rounded-[4px] border border-border bg-surface px-3 py-2 text-sm text-slate-700">{ATTEMPTS_NOTICE}</p>
+            {quiz.map((q, i) => (
+              <FieldSet key={i}>
+                <FieldLegend variant="question">{i + 1}. {q.question}</FieldLegend>
+                <ChoiceGrid columns={1}>
+                  {q.type === "TF"
+                    ? (["True", "False"] as const).map((opt) => (
+                        <Choice
+                          key={opt}
+                          name={`attend-q${i}`}
+                          value={opt}
+                          checked={answers[i]?.type === "TF" && answers[i]?.answer === opt}
+                          onChange={() => setAnswer(i, { type: "TF", answer: opt })}
+                        >
+                          {opt}
+                        </Choice>
+                      ))
+                    : q.options.map((opt, j) => (
+                        <Choice
+                          key={j}
+                          name={`attend-q${i}`}
+                          value={j}
+                          checked={answers[i]?.type === "MC" && answers[i]?.answer === j}
+                          onChange={() => setAnswer(i, { type: "MC", answer: j })}
+                        >
+                          {opt}
+                        </Choice>
+                      ))}
+                </ChoiceGrid>
+              </FieldSet>
+            ))}
+            <FieldError messages={fieldErrors.answers} />
+            <NavButtons onBack={() => setStep(1)} onNext={() => setStep(3)} nextDisabled={!allAnswered} />
+          </FieldGroup>
         </section>
       )}
 
@@ -382,11 +404,7 @@ function ResultView({ result, quiz, onRetake }: { result: AttendResult; quiz: Pu
               </ol>
             </div>
           )}
-          {result.canRetake && (
-            <button onClick={onRetake} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-              Retake quiz
-            </button>
-          )}
+          {result.canRetake && <Button onClick={onRetake}>Retake quiz</Button>}
         </div>
       );
     case "already_certified":
@@ -414,7 +432,7 @@ function answerText(question: PublicQuizQuestion | undefined, correctIndex: numb
   return question?.type === "MC" ? (question.options[correctIndex] ?? "") : "";
 }
 
-function Field({
+function TextField({
   label,
   value,
   onChange,
@@ -427,43 +445,32 @@ function Field({
   type?: string;
   error?: string[];
 }) {
+  const id = useId();
   return (
-    <label className="block text-sm">
-      <span className="text-slate-700">{label}</span>
-      <input
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
-        className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${error ? "border-red-400" : "border-slate-300"}`}
       />
       <FieldError messages={error} />
-    </label>
-  );
-}
-
-function Option({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`block w-full rounded-md border px-3 py-2 text-left text-sm ${selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-700"}`}
-    >
-      {label}
-    </button>
+    </Field>
   );
 }
 
 function NavButtons({ onBack, onNext, nextDisabled, nextLabel = "Next" }: { onBack?: () => void; onNext: () => void; nextDisabled?: boolean; nextLabel?: string }) {
   return (
-    <div className="flex justify-between pt-2">
+    <FormActions align="between">
       {onBack ? (
-        <button type="button" onClick={onBack} className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700">Back</button>
+        <Button variant="secondary" onClick={onBack}>Back</Button>
       ) : <span />}
-      <button type="button" onClick={onNext} disabled={nextDisabled} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40">
+      <Button onClick={onNext} disabled={nextDisabled}>
         {nextLabel}
-      </button>
-    </div>
+      </Button>
+    </FormActions>
   );
 }
 

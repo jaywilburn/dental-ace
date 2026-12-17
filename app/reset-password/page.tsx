@@ -1,7 +1,17 @@
+import Link from "next/link";
+import { AuthFooter, AuthShell } from "@/components/entry/auth-shell";
+import { PasswordInput } from "@/components/entry/password-input";
+import { StatusMessage } from "@/components/entry/status-message";
+import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+
 /*
   Public "set a new password" page, reached from the emailed reset link. Reads
   the signed token from ?token= and posts it with the new password to
   /api/auth/reset-password. Mirrors its sibling /set-password page.
+
+  Layout: AuthShell, the approved Juice sign-in design (app/entry.css); fields
+  use components/ui (app/forms.css). Same structure as app/login/page.tsx.
 */
 export default async function ResetPasswordPage({
   searchParams,
@@ -12,29 +22,41 @@ export default async function ResetPasswordPage({
 
   if (!token) {
     return (
-      <main className="mx-auto max-w-sm px-4 py-16 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">Invalid link</h1>
-        <p className="mt-2 text-sm text-slate-600">This password reset link is missing its token.</p>
-      </main>
+      <AuthShell title="Invalid link" subtitle="This password reset link is missing its token.">
+        <AuthFooter>
+          Need a working link?
+          <Link className="entry-footer-link" href="/forgot-password">
+            Request a new link
+          </Link>
+        </AuthFooter>
+      </AuthShell>
     );
   }
 
   return (
-    <main className="mx-auto max-w-sm px-4 py-16">
-      <h1 className="text-lg font-semibold text-slate-900">Reset your password</h1>
-      <p className="mt-2 text-sm text-slate-600">Choose a new password for your DentalACE One account.</p>
-      {error ? (
-        <p className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-      ) : null}
-      <form method="post" action="/api/auth/reset-password" className="mt-5 space-y-3">
+    <AuthShell title="Reset your password" subtitle="Choose a new password for your DentalACE One account.">
+      {error ? <StatusMessage tone="error">{error}</StatusMessage> : null}
+
+      <form method="post" action="/api/auth/reset-password">
         <input type="hidden" name="token" value={token} />
-        <input type="password" name="password" required minLength={10} autoComplete="new-password"
-          placeholder="New password (min 10 chars)"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-          Reset password
-        </button>
+        <FieldGroup className="gap-[18px]">
+          <Field>
+            <FieldLabel htmlFor="password">New password</FieldLabel>
+            <PasswordInput
+              id="password"
+              name="password"
+              required
+              minLength={10}
+              autoComplete="new-password"
+              placeholder="New password (min 10 chars)"
+            />
+          </Field>
+
+          <Button type="submit" className="mt-1.5 w-full">
+            Reset password
+          </Button>
+        </FieldGroup>
       </form>
-    </main>
+    </AuthShell>
   );
 }

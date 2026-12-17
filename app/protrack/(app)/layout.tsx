@@ -1,13 +1,19 @@
-import { PortalShell } from "@/components/portal-shell";
+import Link from "next/link";
+import { ConsoleShell, consoleInitials } from "@/components/console/console-shell";
 import { navFor, otherProductLinks, BACK_TO_HOME } from "@/lib/nav/portal-nav";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { licenseTypeShort, stateName } from "@/lib/protrack/reference";
+import "../../portal-ui.css";
 
 /*
   ProTrack area. Every signed-in account has ProTrack (Free baseline), so the
   guard is just requireUser(); Pro pages call requireProtrackPro() themselves.
   The (app) route group keeps this guard off the public /signup page.
+
+  Rendered with the console shell (shared with /admin and /board) in the teal
+  ProTrack accent, with no search: a licensee's own data is small. The plan
+  tag sits where search would be and links to the plan page.
 */
 export default async function ProtrackAppLayout({
   children,
@@ -21,16 +27,10 @@ export default async function ProtrackAppLayout({
     select: { state: true, licenseType: true, licenseNumber: true },
   });
 
-  const fullName = user.firstName
-    ? `${user.firstName} ${user.lastName ?? ""}`.trim()
-    : user.email;
-  const userName = primary
-    ? `${fullName}, ${licenseTypeShort(primary.licenseType)}`
-    : fullName;
+  const fullName = user.firstName ? `${user.firstName} ${user.lastName ?? ""}`.trim() : user.email;
+  const userName = primary ? `${fullName}, ${licenseTypeShort(primary.licenseType)}` : fullName;
   const planLabel = user.protrackTier === "PRO" ? "Pro plan" : "Free plan";
-  const userRole = primary
-    ? `${stateName(primary.state)} · ${planLabel}`
-    : planLabel;
+  const userSubtitle = primary ? `${stateName(primary.state)} · ${planLabel}` : planLabel;
 
   // Free accounts never see the Pro Features nav section (client feedback,
   // 2026-06). The pages behind it still call requireProtrackPro() themselves,
@@ -41,25 +41,22 @@ export default async function ProtrackAppLayout({
       : navFor("protrack").filter((section) => section.label !== "Pro Features");
 
   return (
-    <PortalShell
+    <ConsoleShell
+      product="protrack"
       nav={nav}
-      product="pro"
-      userInitials={initialsFromName(fullName)}
+      counts={{}}
       userName={userName}
-      userRole={userRole}
+      userSubtitle={userSubtitle}
+      initials={consoleInitials(user)}
+      topBarExtra={
+        <Link href="/protrack/upgrade" className="plan-pill">
+          {planLabel}
+        </Link>
+      }
       switchLinks={otherProductLinks(user, "protrack")}
       homeHref={BACK_TO_HOME.href}
     >
       {children}
-    </PortalShell>
+    </ConsoleShell>
   );
-}
-
-function initialsFromName(input: string): string {
-  const parts = input
-    .split(/[\s@]+/)
-    .filter(Boolean)
-    .slice(0, 2);
-  if (parts.length === 0) return "?";
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("");
 }

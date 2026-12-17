@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { hasCertificateQuiz, quizEditorPath } from "@/lib/admin/course-quiz-status";
@@ -46,105 +46,88 @@ export default async function ReviewerApprovedPage() {
     orderBy: { approvedAt: "desc" },
   });
 
+  const fmtMonth = (d: Date) => d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
-        title="Approved Courses"
-        subtitle={`${courses.length} accredited course${courses.length === 1 ? "" : "s"} in the system`}
+        title="Approved"
+        subtitle={`${courses.length} accredited course${courses.length === 1 ? "" : "s"} and ${approvedEvents.length} event${approvedEvents.length === 1 ? "" : "s"} in the system`}
       />
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+
+      <section className="panel">
+        <div className="panel-heading-row">
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading">Approved courses</h2>
+            <span className="section-count">{courses.length}</span>
+          </div>
+          <span className="panel-note">Newest first</span>
+        </div>
         {courses.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            No approved courses yet.
-          </p>
+          <p className="empty-state">No approved courses yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Course</th>
-                  <th className="px-4 py-2 font-semibold">Company</th>
-                  <th className="px-4 py-2 font-semibold">Approved</th>
-                  <th className="px-4 py-2 font-semibold">Expires</th>
-                  <th className="px-4 py-2 text-right font-semibold">Certs Issued</th>
-                  <th className="px-4 py-2 font-semibold">Quiz</th>
-                  <th className="px-4 py-2 font-semibold">Reviewed By</th>
+                <tr>
+                  <th>Course</th>
+                  <th>Company</th>
+                  <th>Approved</th>
+                  <th>Expires</th>
+                  <th className="num">Certificates issued</th>
+                  <th>Quiz</th>
+                  <th>Reviewed by</th>
                 </tr>
               </thead>
               <tbody>
                 {courses.map((c) => {
                   const hasQuiz = hasCertificateQuiz(c.quizQuestions);
                   return (
-                    <tr key={c.id} className="border-b border-border last:border-b-0">
-                      <td className="px-4 py-2">
-                        <p className="font-medium text-navy">{c.application.courseTitle ?? "Untitled course"}</p>
-                        <p className="font-mono text-[11px] text-text-muted">{c.courseIdNumber}</p>
+                    <tr key={c.id}>
+                      <td>
+                        <span className="cell-course">{c.application.courseTitle ?? "Untitled course"}</span>
+                        <span className="cell-id">{c.courseIdNumber}</span>
                         {/* Retired courses stay listed for staff (nothing is deleted)
                             but are labelled; see lib/admin/course-retire.ts. */}
                         {c.retiredAt ? (
-                          <span className="mt-1 inline-flex items-center rounded-full bg-surface px-2 py-0.5 text-[10px] font-semibold leading-none text-text-mid tabular-nums">
+                          <span className="tag" style={{ marginLeft: 8 }}>
                             Retired{" "}
                             {c.retiredAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                           </span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2 text-text-mid">{c.company.name}</td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {c.approvedAt.toLocaleDateString("en-US", {
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {c.expiresAt.toLocaleDateString("en-US", {
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="px-4 py-2 text-right text-text-mid tabular-nums">
-                        {c.certsIssuedCount}
-                      </td>
-                      <td className="px-4 py-2">
+                      <td>{c.company.name}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{fmtMonth(c.approvedAt)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>{fmtMonth(c.expiresAt)}</td>
+                      <td className="num">{c.certsIssuedCount.toLocaleString()}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         {c.retiredAt ? (
-                          <span className="text-text-muted">Retired</span>
+                          <span className="panel-note">Retired</span>
                         ) : hasQuiz ? (
-                          <span className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="text-text-muted">5 questions</span>
+                          <span className="approval-cell">
+                            <span className="tag-approved">5 questions</span>
                             {isAdmin ? (
-                              <Link
-                                href={quizEditorPath(c.id)}
-                                className="text-ace-dark underline"
-                              >
+                              <Link href={quizEditorPath(c.id)} className="text-link">
                                 Edit
                               </Link>
                             ) : null}
                           </span>
                         ) : c.eventId ? (
-                          <Link
-                            href={`/reviewer/events/${c.eventId}`}
-                            className="whitespace-nowrap text-ace-dark underline"
-                          >
+                          <Link href={`/reviewer/events/${c.eventId}`} className="text-link">
                             Event session
                           </Link>
                         ) : (
-                          <span className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                              Missing
-                            </span>
+                          <span className="approval-cell">
+                            <span className="tag tag-high">Missing</span>
                             {isAdmin ? (
-                              <Link
-                                href={quizEditorPath(c.id)}
-                                className="text-ace-dark underline"
-                              >
+                              <Link href={quizEditorPath(c.id)} className="text-link">
                                 Add quiz
                               </Link>
                             ) : null}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {c.application.reviewedBy?.email ?? "—"}
-                      </td>
+                      <td>{c.application.reviewedBy?.email ?? <span className="panel-note">Not recorded</span>}</td>
                     </tr>
                   );
                 })}
@@ -152,65 +135,59 @@ export default async function ReviewerApprovedPage() {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      <h2 className="mb-2 mt-6 text-[13px] font-semibold text-navy">
-        Approved Events ({approvedEvents.length})
-      </h2>
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel">
+        <div className="panel-heading-row">
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading">Approved events</h2>
+            <span className="section-count">{approvedEvents.length}</span>
+          </div>
+          <span className="panel-note">Multi-session events</span>
+        </div>
         {approvedEvents.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            No approved events yet.
-          </p>
+          <p className="empty-state">No approved events yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Event ID</th>
-                  <th className="px-4 py-2 font-semibold">Company</th>
-                  <th className="px-4 py-2 font-semibold">Event</th>
-                  <th className="px-4 py-2 font-semibold">Hours</th>
-                  <th className="px-4 py-2 font-semibold">Approved</th>
-                  <th className="px-4 py-2 font-semibold">Certs</th>
-                  <th className="px-4 py-2 font-semibold">Reviewer</th>
-                  <th className="px-4 py-2 font-semibold" />
+                <tr>
+                  <th>Event</th>
+                  <th>Company</th>
+                  <th className="num">Hours</th>
+                  <th>Approved</th>
+                  <th className="num">Certificates</th>
+                  <th>Reviewed by</th>
+                  <th className="action-col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {approvedEvents.map((ev) => (
-                  <tr key={ev.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 font-mono text-[11px] text-navy">
-                      {ev.eventIdNumber ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">{ev.company.name}</td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {ev.name || "—"}
-                      <span className="ml-1 font-normal text-text-muted">
-                        · {ev._count.sessions} session
-                        {ev._count.sessions === 1 ? "" : "s"}
+                  <tr key={ev.id}>
+                    <td>
+                      <span className="cell-course">{ev.name || "Untitled event"}</span>
+                      <span className="cell-id">
+                        {[ev.eventIdNumber, `${ev._count.sessions} session${ev._count.sessions === 1 ? "" : "s"}`]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {ev.totalHours ? Number(ev.totalHours).toFixed(1) : "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-muted">
+                    <td>{ev.company.name}</td>
+                    <td className="num">{ev.totalHours ? Number(ev.totalHours).toFixed(1) : "Not set"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       {ev.approvedAt?.toLocaleDateString("en-US", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
-                      }) ?? "—"}
+                      }) ?? "Not recorded"}
                     </td>
-                    <td className="px-4 py-2 text-text-muted">{ev.certsIssuedCount}</td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {ev.reviewedBy?.email ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <Link
-                        href={`/reviewer/events/${ev.id}`}
-                        className="whitespace-nowrap text-ace-dark underline"
-                      >
-                        View
+                    <td className="num">{ev.certsIssuedCount.toLocaleString()}</td>
+                    <td>{ev.reviewedBy?.email ?? <span className="panel-note">Not recorded</span>}</td>
+                    <td className="action-col">
+                      <Link href={`/reviewer/events/${ev.id}`} className="open-btn">
+                        Open
                       </Link>
                     </td>
                   </tr>
@@ -219,7 +196,7 @@ export default async function ReviewerApprovedPage() {
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

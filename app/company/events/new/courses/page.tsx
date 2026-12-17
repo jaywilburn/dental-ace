@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormErrorBanner, FormNav } from "@/components/application-form/form-controls";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { ensureEventDraft, getEventDraft, saveAttachedCourses } from "@/lib/events/event-actions";
+import { Checkbox } from "@/components/ui/input";
 import { isEventOnly } from "@/lib/forms/event/schemas";
 
 /*
@@ -41,7 +42,7 @@ export default async function EventCoursesPage({
 
   return (
     <>
-      <PageHeader title="New Event" subtitle="Step 3 of 4 — Attach Courses" />
+      <PageHeader title="New Event" subtitle="Step 3 of 4: Attach Courses" />
       {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
       <div className="mb-4 rounded-md border border-ver bg-ver-bg p-3 text-[12px] text-ver-dark text-pretty">
         Select the approved courses that make up this event.{" "}
@@ -72,14 +73,19 @@ export default async function EventCoursesPage({
                   {courses.map((c) => (
                     <tr key={c.id} className="border-b border-border last:border-b-0">
                       <td className="px-4 py-2">
-                        <input type="checkbox" name="courseIds" value={c.id} defaultChecked={attached.has(c.id)} />
+                        <Checkbox
+                          name="courseIds"
+                          value={c.id}
+                          defaultChecked={attached.has(c.id)}
+                          aria-label={`Attach ${c.courseIdNumber}`}
+                        />
                       </td>
                       <td className="px-4 py-2 font-mono text-[11px] text-navy">{c.courseIdNumber}</td>
                       <td className="px-4 py-2 font-medium text-navy">
                         {c.application.courseTitle ?? "(untitled)"}
                       </td>
                       <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                        {c.application.ceHours ? Number(c.application.ceHours).toFixed(1) : "—"}
+                        {c.application.ceHours ? Number(c.application.ceHours).toFixed(1) : "Not set"}
                       </td>
                     </tr>
                   ))}

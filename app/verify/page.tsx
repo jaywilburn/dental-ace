@@ -3,6 +3,9 @@ import { headers } from "next/headers";
 import { BrandMark } from "@/components/brand-mark";
 import { lookupCertificates, type VerifyMode } from "@/lib/verify/lookup";
 import { checkRateLimit, rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
+import { Button } from "@/components/ui/button";
+import { FieldGroup, FieldSet } from "@/components/ui/field";
+import { Choice, ChoiceGrid, Input } from "@/components/ui/input";
 
 /*
   Public certificate-verification page. No auth — anyone (employer, insurer,
@@ -15,13 +18,11 @@ import { checkRateLimit, rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit
 
   The form GETs to /verify with the params so results are linkable but no PII
   leaves the user's address bar that they didn't type themselves. Rate limit is
-  applied per-IP (lib/verify/rate-limit.ts).
+  applied per-IP (lib/verify/rate-limit.ts). The search form sits on navy, so it
+  uses the dark tone of components/ui (data-tone="dark", app/forms.css).
 */
 
 export const dynamic = "force-dynamic"; // headers() opts out of static rendering anyway
-
-const fieldClass =
-  "w-full rounded-md border border-white/15 bg-white/[0.04] px-3 py-2.5 text-[14px] text-white placeholder:text-white/30 outline-none focus:border-ace";
 
 const MODE_LABELS: Record<VerifyMode, string> = {
   license: "License #",
@@ -84,49 +85,41 @@ export default async function VerifyPage({
       <form
         method="GET"
         action="/verify"
-        className="mt-8 w-full max-w-2xl space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-5"
+        data-tone="dark"
+        className="mt-8 w-full max-w-2xl rounded-xl border border-white/10 bg-white/[0.03] p-5"
       >
-        <div className="flex flex-wrap gap-1">
-          {(Object.keys(MODE_LABELS) as VerifyMode[]).map((m) => (
-            <label
-              key={m}
-              className={
-                "cursor-pointer rounded-full border px-3 py-1 text-[11px] font-semibold transition " +
-                (mode === m
-                  ? "border-ver bg-ver/20 text-white"
-                  : "border-white/15 bg-transparent text-white/55 hover:text-white")
-              }
+        <FieldGroup>
+          <FieldSet aria-label="Search by">
+            <ChoiceGrid columns={3}>
+              {(Object.keys(MODE_LABELS) as VerifyMode[]).map((m) => (
+                <Choice key={m} name="mode" value={m} defaultChecked={mode === m}>
+                  {MODE_LABELS[m]}
+                </Choice>
+              ))}
+            </ChoiceGrid>
+          </FieldSet>
+          <div className="flex gap-2">
+            <Input
+              id="verify-q"
+              type="text"
+              name="q"
+              defaultValue={q}
+              placeholder={MODE_PLACEHOLDERS[mode]}
+              aria-label={MODE_LABELS[mode]}
+              autoFocus
+              minLength={2}
+              maxLength={120}
+              required
+            />
+            {/* Verify keeps its blue product accent on the submit button. */}
+            <Button
+              type="submit"
+              className="shrink-0 !border-ver !bg-ver !text-white hover:!border-ver/90 hover:!bg-ver/90"
             >
-              <input
-                type="radio"
-                name="mode"
-                value={m}
-                defaultChecked={mode === m}
-                className="sr-only"
-              />
-              {MODE_LABELS[m]}
-            </label>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            name="q"
-            defaultValue={q}
-            placeholder={MODE_PLACEHOLDERS[mode]}
-            className={fieldClass}
-            autoFocus
-            minLength={2}
-            maxLength={120}
-            required
-          />
-          <button
-            type="submit"
-            className="rounded-md bg-ver px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-ver/90"
-          >
-            Verify
-          </button>
-        </div>
+              Verify
+            </Button>
+          </div>
+        </FieldGroup>
       </form>
 
       <section className="mt-8 w-full max-w-2xl">

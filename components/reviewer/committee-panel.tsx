@@ -21,39 +21,35 @@ export function CommitteePanel({
   viewerCanVote: boolean;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-white p-4">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-navy">Committee approvals</h2>
-        <span className="text-[12px] font-semibold tabular-nums text-navy">
-          {tally.count} of {REQUIRED_APPROVALS}
+    <section className="panel">
+      <div className="panel-heading-row">
+        <h2 className="panel-heading">Committee approvals</h2>
+        <span className="vote-ratio">
+          {tally.count} / {REQUIRED_APPROVALS}
         </span>
       </div>
-      <div className="mb-3 flex gap-1" aria-hidden>
+      <div className="vote-track" aria-hidden>
         {Array.from({ length: REQUIRED_APPROVALS }, (_, i) => (
-          <span
-            key={i}
-            className={`h-1.5 flex-1 rounded-full ${i < tally.count ? "bg-emerald-500" : "bg-border"}`}
-          />
+          <span key={i} className={i < tally.count ? "vote-seg is-in" : "vote-seg"} />
         ))}
       </div>
       {approvals.length === 0 ? (
-        <p className="text-[12px] text-text-muted">No committee approvals yet.</p>
+        <p className="empty-state" style={{ padding: "4px 0" }}>No committee approvals yet.</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="vote-list">
           {approvals.map((a) => (
-            <li key={a.reviewerId} className="text-[12px]">
-              <p className="font-semibold text-navy">
-                ✓ {a.reviewerName ?? a.reviewerEmail}
-                <span className="ml-1.5 font-normal text-text-muted">{fmt(a.createdAt)}</span>
+            <li key={a.reviewerId}>
+              <p className="vote-who">
+                <span className="tag-approved">Approved</span>
+                <span className="cell-strong">{a.reviewerName ?? a.reviewerEmail}</span>
+                <span className="panel-note">{fmt(a.createdAt)}</span>
               </p>
-              {a.notes ? (
-                <p className="whitespace-pre-line text-pretty text-text-mid">{a.notes}</p>
-              ) : null}
+              {a.notes ? <p className="vote-notes">{a.notes}</p> : null}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-3 text-pretty text-[11px] text-text-muted">
+      <p className="field-hint" style={{ marginTop: 12 }}>
         {viewerCanVote
           ? `Accredited once ${REQUIRED_APPROVALS} committee members approve. One rejection decides and clears the approvals.`
           : `Admins oversee the review but do not vote. Accredited once ${REQUIRED_APPROVALS} committee members approve; one rejection decides.`}
@@ -80,10 +76,7 @@ export function CommitteeNotice({ error }: { error: string | undefined }) {
   const msg = committeeErrorMessage(error);
   if (!msg) return null;
   return (
-    <p
-      role="status"
-      className="rounded-md border border-orange-300 bg-orange-50 p-2 text-[12px] text-orange-800"
-    >
+    <p role="status" className="banner banner-warn" style={{ marginBottom: 0 }}>
       {msg}
     </p>
   );
@@ -91,6 +84,6 @@ export function CommitteeNotice({ error }: { error: string | undefined }) {
 
 /** Label for the Approve button given the viewer's tally. */
 export function approveLabel(tally: Tally, noun: "course" | "event"): string {
-  if (tally.willFinalize) return `✓ Approve and accredit ${noun} (vote ${REQUIRED_APPROVALS} of ${REQUIRED_APPROVALS})`;
-  return `✓ Approve (vote ${tally.count + 1} of ${REQUIRED_APPROVALS})`;
+  if (tally.willFinalize) return `Approve and accredit ${noun} (vote ${REQUIRED_APPROVALS} of ${REQUIRED_APPROVALS})`;
+  return `Approve (vote ${tally.count + 1} of ${REQUIRED_APPROVALS})`;
 }

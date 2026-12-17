@@ -1,21 +1,32 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
-import { BrandMark } from "@/components/brand-mark";
+import { SiteLogo } from "@/components/site-logo";
+import { ProductIcon, type ProductKey } from "@/components/entry/product-icon";
+import "@/app/entry.css";
 
 /*
   Platform home/hub. A logged-in account lands here (homePathFor → /home) and
   picks a feature it has access to. Features are derived from entitlements plus
   any PENDING access requests (shows "Under review" status cards).
   ProTrack is always available.
+
+  Design: the approved Juice hub (app/entry.css). Each card's dark panel shows
+  only the product's icon and name (Jay, 2026-12-17: no mock data). Admin gets
+  the wide row under the grid.
 */
+type Tone = "teal" | "gold" | "blue" | "ink";
+
 type Feature = {
   href: string;
   title: string;
+  product: ProductKey;
   desc: string;
-  tag?: string;
-  tagTone?: "accent" | "muted";
+  /** Shown in the blue notice box while a request is under review. */
+  notice?: string;
+  tag?: { label: string; tone: "teal" | "new" | "review" };
   cta?: string;
+  tone: Tone;
 };
 
 export default async function HomeHub({
@@ -29,13 +40,16 @@ export default async function HomeHub({
   ]);
   const pending = await pendingKindsFor(user.id);
   const name = user.firstName ?? user.email;
+  const UNDER_REVIEW = { label: "Under review", tone: "review" } as const;
 
   const features: Feature[] = [
     {
       href: "/protrack",
       title: "ProTrack",
+      product: "protrack",
       desc: "Track your continuing education against your state requirements.",
-      tag: user.protrackTier === "PRO" ? "Pro" : "Free",
+      tag: { label: user.protrackTier === "PRO" ? "Pro" : "Free", tone: "teal" },
+      tone: "teal",
     },
   ];
 
@@ -44,24 +58,30 @@ export default async function HomeHub({
     features.push({
       href: "/company",
       title: "DentalACE",
+      product: "dentalace",
       desc: "Submit courses for accreditation and issue certificates.",
+      tone: "gold",
     });
   } else if (pending.has("COMPANY")) {
     features.push({
       href: "/company",
       title: "DentalACE",
-      desc: "Your organization registration is under review. We will email you once a decision is made.",
-      tag: "Under review",
-      tagTone: "muted",
+      product: "dentalace",
+      desc: "Submit courses for accreditation and issue certificates.",
+      notice: "Your organization registration is under review. We will email you once a decision is made.",
+      tag: UNDER_REVIEW,
       cta: "View status",
+      tone: "blue",
     });
   } else {
     features.push({
       href: "/company/register",
       title: "DentalACE",
+      product: "dentalace",
       desc: "Register your organization to submit courses for accreditation and issue certificates.",
-      tag: "New",
+      tag: { label: "New", tone: "new" },
       cta: "Create your organization",
+      tone: "gold",
     });
   }
 
@@ -70,122 +90,148 @@ export default async function HomeHub({
     features.push({
       href: "/board",
       title: "Verify",
+      product: "verify",
       desc: "Run audits, send deficiency notices, and track resolution.",
+      tone: "blue",
     });
   } else if (pending.has("BOARD")) {
     features.push({
       href: "/board",
       title: "Verify",
-      desc: "Your state board registration is under review. We will email you once a decision is made.",
-      tag: "Under review",
-      tagTone: "muted",
+      product: "verify",
+      desc: "Run audits, send deficiency notices, and track resolution.",
+      notice: "Your state board registration is under review. We will email you once a decision is made.",
+      tag: UNDER_REVIEW,
       cta: "View status",
+      tone: "blue",
     });
   }
-  // else: omit Verify entirely — no broken pre-account link, no redirect loop
+  // else: omit Verify entirely, so there is no broken pre-account link and no redirect loop
 
   // Staff cards
   if (user.staffRole === "REVIEWER" || user.staffRole === "ADMIN") {
     features.push({
       href: "/reviewer",
       title: "Review Queue",
+      product: "review",
       desc: "Review and approve course applications.",
+      tone: "ink",
     });
   } else if (pending.has("REVIEWER") || pending.has("ADMIN")) {
     features.push({
       href: "/request-access/staff",
       title: "AADB Staff",
-      desc: "Your staff access request is under review.",
-      tag: "Under review",
-      tagTone: "muted",
+      product: "review",
+      desc: "Review and approve course applications.",
+      notice: "Your staff access request is under review.",
+      tag: UNDER_REVIEW,
       cta: "View status",
+      tone: "blue",
     });
   }
 
-  if (user.staffRole === "ADMIN") {
-    features.push({
-      href: "/admin",
-      title: "Admin",
-      desc: "Platform administration and overrides.",
-    });
-  }
+  const isAdmin = user.staffRole === "ADMIN";
+  const showStaffLine =
+    user.staffRole === "NONE" && !pending.has("REVIEWER") && !pending.has("ADMIN");
 
   return (
-    <main className="min-h-dvh bg-surface">
-      <header className="flex items-center justify-between bg-navy px-6 py-4 text-white">
-        <BrandMark tag="AADB" />
+    <div className="entry entry-hub">
+      <header className="entry-hub-header">
+        <SiteLogo href="/home" />
         <form action="/api/auth/signout" method="POST">
-          <button
-            type="submit"
-            className="rounded-md border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
-          >
-            Sign out
+          <button type="submit" className="entry-signout">
+            <span>Sign out</span>
+            <span className="entry-signout-icon" aria-hidden="true">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </svg>
+            </span>
           </button>
         </form>
       </header>
 
-      <div className="mx-auto max-w-4xl px-6 py-10">
-        {requested === "staff" && (
-          <div className="mb-6 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-[13px] text-emerald-800">
-            Your staff access request was submitted. We will email you when
-            it&#39;s decided.
+      <main className="entry-hub-main">
+        {requested === "staff" ? (
+          <div className="entry-hub-notice entry-status" role="status">
+            <span className="entry-status-text">
+              Your staff access request was submitted. We will email you when it&#39;s decided.
+            </span>
           </div>
-        )}
+        ) : null}
 
-        <h1 className="font-serif text-2xl font-bold text-navy text-balance">
-          Welcome back, {name}
-        </h1>
-        <p className="mt-1 text-[13px] text-text-muted">
-          Choose a feature to continue.
-        </p>
+        <section className="entry-welcome" aria-labelledby="welcome-heading">
+          <h1 id="welcome-heading" className="entry-welcome-title">
+            Welcome back, {name}
+          </h1>
+          <p className="entry-welcome-sub">Choose a feature to continue.</p>
+        </section>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <section className="entry-feature-grid" aria-label="Your features">
           {features.map((f) => (
-            <a
-              key={f.href}
-              href={f.href}
-              className="rounded-xl border border-border bg-white p-5 transition hover:border-ace hover:shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="font-serif text-lg font-semibold text-navy">
-                  {f.title}
-                </h2>
-                {f.tag ? (
-                  <span
-                    className={
-                      f.tagTone === "muted"
-                        ? "rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
-                        : "rounded-full bg-ace-bg px-2 py-0.5 text-[10px] font-semibold text-ace-dark"
-                    }
-                  >
-                    {f.tag}
-                  </span>
-                ) : null}
+            <Link key={f.href} href={f.href} className="entry-feature-card">
+              <div className="entry-product-panel" aria-hidden="true">
+                <ProductIcon product={f.product} />
+                <span>{f.title}</span>
               </div>
-              <p className="mt-1 text-[12px] text-text-muted text-pretty">
-                {f.desc}
-              </p>
-              <span className="mt-3 inline-block text-[12px] font-semibold text-ace-dark">
-                {f.cta ?? "Open"} →
-              </span>
-            </a>
+              <div className="entry-card-body">
+                <div className="entry-card-title-row">
+                  <h2 className="entry-card-title">{f.title}</h2>
+                  {f.tag ? (
+                    <span className="entry-tag" data-tone={f.tag.tone}>
+                      {f.tag.label}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="entry-card-desc">{f.desc}</p>
+                {f.notice ? <p className="entry-card-notice">{f.notice}</p> : null}
+                <div className="entry-card-footer">
+                  <span className="entry-card-action" data-tone={f.tone === "ink" ? undefined : f.tone}>
+                    {f.cta ?? "Open"}
+                    <ArrowIcon />
+                  </span>
+                </div>
+              </div>
+            </Link>
           ))}
-        </div>
+        </section>
 
-        {user.staffRole === "NONE" &&
-        !pending.has("REVIEWER") &&
-        !pending.has("ADMIN") ? (
-          <p className="mt-6 text-center text-[12px] text-text-muted">
+        {isAdmin ? (
+          <Link href="/admin" className="entry-admin-card">
+            <div className="entry-admin-left">
+              <span className="entry-admin-icon" aria-hidden="true">
+                <ProductIcon product="admin" />
+              </span>
+              <div>
+                <h2 className="entry-card-title">Admin</h2>
+                <p className="entry-card-desc">Platform administration and overrides.</p>
+              </div>
+            </div>
+            <span className="entry-card-action">
+              Open
+              <ArrowIcon />
+            </span>
+          </Link>
+        ) : null}
+
+        {showStaffLine ? (
+          <p className="entry-staff-line">
             AADB staff?{" "}
-            <Link
-              href="/request-access/staff"
-              className="font-semibold text-ace-dark hover:underline"
-            >
+            <Link href="/request-access/staff" className="entry-staff-link">
               Request reviewer or admin access
             </Link>
           </p>
         ) : null}
-      </div>
-    </main>
+      </main>
+    </div>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="13 6 19 12 13 18" />
+    </svg>
   );
 }

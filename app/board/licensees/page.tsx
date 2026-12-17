@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Prisma, ComplianceStatus, LicenseType } from "@prisma/client";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader } from "@/components/console/console-shell";
+import { ComplianceStatusPill } from "@/components/board/status-pills";
 import { requireBoard } from "@/lib/board/scope";
 import { prisma } from "@/lib/prisma";
 import { computeLicenseeComplianceBatch } from "@/lib/board/licensee/compliance";
 import { licenseTypeShort } from "@/lib/protrack/reference";
 
 /*
-  /board/licensees — every licensee in the board's state.
+  /board/licensees: every licensee in the board's state.
 
   Filters (all via querystring so they survive bookmarking):
     ?type=ALL|DDS_DMD|RDH|DA
@@ -23,16 +24,6 @@ import { licenseTypeShort } from "@/lib/protrack/reference";
 */
 
 const PAGE_SIZE = 25;
-
-const STATUS_META: Record<
-  ComplianceStatus,
-  { label: string; className: string }
-> = {
-  COMPLIANT: { label: "Compliant", className: "bg-green-50 text-green-700" },
-  IN_PROGRESS: { label: "In progress", className: "bg-ace-bg text-ace-dark" },
-  DEFICIENT: { label: "Deficient", className: "bg-red-50 text-red-700" },
-  NO_UPLOAD: { label: "No upload", className: "bg-surface text-text-muted" },
-};
 
 const TYPE_FILTERS: Array<{ value: string; label: string }> = [
   { value: "ALL", label: "All types" },
@@ -164,194 +155,134 @@ export default async function LicenseesPage({
     page,
   };
 
+  // Counts per status within the current type + search, for the chips.
+  const statusCount = new Map<string, number>([["ALL", enriched.length]]);
+  for (const r of enriched) statusCount.set(r.complianceStatus, (statusCount.get(r.complianceStatus) ?? 0) + 1);
+
   return (
-    <>
-      <PageHeader
+    <div className="page-wide">
+      <ConsolePageHeader
         title="Licensees"
-        subtitle={`${totalInState} licensee${totalInState === 1 ? "" : "s"} in your state · filter, search, drill in.`}
+        subtitle={`${totalInState} licensee${totalInState === 1 ? "" : "s"} in your state. Search, filter, and open anyone for their full CE record.`}
       />
 
-      <form
-        method="get"
-        className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-white p-3"
-      >
-        <label className="flex flex-1 items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Search
-          </span>
-          <input
-            type="text"
-            name="q"
-            defaultValue={q}
-            placeholder="License #, name, or email"
-            className="flex-1 rounded-md border border-border bg-surface px-3 py-1.5 text-[12px] text-navy outline-none focus:border-ver"
-          />
+      <form method="get" style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", maxWidth: 560 }}>
+        <label className="field-label" style={{ flex: "1 1 280px" }}>
+          <span className="sr-only">Search licensees</span>
+          <input type="search" name="q" defaultValue={q} placeholder="License number, name or email" style={{ marginTop: 0 }} />
         </label>
-        {typeFilter ? (
-          <input type="hidden" name="type" value={typeFilter} />
-        ) : null}
-        {statusFilter ? (
-          <input type="hidden" name="status" value={statusFilter} />
-        ) : null}
-        <button
-          type="submit"
-          className="rounded-md bg-ver px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-ver/90"
-        >
+        {typeFilter ? <input type="hidden" name="type" value={typeFilter} /> : null}
+        {statusFilter ? <input type="hidden" name="status" value={statusFilter} /> : null}
+        <button type="submit" className="btn btn-primary">
           Search
         </button>
         {q ? (
-          <Link
-            href={buildQuery(currentParams, { q: "", page: 1 })}
-            className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-text-mid hover:border-ver"
-          >
+          <Link href={`/board/licensees${buildQuery(currentParams, { q: "", page: 1 })}`} className="btn">
             Clear
           </Link>
         ) : null}
       </form>
 
-      <div className="mb-2 flex flex-wrap gap-1">
-        {TYPE_FILTERS.map((f) => (
-          <Link
-            key={f.value}
-            href={buildQuery(currentParams, { type: f.value, page: 1 })}
-            className={
-              "rounded-full px-3 py-1 text-[11px] font-semibold transition " +
-              ((typeFilter ?? "ALL") === f.value
-                ? "bg-ver text-white"
-                : "border border-border bg-white text-text-mid hover:border-ver hover:text-navy")
-            }
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
+      <nav className="filter-chips" aria-label="Filter by license type" style={{ marginBottom: 8 }}>
+        {TYPE_FILTERS.map((f) => {
+          const active = (typeFilter ?? "ALL") === f.value;
+          return (
+            <Link
+              key={f.value}
+              href={`/board/licensees${buildQuery(currentParams, { type: f.value, page: 1 })}`}
+              className={active ? "filter-chip active" : "filter-chip"}
+              aria-current={active ? "page" : undefined}
+            >
+              {f.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <nav className="filter-chips" aria-label="Filter by compliance status">
+        {STATUS_FILTERS.map((f) => {
+          const active = (statusFilter ?? "ALL") === f.value;
+          return (
+            <Link
+              key={f.value}
+              href={`/board/licensees${buildQuery(currentParams, { status: f.value, page: 1 })}`}
+              className={active ? "filter-chip active" : "filter-chip"}
+              aria-current={active ? "page" : undefined}
+            >
+              {f.label}
+              <span className="filter-chip-count">{statusCount.get(f.value) ?? 0}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
-      <div className="mb-4 flex flex-wrap gap-1">
-        {STATUS_FILTERS.map((f) => (
-          <Link
-            key={f.value}
-            href={buildQuery(currentParams, { status: f.value, page: 1 })}
-            className={
-              "rounded-full px-3 py-1 text-[11px] font-semibold transition " +
-              ((statusFilter ?? "ALL") === f.value
-                ? "bg-navy text-white"
-                : "border border-border bg-white text-text-mid hover:border-navy hover:text-navy")
-            }
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-white p-8 text-center">
-          <p className="font-serif text-base font-semibold text-navy">
-            No licensees match
-          </p>
-          <p className="mt-1 text-[12px] text-text-muted">
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
+        {rows.length === 0 ? (
+          <p className="empty-state" style={{ padding: 24 }}>
             {q || typeFilter || statusFilter
-              ? "Try clearing a filter or broadening your search."
+              ? "No licensees match. Try clearing a filter or broadening your search."
               : "No licensees in your state yet."}
           </p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
-              <thead className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2 font-semibold">License #</th>
-                  <th className="px-4 py-2 font-semibold">Name</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 text-right font-semibold">CE hrs</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">Renewal</th>
+                  <th>License</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th className="num">CE hours</th>
+                  <th>Status</th>
+                  <th>Renewal</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const meta = STATUS_META[r.complianceStatus];
-                  const name = r.firstName
-                    ? `${r.firstName} ${r.lastName ?? ""}`.trim()
-                    : r.email;
+                  const name = r.firstName ? `${r.firstName} ${r.lastName ?? ""}`.trim() : r.email;
+                  const href = `/board/licensees/${encodeURIComponent(r.licenseNumber)}`;
                   return (
-                    <tr
-                      key={r.userLicenseId}
-                      className="border-b border-border last:border-0"
-                    >
-                      <td className="px-4 py-2 font-mono text-[11px] text-navy">
-                        <Link
-                          href={`/board/licensees/${encodeURIComponent(r.licenseNumber)}`}
-                          className="hover:underline"
-                        >
-                          {r.licenseNumber}
-                        </Link>
+                    <tr key={r.userLicenseId}>
+                      <td className="batch-code">
+                        <Link href={href}>{r.licenseNumber}</Link>
                       </td>
-                      <td className="px-4 py-2 text-text-mid">
-                        <Link
-                          href={`/board/licensees/${encodeURIComponent(r.licenseNumber)}`}
-                          className="hover:text-navy hover:underline"
-                        >
-                          {name}
-                        </Link>
+                      <td className="company-name">
+                        <Link href={href}>{name}</Link>
                       </td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {licenseTypeShort(r.licenseType)}
+                      <td>{licenseTypeShort(r.licenseType)}</td>
+                      <td className="num">
+                        {r.ceHoursCompleted.toFixed(1)} of {r.ceHoursRequired.toFixed(1)}
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                        {r.ceHoursCompleted.toFixed(1)}
-                        <span className="text-text-muted"> / {r.ceHoursRequired.toFixed(1)}</span>
+                      <td>
+                        <ComplianceStatusPill status={r.complianceStatus} />
                       </td>
-                      <td className="px-4 py-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.className}`}
-                        >
-                          {meta.label}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {r.renewalDate.toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </td>
+                      <td>{r.renewalDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-          {totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-border bg-surface px-4 py-2 text-[11px] text-text-muted">
-              <span>
-                Showing {start + 1}–{Math.min(start + PAGE_SIZE, totalFiltered)} of {totalFiltered}
-              </span>
-              <div className="flex gap-1">
-                {page > 1 ? (
-                  <Link
-                    href={buildQuery(currentParams, { page: page - 1 })}
-                    className="rounded-md border border-border bg-white px-2 py-1 text-text-mid hover:border-ver"
-                  >
-                    ← Prev
-                  </Link>
-                ) : null}
-                <span className="rounded-md bg-white px-2 py-1 text-navy">
-                  Page {page} / {totalPages}
-                </span>
-                {page < totalPages ? (
-                  <Link
-                    href={buildQuery(currentParams, { page: page + 1 })}
-                    className="rounded-md border border-border bg-white px-2 py-1 text-text-mid hover:border-ver"
-                  >
-                    Next →
-                  </Link>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
+        )}
+      </section>
+
+      {totalPages > 1 ? (
+        <div className="pager">
+          <span>
+            Showing {start + 1} to {Math.min(start + PAGE_SIZE, totalFiltered)} of {totalFiltered}
+          </span>
+          <div className="row-actions">
+            {page > 1 ? (
+              <Link href={`/board/licensees${buildQuery(currentParams, { page: page - 1 })}`} className="btn">
+                Previous
+              </Link>
+            ) : null}
+            {page < totalPages ? (
+              <Link href={`/board/licensees${buildQuery(currentParams, { page: page + 1 })}`} className="btn">
+                Next
+              </Link>
+            ) : null}
+          </div>
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
   );
 }

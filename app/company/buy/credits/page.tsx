@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { AppCoursePurchase } from "@/components/billing/app-course-purchase";
@@ -33,25 +33,23 @@ export default async function BuyCreditsPage({
       />
 
       {need === "credits" ? (
-        <div className="mb-4 rounded-md border border-ace bg-ace-bg px-4 py-2.5 text-[13px] text-ace-dark">
-          You need at least one application credit before you can start a new
-          application. Pick a quantity below to get going.
-        </div>
+        <p className="banner banner-warn" role="status">
+          You need at least one application credit before you can start a new application. Pick a quantity
+          below to get going.
+        </p>
       ) : null}
 
-      <div className="mb-5 rounded-lg border border-ace bg-ace-bg p-4">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ace-dark">
-          What is an Application Credit?
+      <section className="panel">
+        <h2 className="panel-heading">What is an application credit?</h2>
+        <p className="field-hint" style={{ marginTop: -8 }}>
+          Each credit allows you to submit one course for AADB accreditation review. Pricing is per course
+          and drops with volume.
         </p>
-        <p className="text-[12px] leading-relaxed text-text-mid">
-          Each credit allows you to submit one course for AADB accreditation
-          review. Pricing is per course and drops with volume.
-        </p>
-      </div>
+      </section>
 
       <AppCoursePurchase />
 
-      <p className="mt-6 text-center text-[10px] text-text-muted">
+      <p className="field-hint" style={{ marginTop: 18, textAlign: "center" }}>
         Powered by Stripe · Secure checkout
       </p>
     </>

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EventType } from "@prisma/client";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormErrorBanner } from "@/components/application-form/form-controls";
+import { Button, ButtonLink, FormActions } from "@/components/ui/button";
 import { requireDentalAce } from "@/lib/auth/session";
 import { ensureEventDraft, getEventDraft } from "@/lib/events/event-actions";
 import {
@@ -74,7 +75,7 @@ export default async function EventSessionsPage({
 
     return (
       <>
-        <PageHeader title="New Event" subtitle="Step 3 of 4 — Sessions" />
+        <PageHeader title="New Event" subtitle="Step 3 of 4: Sessions" />
         {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
         {lowCredits}
 
@@ -129,12 +130,9 @@ export default async function EventSessionsPage({
                     <form action={removeInlineSession}>
                       <input type="hidden" name="eventId" value={eventId} />
                       <input type="hidden" name="sessionId" value={s.id} />
-                      <button
-                        type="submit"
-                        className="font-semibold text-text-muted hover:text-red-600"
-                      >
+                      <Button type="submit" variant="critical" size="sm">
                         Remove
-                      </button>
+                      </Button>
                     </form>
                   </div>
                 </li>
@@ -144,37 +142,26 @@ export default async function EventSessionsPage({
 
           <form action={addInlineSession}>
             <input type="hidden" name="eventId" value={eventId} />
-            <button
-              type="submit"
-              className="w-full rounded-lg border border-dashed border-ace/50 bg-ace-bg/40 px-4 py-3 text-[13px] font-semibold text-ace-dark transition-colors hover:bg-ace-bg"
-            >
+            <Button type="submit" variant="secondary" className="w-full">
               + Add {inline.length === 0 ? "a" : "another"} session
-            </button>
+            </Button>
           </form>
         </div>
 
-        <div className="mt-6 flex items-center justify-between">
-          <Link
-            href={`/company/events/new/qualifiers${idQ}`}
-            className="text-[13px] font-semibold text-text-muted hover:text-navy"
-          >
-            ← Back
-          </Link>
+        <FormActions align="between" className="mt-6">
+          <ButtonLink href={`/company/events/new/qualifiers${idQ}`}>← Back</ButtonLink>
           {inline.length > 0 && completeCount === inline.length ? (
-            <Link
-              href={`/company/events/new/review${idQ}`}
-              className="rounded-md bg-navy px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-            >
+            <ButtonLink href={`/company/events/new/review${idQ}`} variant="primary">
               Next: Review &amp; Submit
-            </Link>
+            </ButtonLink>
           ) : (
             <span className="text-[11px] text-text-muted">
               {inline.length === 0
                 ? "Add at least one session to continue."
-                : `${completeCount}/${inline.length} sessions complete — finish each to continue.`}
+                : `${completeCount}/${inline.length} sessions complete. Finish each to continue.`}
             </span>
           )}
-        </div>
+        </FormActions>
       </>
     );
   }
@@ -185,7 +172,7 @@ export default async function EventSessionsPage({
 
   return (
     <>
-      <PageHeader title="New Event" subtitle="Step 3 of 4 — Sessions" />
+      <PageHeader title="New Event" subtitle="Step 3 of 4: Sessions" />
       {error === "validation" ? <FormErrorBanner detail={detail} /> : null}
       {lowCredits}
 
@@ -235,12 +222,9 @@ export default async function EventSessionsPage({
                   <form action={removeSessionApplication}>
                     <input type="hidden" name="eventId" value={eventId} />
                     <input type="hidden" name="sessionAppId" value={s.id} />
-                    <button
-                      type="submit"
-                      className="font-semibold text-text-muted hover:text-red-600"
-                    >
+                    <Button type="submit" variant="critical" size="sm">
                       Remove
-                    </button>
+                    </Button>
                   </form>
                 </div>
               </li>
@@ -250,37 +234,26 @@ export default async function EventSessionsPage({
 
         <form action={addSessionApplication}>
           <input type="hidden" name="eventId" value={eventId} />
-          <button
-            type="submit"
-            className="w-full rounded-lg border border-dashed border-ace/50 bg-ace-bg/40 px-4 py-3 text-[13px] font-semibold text-ace-dark transition-colors hover:bg-ace-bg"
-          >
+          <Button type="submit" variant="secondary" className="w-full">
             + Add {sessions.length === 0 ? "a" : "another"} session
-          </button>
+          </Button>
         </form>
       </div>
 
-      <div className="mt-6 flex items-center justify-between">
-        <Link
-          href={`/company/events/new/qualifiers${idQ}`}
-          className="text-[13px] font-semibold text-text-muted hover:text-navy"
-        >
-          ← Back
-        </Link>
+      <FormActions align="between" className="mt-6">
+        <ButtonLink href={`/company/events/new/qualifiers${idQ}`}>← Back</ButtonLink>
         {sessions.length > 0 && completeCount === sessions.length ? (
-          <Link
-            href={`/company/events/new/review${idQ}`}
-            className="rounded-md bg-navy px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-          >
+          <ButtonLink href={`/company/events/new/review${idQ}`} variant="primary">
             Next: Review &amp; Submit
-          </Link>
+          </ButtonLink>
         ) : (
           <span className="text-[11px] text-text-muted">
             {sessions.length === 0
               ? "Add at least one session to continue."
-              : `${completeCount}/${sessions.length} sessions complete — finish each to continue.`}
+              : `${completeCount}/${sessions.length} sessions complete. Finish each to continue.`}
           </span>
         )}
-      </div>
+      </FormActions>
     </>
   );
 }

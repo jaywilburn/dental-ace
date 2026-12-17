@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
-import { PortalStatCard } from "@/components/portal-stat-card";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { AADB_SHARE_PERCENT, splitRevenue } from "@/lib/billing/pro-payments";
@@ -68,131 +67,157 @@ export default async function ProtrackProPage() {
   const nameOf = (u: { email: string; firstName: string | null; lastName: string | null }) =>
     [u.firstName, u.lastName].filter(Boolean).join(" ") || u.email;
 
+  const kpis = [
+    { label: "Active subscribers", value: live.length.toLocaleString("en-US"), meta: `${monthly} monthly · ${annual} annual` },
+    { label: "Past due", value: pastDue.toLocaleString("en-US"), meta: "Payment failed, still Pro" },
+    { label: "Canceled", value: canceled.toLocaleString("en-US"), meta: "Not resubscribed" },
+    { label: "Gross revenue", value: usd(allTime.grossCents), meta: "All time" },
+  ];
+
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="ProTrack Pro"
         subtitle="Paid ProTrack subscribers and the revenue they bring in"
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PortalStatCard
-          label="Active subscribers"
-          tone="green"
-          value={live.length}
-          meta={`${monthly} monthly · ${annual} annual`}
-        />
-        <PortalStatCard label="Past due" tone="gold" value={pastDue} meta="Payment failed, still Pro" />
-        <PortalStatCard label="Canceled" tone="muted" value={canceled} meta="Not resubscribed" />
-        <PortalStatCard label="Gross revenue" tone="blue" value={usd(allTime.grossCents)} meta="All time" />
-      </div>
+      <section className="kpi-row kpi-row-4" aria-label="ProTrack Pro totals">
+        {kpis.map((k) => (
+          <div key={k.label} className="kpi-tile">
+            <span className="kpi-label">{k.label}</span>
+            <span className="kpi-value">{k.value}</span>
+            <span className="stat-note">{k.meta}</span>
+          </div>
+        ))}
+      </section>
 
-      <section className="mt-6 overflow-x-auto rounded-lg border border-border bg-white">
-        <table className="w-full min-w-[560px] text-[12px]">
-          <thead>
-            <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-              <th className="px-4 py-2 font-semibold">Period</th>
-              <th className="px-4 py-2 text-right font-semibold">Gross</th>
-              <th className="px-4 py-2 text-right font-semibold">AADB ({AADB_SHARE_PERCENT}%)</th>
-              <th className="px-4 py-2 text-right font-semibold">John Stamper Media ({REVSHARE_PERCENT}%)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(
-              [
-                ["Last 30 days", last30],
-                [`${now.getUTCFullYear()} to date`, ytd],
-                ["All time", allTime],
-              ] as const
-            ).map(([label, r]) => (
-              <tr key={label} className="border-b border-border last:border-b-0">
-                <td className="px-4 py-2 text-navy">{label}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-text-mid">{usd(r.grossCents)}</td>
-                <td className="px-4 py-2 text-right font-semibold tabular-nums text-navy">{usd(r.aadbCents)}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-text-mid">{usd(r.partnerCents)}</td>
+      <section className="panel" aria-labelledby="revenue-heading">
+        <h2 className="panel-heading" id="revenue-heading">Revenue</h2>
+        <div className="table-scroll">
+          <table className="data-table" style={{ minWidth: 560 }}>
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th className="num">Gross</th>
+                <th className="num">AADB ({AADB_SHARE_PERCENT}%)</th>
+                <th className="num">John Stamper Media ({REVSHARE_PERCENT}%)</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="border-t border-border px-4 py-2 text-[11px] text-text-muted">
+            </thead>
+            <tbody>
+              {(
+                [
+                  ["Last 30 days", last30],
+                  [`${now.getUTCFullYear()} to date`, ytd],
+                  ["All time", allTime],
+                ] as const
+              ).map(([label, r]) => (
+                <tr key={label}>
+                  <td className="cell-strong">{label}</td>
+                  <td className="num">{usd(r.grossCents)}</td>
+                  <td className="num cell-strong">{usd(r.aadbCents)}</td>
+                  <td className="num">{usd(r.partnerCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="panel-note" style={{ marginTop: 12, maxWidth: "78ch" }}>
           AADB&apos;s share is before Stripe processing fees, which AADB pays. Refunds are not subtracted; check
           Stripe (Billing, then Subscriptions) for refunds and payouts. Payments are recorded from December 2026,
           when there were no paying subscribers yet.
         </p>
       </section>
 
-      <h2 className="mt-8 text-sm font-semibold text-navy">Subscribers</h2>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-white">
+      <section className="panel" aria-labelledby="subscribers-heading">
+        <h2 className="panel-heading" id="subscribers-heading">Subscribers</h2>
         {subs.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">No one has subscribed to ProTrack Pro yet.</p>
+          <p className="empty-state">
+            No one has subscribed to ProTrack Pro yet. Subscribers will be listed here as soon as they upgrade in
+            ProTrack.
+          </p>
         ) : (
-          <table className="w-full min-w-[720px] text-[12px]">
-            <thead>
-              <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-semibold">Subscriber</th>
-                <th className="px-4 py-2 font-semibold">Plan</th>
-                <th className="px-4 py-2 font-semibold">Status</th>
-                <th className="px-4 py-2 font-semibold">Started</th>
-                <th className="px-4 py-2 font-semibold">Renews or ends</th>
-              </tr>
-            </thead>
-            <tbody>
-              {subs.map((s) => (
-                <tr key={s.stripeSubscriptionId} className="border-b border-border align-top last:border-b-0">
-                  <td className="px-4 py-2 text-navy">
-                    <Link href={`/admin/users/${s.user.id}`} className="font-medium text-ace-dark underline">
-                      {nameOf(s.user)}
-                    </Link>
-                    <span className="block break-all text-[11px] text-text-muted">{s.user.email}</span>
-                  </td>
-                  <td className="px-4 py-2 text-text-mid">{s.interval === "MONTH"
-                      ? `Monthly (${usd(PRO_PLANS.pro_monthly.amountCents)})`
-                      : `Annual (${usd(PRO_PLANS.pro_annual.amountCents)})`}</td>
-                  <td className="px-4 py-2 text-text-mid">
-                    {s.status === "ACTIVE" && s.cancelAtPeriodEnd ? "Active, canceling" : statusLabel(s.status)}
-                  </td>
-                  <td className="px-4 py-2 text-text-mid">{day(s.createdAt)}</td>
-                  <td className="px-4 py-2 text-text-mid">
-                    {s.status === "CANCELED" ? "Ended" : `${s.cancelAtPeriodEnd ? "Ends" : "Renews"} ${day(s.currentPeriodEnd)}`}
-                  </td>
+          <div className="table-scroll">
+            <table className="data-table wide">
+              <thead>
+                <tr>
+                  <th>Subscriber</th>
+                  <th>Plan</th>
+                  <th>Status</th>
+                  <th className="num">Started</th>
+                  <th className="num">Renews or ends</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {subs.map((s) => {
+                  const canceling = s.status === "ACTIVE" && s.cancelAtPeriodEnd;
+                  return (
+                    <tr key={s.stripeSubscriptionId}>
+                      <td>
+                        <Link href={`/admin/users/${s.user.id}`} className="text-link">
+                          {nameOf(s.user)}
+                        </Link>
+                        <span className="cell-sub">
+                          {s.user.email}
+                        </span>
+                      </td>
+                      <td>
+                        {s.interval === "MONTH"
+                          ? `Monthly (${usd(PRO_PLANS.pro_monthly.amountCents)})`
+                          : `Annual (${usd(PRO_PLANS.pro_annual.amountCents)})`}
+                      </td>
+                      <td>
+                        <span className={canceling ? "tag tag-pending" : statusTagClass(s.status)}>
+                          {canceling ? "Active, canceling" : statusLabel(s.status)}
+                        </span>
+                      </td>
+                      <td className="num">{day(s.createdAt)}</td>
+                      <td className="num">
+                        {s.status === "CANCELED" ? "Ended" : `${s.cancelAtPeriodEnd ? "Ends" : "Renews"} ${day(s.currentPeriodEnd)}`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
 
-      <h2 className="mt-8 text-sm font-semibold text-navy">Recent payments</h2>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border bg-white">
+      <section className="panel" aria-labelledby="payments-heading">
+        <h2 className="panel-heading" id="payments-heading">Recent payments</h2>
         {payments.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">No ProTrack Pro payments recorded yet.</p>
+          <p className="empty-state">
+            No ProTrack Pro payments recorded yet. Each paid invoice, including renewals, will be listed here.
+          </p>
         ) : (
-          <table className="w-full min-w-[520px] text-[12px]">
-            <thead>
-              <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-semibold">Paid</th>
-                <th className="px-4 py-2 font-semibold">Subscriber</th>
-                <th className="px-4 py-2 text-right font-semibold">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payments.slice(0, PAYMENTS_SHOWN).map((p) => {
-                const u =
-                  (p.stripeSubscriptionId ? subscriberBySub.get(p.stripeSubscriptionId) : undefined) ??
-                  (p.stripeCustomerId ? subscriberByCustomer.get(p.stripeCustomerId) : undefined);
-                return (
-                  <tr key={p.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-mid">{day(p.paidAt)}</td>
-                    <td className="px-4 py-2 text-navy">{u ? nameOf(u) : "Unknown subscriber"}</td>
-                    <td className="px-4 py-2 text-right tabular-nums text-text-mid">{usd(p.amountCents)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="data-table" style={{ minWidth: 520 }}>
+              <thead>
+                <tr>
+                  <th>Paid</th>
+                  <th>Subscriber</th>
+                  <th className="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.slice(0, PAYMENTS_SHOWN).map((p) => {
+                  const u =
+                    (p.stripeSubscriptionId ? subscriberBySub.get(p.stripeSubscriptionId) : undefined) ??
+                    (p.stripeCustomerId ? subscriberByCustomer.get(p.stripeCustomerId) : undefined);
+                  return (
+                    <tr key={p.id}>
+                      <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{day(p.paidAt)}</td>
+                      <td className="cell-strong">{u ? nameOf(u) : "Unknown subscriber"}</td>
+                      <td className="num">{usd(p.amountCents)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }
 
@@ -208,5 +233,20 @@ function statusLabel(status: string): string {
       return "Incomplete";
     default:
       return "Canceled";
+  }
+}
+
+/** Console tag colour for a subscription status (visual only). */
+function statusTagClass(status: string): string {
+  switch (status) {
+    case "ACTIVE":
+      return "tag tag-approved";
+    case "TRIALING":
+      return "tag tag-medium";
+    case "PAST_DUE":
+    case "INCOMPLETE":
+      return "tag tag-high";
+    default:
+      return "tag";
   }
 }

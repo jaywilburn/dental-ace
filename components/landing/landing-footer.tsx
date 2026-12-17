@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { SiteLogo } from "@/components/site-logo";
 
 /*
   Footer: 4-col grid on desktop, 2-col on tablet, 1-col on mobile.
@@ -37,7 +38,7 @@ const info: FooterLink[] = [
 function FooterColumn({ title, links }: { title: string; links: FooterLink[] }) {
   return (
     <div>
-      <p className="mb-3.5 font-mono text-[11px] font-bold uppercase tracking-[1.5px] text-white/50">
+      <p className="mb-3.5 font-mono text-[11px] font-bold uppercase tracking-[0.6px] text-white/50">
         {title}
       </p>
       <ul className="flex flex-col gap-2">
@@ -70,9 +71,7 @@ export function LandingFooter() {
     <footer className="bg-[#060f1c]">
       <div className="mx-auto grid max-w-[1100px] gap-8 px-5 pb-8 pt-12 md:grid-cols-2 md:gap-10 md:px-10 lg:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
-          <p className="mb-2 font-serif text-[22px] font-bold text-white">
-            Dental<span className="text-ace-light">ACE</span> One
-          </p>
+          <SiteLogo size="lg" badge={false} className="mb-2" />
           <p className="mb-4 max-w-[240px] text-pretty text-xs leading-relaxed text-white/55">
             The complete dental continuing education platform, operated by the
             American Association of Dental Boards.

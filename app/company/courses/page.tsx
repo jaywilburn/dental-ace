@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { resubmitApplication } from "@/lib/company/resubmit-actions";
@@ -112,50 +112,55 @@ export default async function MyCoursesPage({
     openRenewals.map((r) => r.renewalOfCourseId),
   );
   const now = new Date();
+  const pendingCount = applications.filter((a) => a.status === "PENDING").length;
+  const monthYear = (d: Date) => d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="My Courses"
-        subtitle={`${accreditedCourses.length} approved · ${applications.filter((a) => a.status === "PENDING").length} pending`}
+        subtitle={`${accreditedCourses.length} approved · ${pendingCount} pending`}
         action={
-          <Link
-            href="/company/applications/new"
-            className="rounded-md bg-navy px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-navy/90"
-          >
-            + New Application
+          <Link href="/company/applications/new" className="btn btn-primary">
+            New application
           </Link>
         }
       />
 
       {just === "submitted" ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
-          ✓ Application submitted. AADB has been notified and will review shortly.
-        </div>
+        <p className="banner banner-ok" role="status">
+          Application submitted. AADB has been notified and will review it shortly.
+        </p>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
+        <p className="banner banner-error" role="alert">
           {RENEW_ERRORS[error] ?? "Something went wrong. Please try again."}
-        </div>
+        </p>
       ) : null}
 
-      <h2 className="mb-3 text-[13px] font-semibold text-navy">Accredited courses</h2>
-      <div className="mb-6 overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" aria-labelledby="accredited-heading" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="panel-heading-row" style={{ padding: "18px 24px 0" }}>
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading" id="accredited-heading">Accredited courses</h2>
+            <span className="section-count">{accreditedCourses.length}</span>
+          </div>
+          <span className="panel-note">Share the attendee link or QR code with your attendees</span>
+        </div>
         {accreditedCourses.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[12px] text-text-muted">
-            No accredited courses yet.
+          <p className="empty-state" style={{ padding: "18px 24px 24px" }}>
+            No accredited courses yet. Courses appear here once AADB approves your application.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll" style={{ marginTop: 14 }}>
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Course ID</th>
-                  <th className="px-4 py-2 font-semibold">Course Name</th>
-                  <th className="px-4 py-2 font-semibold">Approved</th>
-                  <th className="px-4 py-2 font-semibold">Expires</th>
-                  <th className="px-4 py-2 text-right font-semibold">Certs Issued</th>
-                  <th className="px-4 py-2 font-semibold">Deliverables</th>
+                <tr>
+                  <th>Course</th>
+                  <th>Approved</th>
+                  <th>Expires</th>
+                  <th className="num">Certificates issued</th>
+                  <th>For attendees</th>
+                  <th>Documents</th>
                 </tr>
               </thead>
               <tbody>
@@ -164,191 +169,164 @@ export default async function MyCoursesPage({
                   const daysToExpiry = Math.ceil(
                     (course.expiresAt.getTime() - now.getTime()) / 86_400_000,
                   );
-                  const renewable =
-                    !isSuperseded && daysToExpiry <= RENEW_WINDOW_DAYS;
+                  const renewable = !isSuperseded && daysToExpiry <= RENEW_WINDOW_DAYS;
                   const renewalInProgress = renewingCourseIds.has(course.id);
+                  const title =
+                    course.application.courseTitle ?? `Course #${course.id.slice(0, 8)}`;
                   return (
-                  <tr key={course.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 font-mono text-[11px] text-navy">
-                      {course.courseIdNumber}
-                    </td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {course.application.courseTitle ?? `Course #${course.id.slice(0, 8)}`}
-                    </td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {course.approvedAt.toLocaleDateString("en-US", {
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {course.expiresAt.toLocaleDateString("en-US", {
-                        month: "short",
-                        year: "numeric",
-                      })}
-                      {isSuperseded ? (
-                        <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                          · Renewed
-                        </span>
-                      ) : daysToExpiry < 0 ? (
-                        <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide text-red-600">
-                          · Expired
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-2 text-right text-text-mid tabular-nums">
-                      {course.certsIssuedCount}
-                    </td>
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 whitespace-nowrap">
-                        <a
-                          href={course.attendeeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-ace-dark underline"
-                        >
-                          Attendee Link
-                        </a>
-                        {course.qrViewUrl && course.qrDownloadUrl ? (
-                          <span className="inline-flex flex-col items-center gap-1">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={course.qrViewUrl}
-                              alt={`Attendee QR code for ${course.application.courseTitle ?? course.courseIdNumber}`}
-                              width={112}
-                              height={112}
-                              className="h-28 w-28 rounded-md border border-border bg-white p-1.5"
-                            />
-                            <a
-                              href={course.qrDownloadUrl}
-                              className="text-ace-dark underline"
-                            >
-                              Download QR
-                            </a>
-                          </span>
-                        ) : (
-                          <span className="text-text-muted">QR unavailable</span>
-                        )}
-                        {course.letterDownloadUrl ? (
+                    <tr key={course.id}>
+                      <td>
+                        <span className="cell-course">{title}</span>
+                        <span className="cell-id">{course.courseIdNumber}</span>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>{monthYear(course.approvedAt)}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {monthYear(course.expiresAt)}
+                        {isSuperseded ? (
+                          <span className="tag" style={{ marginLeft: 6 }}>Renewed</span>
+                        ) : daysToExpiry < 0 ? (
+                          <span className="tag tag-critical" style={{ marginLeft: 6 }}>Expired</span>
+                        ) : null}
+                      </td>
+                      <td className="num">{course.certsIssuedCount.toLocaleString("en-US")}</td>
+                      <td>
+                        <div className="deliverable-cell">
+                          {course.qrViewUrl && course.qrDownloadUrl ? (
+                            <span className="qr-block">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={course.qrViewUrl}
+                                alt={`Attendee QR code for ${course.application.courseTitle ?? course.courseIdNumber}`}
+                                width={88}
+                                height={88}
+                                className="qr-thumb"
+                              />
+                              <a href={course.qrDownloadUrl} className="text-link">
+                                Download QR
+                              </a>
+                            </span>
+                          ) : (
+                            <span className="row-meta">QR unavailable</span>
+                          )}
                           <a
-                            href={course.letterDownloadUrl}
+                            href={course.attendeeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-ace-dark underline"
+                            className="text-link"
                           >
-                            Approval Letter
+                            Attendee link
                           </a>
-                        ) : (
-                          <span className="text-text-muted">Letter unavailable</span>
-                        )}
-                        <a
-                          href={`/api/courses/${course.id}/badge`}
-                          className="text-ace-dark underline"
-                          title="Download marketing logo"
-                        >
-                          Marketing Logo
-                        </a>
-                        <Link
-                          href={`/company/applications/${course.applicationId}`}
-                          className="text-ace-dark underline"
-                        >
-                          {/* Migrated courses have no application on file; the
-                              detail page shows a course record instead. */}
-                          {course.legacyId != null ? "Details" : "Application"}
-                        </Link>
-                        {isSuperseded ? (
-                          <span className="text-text-muted">Renewed</span>
-                        ) : renewalInProgress ? (
-                          <span className="text-text-muted">Renewal in progress</span>
-                        ) : renewable ? (
-                          <form action={startCourseRenewal}>
-                            <input type="hidden" name="courseId" value={course.id} />
-                            <button
-                              type="submit"
-                              className="font-semibold text-ace-dark underline"
+                        </div>
+                      </td>
+                      <td>
+                        <div className="deliverable-links">
+                          {course.letterDownloadUrl ? (
+                            <a
+                              href={course.letterDownloadUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-link"
                             >
-                              Renew
-                            </button>
-                          </form>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
+                              Approval letter
+                            </a>
+                          ) : (
+                            <span className="row-meta">Letter unavailable</span>
+                          )}
+                          <a
+                            href={`/api/courses/${course.id}/badge`}
+                            className="text-link"
+                            title="Download marketing logo"
+                          >
+                            Marketing logo
+                          </a>
+                          <Link href={`/company/applications/${course.applicationId}`} className="text-link">
+                            {/* Migrated courses have no application on file; the
+                                detail page shows a course record instead. */}
+                            {course.legacyId != null ? "Details" : "Application"}
+                          </Link>
+                          {isSuperseded ? (
+                            <span className="row-meta">Renewed</span>
+                          ) : renewalInProgress ? (
+                            <span className="row-meta">Renewal in progress</span>
+                          ) : renewable ? (
+                            <form action={startCourseRenewal}>
+                              <input type="hidden" name="courseId" value={course.id} />
+                              <button type="submit" className="open-btn">
+                                Renew
+                              </button>
+                            </form>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      <h2 className="mb-3 text-[13px] font-semibold text-navy">In Review</h2>
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" aria-labelledby="review-heading" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="panel-heading-row" style={{ padding: "18px 24px 0" }}>
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading" id="review-heading">In review</h2>
+            <span className="section-count">{applications.length}</span>
+          </div>
+          <span className="panel-note">Not approved? Revise and resubmit for free</span>
+        </div>
         {applications.length === 0 ? (
-          <p className="px-4 py-6 text-center text-[12px] text-text-muted">
-            No pending or rejected applications.
+          <p className="empty-state" style={{ padding: "18px 24px 24px" }}>
+            No applications waiting for review or needing changes.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll" style={{ marginTop: 14 }}>
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Submitted</th>
-                  <th className="px-4 py-2 font-semibold">Course Title</th>
-                  <th className="px-4 py-2 font-semibold">CE Hours</th>
-                  <th className="px-4 py-2 font-semibold">Format</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">
-                    <span className="sr-only">View application</span>
+                <tr>
+                  <th>Course title</th>
+                  <th>Submitted</th>
+                  <th className="num">CE hours</th>
+                  <th>Format</th>
+                  <th>Status</th>
+                  <th className="action-col">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {applications.map((app) => (
-                  <tr key={app.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-muted">
+                  <tr key={app.id}>
+                    <td className="cell-strong">{app.courseTitle ?? "Untitled draft"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       {app.submittedAt
-                        ? app.submittedAt.toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })
-                        : "—"}
+                        ? app.submittedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                        : "Not submitted"}
                     </td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {app.courseTitle ?? "(untitled draft)"}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid tabular-nums">
-                      {app.ceHours ? Number(app.ceHours).toFixed(1) : "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">
-                      {app.deliveryMethod ?? "—"}
-                    </td>
-                    <td className="px-4 py-2">
-                      {app.status === "PENDING" ? (
-                        <span className="rounded-full bg-ace/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ace-dark">
-                          Pending review
-                        </span>
+                    <td className="num">{app.ceHours ? Number(app.ceHours).toFixed(1) : "Not set"}</td>
+                    <td>
+                      {app.deliveryMethod ? (
+                        <span className="format-pill">{app.deliveryMethod}</span>
                       ) : (
-                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
-                          Rejected
-                        </span>
+                        <span className="row-meta">Not set</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right">
-                      <div className="flex flex-col items-end gap-1">
-                        <Link
-                          href={`/company/applications/${app.id}`}
-                          className="whitespace-nowrap text-ace-dark underline"
-                        >
+                    <td>
+                      {app.status === "PENDING" ? (
+                        <span className="tag-pending">Waiting for review</span>
+                      ) : (
+                        <span className="tag-rejected">Not approved</span>
+                      )}
+                    </td>
+                    <td className="action-col">
+                      <div className="row-actions" style={{ justifyContent: "flex-end" }}>
+                        <Link href={`/company/applications/${app.id}`} className="open-btn">
                           View
                         </Link>
                         {app.status === "REJECTED" ? (
                           <form action={resubmitApplication}>
                             <input type="hidden" name="applicationId" value={app.id} />
-                            <button
-                              type="submit"
-                              className="whitespace-nowrap rounded-md bg-navy px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-navy/90"
-                            >
+                            <button type="submit" className="btn btn-primary">
                               Revise and resubmit
                             </button>
                           </form>
@@ -361,7 +339,7 @@ export default async function MyCoursesPage({
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

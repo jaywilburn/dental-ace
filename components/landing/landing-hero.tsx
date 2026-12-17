@@ -34,7 +34,7 @@ export function LandingHero() {
         className="pointer-events-none absolute -right-[60px] bottom-0 size-[400px] rounded-full"
       />
 
-      <p className="relative z-10 mb-5 font-mono text-[11px] uppercase tracking-[3px] text-ace-light">
+      <p className="relative z-10 mb-5 font-mono text-[11px] uppercase tracking-[0.6px] text-ace-light">
         AADB · Dental CE Platform · dentalace.org
       </p>
       <h1 className="relative z-10 mb-4 text-balance font-serif text-[clamp(1.875rem,6vw,3.625rem)] font-bold leading-[1.08] text-white">

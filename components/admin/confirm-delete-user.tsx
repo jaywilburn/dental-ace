@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { deleteAccount } from "@/lib/admin/users";
 
 /*
@@ -18,13 +21,9 @@ export function ConfirmDeleteUser({ userId, email }: { userId: string; email: st
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        className="rounded-md border border-red bg-red-bg px-3 py-1.5 text-[12px] font-semibold text-red transition-colors hover:bg-red hover:text-white"
-      >
+      <Button variant="critical" size="sm" onClick={() => dialogRef.current?.showModal()}>
         Delete account
-      </button>
+      </Button>
 
       <dialog
         ref={dialogRef}
@@ -32,54 +31,41 @@ export function ConfirmDeleteUser({ userId, email }: { userId: string; email: st
         onClick={(e) => {
           if (e.target === dialogRef.current) dialogRef.current?.close();
         }}
-        className="m-auto w-[min(92vw,480px)] rounded-xl border border-border bg-white p-0 shadow-lg backdrop:bg-navy/60"
+        aria-labelledby="confirm-delete-title"
+        className="m-auto w-[min(92vw,480px)] rounded-lg border border-border bg-white p-0 shadow-lg backdrop:bg-navy/60"
       >
-        <div className="border-b border-border px-5 py-3.5">
-          <h2 className="text-balance font-serif text-lg font-bold text-navy">
+        <div className="border-b border-border px-5 py-4">
+          <h2 id="confirm-delete-title" className="panel-heading text-balance" style={{ marginBottom: 0 }}>
             Delete this account permanently?
           </h2>
         </div>
-        <div className="space-y-3 px-5 py-4">
-          <p className="text-pretty text-[13px] leading-relaxed text-text-mid">
-            <span className="font-semibold text-navy">{email}</span> and its
+        <div className="stack px-5 py-4" style={{ gap: 12 }}>
+          <p className="row-meta text-pretty" style={{ color: "var(--ink-body)" }}>
+            <strong className="cell-strong">{email}</strong> and its
             profile, licenses, and CE records will be permanently removed, and
             the login will be deleted so the same email can sign up again. This
             cannot be undone.
           </p>
-          <div>
-            <label
-              htmlFor="confirm-delete-email"
-              className="mb-1 block text-[11px] font-medium text-text-mid"
-            >
-              Type the account email to confirm
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor="confirm-delete-email">Type the account email to confirm</FieldLabel>
+            <Input
               id="confirm-delete-email"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder={email}
               autoComplete="off"
-              className="w-full rounded-md border border-border px-3 py-2 text-[13px]"
             />
-          </div>
+          </Field>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-text-mid hover:bg-surface"
-          >
+        <div className="row-actions justify-end border-t border-border px-5 py-3">
+          <Button variant="secondary" onClick={() => dialogRef.current?.close()}>
             Cancel
-          </button>
+          </Button>
           <form action={deleteAccount}>
             <input type="hidden" name="userId" value={userId} />
-            <button
-              type="submit"
-              disabled={!armed}
-              className="rounded-md bg-red px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-red/90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
+            <Button type="submit" variant="critical" disabled={!armed}>
               Delete permanently
-            </button>
+            </Button>
           </form>
         </div>
       </dialog>

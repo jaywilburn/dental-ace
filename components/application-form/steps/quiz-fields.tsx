@@ -1,9 +1,6 @@
-import {
-  FormField,
-  FormInput,
-  FormLabel,
-} from "@/components/application-form/form-controls";
 import { FieldError } from "@/components/application-form/field-errors";
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Choice, ChoiceGrid, Input, Radio } from "@/components/ui/input";
 import type {
   ApplicationData,
   QuizQuestion,
@@ -28,7 +25,7 @@ export function QuizFields({
   const quiz = draft.quiz ?? defaultQuiz();
   return (
     <>
-      <div className="rounded-md border border-ver bg-ver-bg p-3 text-[12px] text-ver-dark">
+      <div className="rounded-[4px] border border-ver/40 bg-ver-bg px-4 py-3 text-[13px] text-ver-dark">
         <p className="mb-1 font-semibold">Quiz rules</p>
         <p className="leading-relaxed">
           Q1 and Q2 must be True/False. Q3, Q4, and Q5 must be 4-answer multiple
@@ -44,39 +41,41 @@ export function QuizFields({
         const isTF = q && q.type === "TF";
         const correct: "True" | "False" =
           isTF && q.correctAnswer === "False" ? "False" : "True";
+        const n = i + 1;
         return (
-          <div key={`tf${i}`} className="rounded-lg border border-border bg-white p-4">
-            <p className="mb-2 text-[12px] font-semibold text-navy">
-              Q{i + 1} (True/False)
-            </p>
-            <FormField fullWidth>
-              <FormLabel required>Question Text</FormLabel>
-              <FormInput
-                id={`q${i + 1}_question`}
-                name={`q${i + 1}_question`}
+          <QuestionCard key={`tf${i}`} title={`Question ${n}`} kind="True/False">
+            <Field>
+              <FieldLabel htmlFor={`q${n}_question`} required>
+                Question text
+              </FieldLabel>
+              <Input
+                id={`q${n}_question`}
+                name={`q${n}_question`}
                 defaultValue={q?.question ?? ""}
                 required
                 minLength={5}
                 maxLength={500}
-                aria-invalid={errors[`q${i + 1}_question`] ? true : undefined}
+                aria-invalid={errors[`q${n}_question`] ? true : undefined}
               />
-              <FieldError messages={errors[`q${i + 1}_question`]} />
-            </FormField>
-            <div className="mt-2 flex gap-3 text-[12px] text-text-mid">
-              {(["True", "False"] as const).map((v) => (
-                <label key={v} className="flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    name={`q${i + 1}_correct`}
+              <FieldError messages={errors[`q${n}_question`]} />
+            </Field>
+            <FieldSet>
+              <FieldLegend required>Correct answer</FieldLegend>
+              <ChoiceGrid>
+                {(["True", "False"] as const).map((v) => (
+                  <Choice
+                    key={v}
+                    name={`q${n}_correct`}
                     value={v}
                     defaultChecked={correct === v}
-                  />
-                  {v} = correct
-                </label>
-              ))}
-            </div>
-            <FieldError messages={errors[`q${i + 1}_correct`]} />
-          </div>
+                  >
+                    {v}
+                  </Choice>
+                ))}
+              </ChoiceGrid>
+              <FieldError messages={errors[`q${n}_correct`]} />
+            </FieldSet>
+          </QuestionCard>
         );
       })}
 
@@ -85,61 +84,84 @@ export function QuizFields({
         const isMC = q && q.type === "MC";
         const options: string[] = isMC ? q.options : ["", "", "", ""];
         const correctIdx = isMC ? q.correctIndex : 0;
+        const n = i + 1;
         return (
-          <div key={`mc${i}`} className="rounded-lg border border-border bg-white p-4">
-            <p className="mb-2 text-[12px] font-semibold text-navy">
-              Q{i + 1} (Multiple Choice)
-            </p>
-            <FormField fullWidth>
-              <FormLabel required>Question Text</FormLabel>
-              <FormInput
-                id={`q${i + 1}_question`}
-                name={`q${i + 1}_question`}
+          <QuestionCard key={`mc${i}`} title={`Question ${n}`} kind="Multiple choice">
+            <Field>
+              <FieldLabel htmlFor={`q${n}_question`} required>
+                Question text
+              </FieldLabel>
+              <Input
+                id={`q${n}_question`}
+                name={`q${n}_question`}
                 defaultValue={q?.question ?? ""}
                 required
                 minLength={5}
                 maxLength={500}
-                aria-invalid={errors[`q${i + 1}_question`] ? true : undefined}
+                aria-invalid={errors[`q${n}_question`] ? true : undefined}
               />
-              <FieldError messages={errors[`q${i + 1}_question`]} />
-            </FormField>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <FieldError messages={errors[`q${n}_question`]} />
+            </Field>
+            <FieldSet>
+              <FieldLegend required>Answers (select the correct one)</FieldLegend>
+              <ChoiceGrid>
+                {[0, 1, 2, 3].map((opt) => (
+                  <label key={opt} data-slot="choice" data-has-input="">
+                    <Radio
+                      name={`q${n}_correct`}
+                      value={opt}
+                      defaultChecked={correctIdx === opt}
+                      aria-label={`Answer ${opt + 1} is correct`}
+                    />
+                    <Input
+                      type="text"
+                      id={`q${n}_option_${opt}`}
+                      name={`q${n}_option_${opt}`}
+                      defaultValue={options[opt] ?? ""}
+                      placeholder={`Answer ${opt + 1}`}
+                      aria-label={`Question ${n}, answer ${opt + 1}`}
+                      required
+                      minLength={1}
+                      maxLength={200}
+                      aria-invalid={errors[`q${n}_option_${opt}`] ? true : undefined}
+                    />
+                  </label>
+                ))}
+              </ChoiceGrid>
               {[0, 1, 2, 3].map((opt) => (
-                <label
-                  key={opt}
-                  className="flex items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5"
-                >
-                  <input
-                    type="radio"
-                    name={`q${i + 1}_correct`}
-                    value={opt}
-                    defaultChecked={correctIdx === opt}
-                  />
-                  <FormInput
-                    type="text"
-                    id={`q${i + 1}_option_${opt}`}
-                    name={`q${i + 1}_option_${opt}`}
-                    defaultValue={options[opt] ?? ""}
-                    placeholder={`Option ${opt + 1}`}
-                    required
-                    minLength={1}
-                    maxLength={200}
-                    className="border-0 bg-transparent p-0 focus:ring-0"
-                  />
-                </label>
+                <FieldError
+                  key={`err${opt}`}
+                  messages={errors[`q${n}_option_${opt}`]}
+                />
               ))}
-            </div>
-            {[0, 1, 2, 3].map((opt) => (
-              <FieldError
-                key={`err${opt}`}
-                messages={errors[`q${i + 1}_option_${opt}`]}
-              />
-            ))}
-            <FieldError messages={errors[`q${i + 1}_correct`]} />
-          </div>
+              <FieldError messages={errors[`q${n}_correct`]} />
+            </FieldSet>
+          </QuestionCard>
         );
       })}
     </>
+  );
+}
+
+function QuestionCard({
+  title,
+  kind,
+  children,
+}: {
+  title: string;
+  kind: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[4px] border border-[var(--f-border)] bg-white">
+      <h3 className="flex items-baseline gap-2 border-b border-[var(--f-rule)] px-4 py-2.5 text-[13.5px] font-semibold text-[var(--f-ink)]">
+        {title}
+        <span className="text-[12px] font-normal text-[var(--f-hint)]">{kind}</span>
+      </h3>
+      <div data-slot="field-group" className="p-4">
+        {children}
+      </div>
+    </section>
   );
 }
 

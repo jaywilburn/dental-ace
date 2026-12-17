@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
 import { regenerateCertificateAction } from "@/lib/certificates/regenerate-actions";
 import { REGENERATE_REASON_MAX, certificateSearchWhere } from "@/lib/certificates/regenerate-rules";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CheckboxRow, Textarea } from "@/components/ui/input";
 
 /*
   Admin certificate lookup with a "Generate PDF" control
@@ -60,157 +63,160 @@ export default async function AdminCertificatesPage({
   );
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="Certificates"
         subtitle="Find an attendee's certificate, download it, or create and email its PDF"
       />
 
-      <form method="get" className="mb-4 flex max-w-xl gap-2">
-        <label htmlFor="cert-search" className="sr-only">
-          Search certificates
+      <form method="get" className="row-actions" style={{ marginBottom: 14, maxWidth: 560, flexWrap: "nowrap" }}>
+        <label className="field-label" style={{ flex: 1, minWidth: 0 }}>
+          <span className="sr-only">Search certificates</span>
+          <input
+            id="cert-search"
+            name="q"
+            defaultValue={q}
+            placeholder="Attendee email, name, or certificate ID"
+            style={{ marginTop: 0 }}
+          />
         </label>
-        <input
-          id="cert-search"
-          name="q"
-          defaultValue={q}
-          placeholder="Attendee email, name, or certificate ID"
-          className="min-h-9 flex-1 rounded-md border border-border bg-white px-3 text-[13px]"
-        />
-        <button
-          type="submit"
-          className="rounded-md bg-navy px-4 text-[12px] font-semibold text-white hover:opacity-90"
-        >
+        <button type="submit" className="btn btn-primary">
           Search
         </button>
       </form>
 
       {ok ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
+        <p className="banner banner-ok" role="status">
           {ok}
-        </div>
+        </p>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-md border border-red-400 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
+        <p className="banner banner-error" role="alert">
           {error}
-        </div>
+        </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-white">
+      <section className="panel" aria-label="Certificate results" style={{ padding: 0, overflow: "hidden" }}>
         {!where ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            Search for an attendee to see their certificates.
+          <p className="empty-state" style={{ padding: 24 }}>
+            Search above by attendee email, name, legacy number or certificate ID to see their certificates.
           </p>
         ) : shown.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            No certificates match &ldquo;{q}&rdquo;. Attendees sometimes use a different email; try their last name.
+          <p className="empty-state" style={{ padding: 24 }}>
+            <strong>No certificates match &ldquo;{q}&rdquo;.</strong> Attendees sometimes use a different email; try
+            their last name.
           </p>
         ) : (
-          <table className="w-full min-w-[820px] text-[12px]">
-            <thead>
-              <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-semibold">Attendee</th>
-                <th className="px-4 py-2 font-semibold">Course or event</th>
-                <th className="px-4 py-2 font-semibold">Company</th>
-                <th className="px-4 py-2 font-semibold">Issued</th>
-                <th className="px-4 py-2 font-semibold">PDF</th>
-                <th className="px-4 py-2 font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((c, i) => {
-                const title = c.course?.application.courseTitle ?? c.event?.name ?? "Untitled";
-                const idNumber = c.course?.courseIdNumber ?? c.event?.eventIdNumber ?? null;
-                const download = downloads[i];
-                return (
-                  <tr key={c.id} className="border-b border-border align-top last:border-b-0">
-                    <td className="px-4 py-2 text-navy">
-                      <span className="font-medium">{c.attendeeName}</span>
-                      <span className="block break-all text-[11px] text-text-muted">{c.attendeeEmail}</span>
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">
-                      <span className="block">{title}</span>
-                      <span className="block text-[11px] text-text-muted">
-                        {c.eventId ? "Event" : "Course"}
-                        {idNumber ? ` · ${idNumber}` : ""}
-                      </span>
-                      {c.legacyCertNumber ? (
-                        <span className="block text-[11px] text-text-muted">{c.legacyCertNumber}</span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">
-                      <Link href={`/admin/companies/${c.company.id}`} className="text-ace-dark underline">
-                        {c.company.name}
-                      </Link>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-text-muted tabular-nums">
-                      {formatDate(c.issuedAt)}
-                    </td>
-                    <td className="px-4 py-2">
-                      {download ? (
-                        <a href={download} className="text-ace-dark underline" target="_blank" rel="noopener noreferrer">
-                          Download
-                        </a>
-                      ) : (
-                        <span className="text-text-muted">None</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2">
-                      {c.eventId ? (
-                        <span className="text-[11px] text-text-muted">Not available for events</span>
-                      ) : (
-                        <details className="group">
-                          <summary className="inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border border-border bg-white px-3 text-[12px] font-semibold text-navy hover:bg-surface sm:min-h-8 [&::-webkit-details-marker]:hidden">
-                            <span className="group-open:hidden">{c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}</span>
-                            <span className="hidden group-open:inline">Cancel</span>
-                          </summary>
-                          <form
-                            action={regenerateCertificateAction}
-                            className="mt-3 w-72 space-y-3 rounded-md border border-border bg-surface p-3"
-                          >
-                            <input type="hidden" name="certificateId" value={c.id} />
-                            <input type="hidden" name="q" value={q} />
-                            <p className="text-pretty text-[11px] text-text-mid">
-                              Creates the certificate PDF from the current course details and saves it, so the
-                              provider can download it too. Recorded in the Audit Log.
-                            </p>
-                            <label className="flex items-start gap-2 text-[12px] text-navy">
-                              <input type="checkbox" name="sendEmail" defaultChecked className="mt-0.5" />
-                              <span className="break-all">Email it to {c.attendeeEmail}</span>
-                            </label>
-                            <label className="block text-[12px] font-semibold text-navy">
-                              Reason
-                              <textarea
-                                name="reason"
-                                required
-                                maxLength={REGENERATE_REASON_MAX}
-                                rows={2}
-                                placeholder="e.g. Attendee never received it"
-                                className="mt-1 w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] font-normal"
-                              />
-                            </label>
-                            <button
-                              type="submit"
-                              className="rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white hover:opacity-90"
-                            >
-                              {c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}
-                            </button>
-                          </form>
-                        </details>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="data-table" style={{ minWidth: 820 }}>
+              <thead>
+                <tr>
+                  <th>Attendee</th>
+                  <th>Course or event</th>
+                  <th>Company</th>
+                  <th className="num">Issued</th>
+                  <th>PDF</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((c, i) => {
+                  const title = c.course?.application.courseTitle ?? c.event?.name ?? "Untitled";
+                  const idNumber = c.course?.courseIdNumber ?? c.event?.eventIdNumber ?? null;
+                  const download = downloads[i];
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <span className="cell-course">{c.attendeeName}</span>
+                        <span className="cell-sub">
+                          {c.attendeeEmail}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="cell-course">{title}</span>
+                        <span className="cell-id">
+                          {c.eventId ? "Event" : "Course"}
+                          {idNumber ? ` · ${idNumber}` : ""}
+                        </span>
+                        {c.legacyCertNumber ? (
+                          <span className="cell-id" style={{ display: "block" }}>
+                            Legacy {c.legacyCertNumber}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td>
+                        <Link href={`/admin/companies/${c.company.id}`} className="text-link">
+                          {c.company.name}
+                        </Link>
+                      </td>
+                      <td className="num" style={{ whiteSpace: "nowrap" }}>
+                        {formatDate(c.issuedAt)}
+                      </td>
+                      <td>
+                        {download ? (
+                          <a href={download} className="text-link" target="_blank" rel="noopener noreferrer">
+                            Download
+                          </a>
+                        ) : (
+                          <span className="tag tag-high">No PDF</span>
+                        )}
+                      </td>
+                      <td>
+                        {c.eventId ? (
+                          <span className="field-hint">Not available for events</span>
+                        ) : (
+                          <details className="group">
+                            <summary className={c.certPdfUrl ? "btn" : "btn btn-primary"}>
+                              <span className="group-open:hidden">{c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}</span>
+                              <span className="hidden group-open:inline">Cancel</span>
+                            </summary>
+                            <form action={regenerateCertificateAction} className="inset" style={{ width: 288 }}>
+                              <input type="hidden" name="certificateId" value={c.id} />
+                              <input type="hidden" name="q" value={q} />
+                              <FieldGroup>
+                                <FieldDescription>
+                                  Creates the certificate PDF from the current course details and saves it, so the
+                                  provider can download it too. Recorded in the Audit Log.
+                                </FieldDescription>
+                                <CheckboxRow name="sendEmail" defaultChecked>
+                                  <span style={{ wordBreak: "break-all" }}>Email it to {c.attendeeEmail}</span>
+                                </CheckboxRow>
+                                <Field>
+                                  <FieldLabel htmlFor={`regen-${c.id}-reason`} required>
+                                    Reason
+                                  </FieldLabel>
+                                  <Textarea
+                                    id={`regen-${c.id}-reason`}
+                                    name="reason"
+                                    required
+                                    maxLength={REGENERATE_REASON_MAX}
+                                    rows={2}
+                                    placeholder="e.g. Attendee never received it"
+                                  />
+                                </Field>
+                                <FormActions divider={false}>
+                                  <Button type="submit" size="sm">
+                                    {c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}
+                                  </Button>
+                                </FormActions>
+                              </FieldGroup>
+                            </form>
+                          </details>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
       {truncated ? (
-        <p className="mt-2 text-[11px] text-text-muted">
+        <p className="field-hint" style={{ marginTop: 12 }}>
           Showing the newest {LIMIT}. Search by full email or certificate ID to narrow it down.
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
