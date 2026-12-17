@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Account-creation role selector (client Row 19). The user denotes their role,
@@ -20,27 +21,29 @@ const ROUTES: Record<string, string> = {
 
 export function SignupRoleSelect() {
   const router = useRouter();
+  const [role, setRole] = useState("");
   return (
     <Field>
       <FieldLabel htmlFor="signup-role">I&apos;m creating an account as</FieldLabel>
-      <NativeSelect
+      <SelectField
         id="signup-role"
-        data-role-select=""
-        defaultValue=""
-        onChange={(e) => {
-          const route = ROUTES[e.target.value];
+        value={role}
+        placeholder="Select your role…"
+        onValueChange={(v) => {
+          setRole(v);
+          const route = ROUTES[v];
           if (route) router.push(route);
         }}
-      >
-        <option value="" disabled>
-          Select your role…
-        </option>
-        <option value="individual">Individual, track my CE (ProTrack)</option>
-        <option value="company">DentalACE customer (CE provider)</option>
-        <option value="admin">AADB admin</option>
-        <option value="reviewer">AADB reviewer</option>
-        <option value="board">State dental board</option>
-      </NativeSelect>
+        options={[
+          { value: "individual", label: "Individual, track my CE (ProTrack)" },
+          { value: "company", label: "DentalACE customer (CE provider)" },
+          { value: "admin", label: "AADB admin" },
+          { value: "reviewer", label: "AADB reviewer" },
+          { value: "board", label: "State dental board" },
+        ]}
+        // The sign-up brand panel highlights the matching product from this.
+        triggerProps={{ "data-role-select": role }}
+      />
     </Field>
   );
 }

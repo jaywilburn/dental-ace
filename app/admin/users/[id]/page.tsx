@@ -6,7 +6,8 @@ import { ConfirmSuspendUser } from "@/components/admin/confirm-suspend-user";
 import { ConfirmDeleteUser } from "@/components/admin/confirm-delete-user";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import { evaluateDeletable } from "@/lib/admin/deletion-rules";
 import { gatherDeletionFacts } from "@/lib/admin/deletion";
 import { requireStaff } from "@/lib/auth/session";
@@ -229,16 +230,17 @@ export default async function AdminUserDetailPage({
                 <p className="row-title">Staff role</p>
                 <Field>
                   <FieldLabel htmlFor="staffRole">Role</FieldLabel>
-                  <NativeSelect
+                  <SelectField
                     id="staffRole"
                     name="staffRole"
                     defaultValue={user.staffRole}
                     aria-describedby="staffRole-hint"
-                  >
-                    <option value="NONE">None (no staff access)</option>
-                    <option value="REVIEWER">Reviewer</option>
-                    <option value="ADMIN">Admin</option>
-                  </NativeSelect>
+                    options={[
+                      { value: "NONE", label: "None (no staff access)" },
+                      { value: "REVIEWER", label: "Reviewer" },
+                      { value: "ADMIN", label: "Admin" },
+                    ]}
+                  />
                   <FieldDescription id="staffRole-hint">
                     Admin unlocks /admin + /reviewer. Reviewer unlocks /reviewer.
                   </FieldDescription>
@@ -270,12 +272,14 @@ export default async function AdminUserDetailPage({
                       <FieldLabel htmlFor="link-companyId" required>
                         Company
                       </FieldLabel>
-                      <NativeSelect id="link-companyId" name="companyId" required defaultValue="">
-                        <option value="" disabled>Select a company…</option>
-                        {companies.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </NativeSelect>
+                      <SelectField
+                        id="link-companyId"
+                        name="companyId"
+                        required
+                        defaultValue=""
+                        placeholder="Select a company…"
+                        options={companies.map((c) => ({ value: c.id, label: c.name }))}
+                      />
                     </Field>
                     <FormActions divider={false}>
                       <Button type="submit">Link company</Button>
@@ -294,10 +298,15 @@ export default async function AdminUserDetailPage({
                 <FieldRow>
                   <Field>
                     <FieldLabel htmlFor="protrackTier">Tier</FieldLabel>
-                    <NativeSelect id="protrackTier" name="protrackTier" defaultValue={user.protrackTier}>
-                      <option value="FREE">Free</option>
-                      <option value="PRO">Pro</option>
-                    </NativeSelect>
+                    <SelectField
+                      id="protrackTier"
+                      name="protrackTier"
+                      defaultValue={user.protrackTier}
+                      options={[
+                        { value: "FREE", label: "Free" },
+                        { value: "PRO", label: "Pro" },
+                      ]}
+                    />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="proExpiresAt">Pro expires</FieldLabel>
@@ -322,23 +331,27 @@ export default async function AdminUserDetailPage({
                 <FieldRow>
                   <Field>
                     <FieldLabel htmlFor="verifyAccess">Access</FieldLabel>
-                    <NativeSelect
+                    <SelectField
                       id="verifyAccess"
                       name="verifyAccess"
                       defaultValue={user.verifyAccess ? "true" : "false"}
-                    >
-                      <option value="false">No access</option>
-                      <option value="true">Granted</option>
-                    </NativeSelect>
+                      options={[
+                        { value: "false", label: "No access" },
+                        { value: "true", label: "Granted" },
+                      ]}
+                    />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="boardId">State board</FieldLabel>
-                    <NativeSelect id="boardId" name="boardId" defaultValue={user.boardId ?? ""}>
-                      <option value="">No board</option>
-                      {boards.map((b) => (
-                        <option key={b.id} value={b.id}>{b.state}: {b.name}</option>
-                      ))}
-                    </NativeSelect>
+                    <SelectField
+                      id="boardId"
+                      name="boardId"
+                      defaultValue={user.boardId ?? ""}
+                      options={[
+                        { value: "", label: "No board" },
+                        ...boards.map((b) => ({ value: b.id, label: `${b.state}: ${b.name}` })),
+                      ]}
+                    />
                   </Field>
                 </FieldRow>
                 <FieldDescription>Grants the /board portal for a state board.</FieldDescription>

@@ -156,9 +156,10 @@
   max-width: 360px;
 }
 
-/* Product ledger. The highlighted row follows the role picked in the form
-   ([data-role-select]) with CSS :has(), so it works before JS loads; with no
-   role picked, the row marked data-default is highlighted. */
+/* Product ledger. The highlighted row follows the role picked in the form:
+   the role picker publishes it as data-role-select="<role>" on its trigger
+   and CSS :has() reads it. With no role picked, the row marked data-default
+   is highlighted. */
 .entry-ledger {
   border-top: 1px solid var(--e-border-navy-dim);
   display: flex;
@@ -196,10 +197,10 @@
   transition: background-color 180ms ease;
 }
 
-.entry-auth:not(:has([data-role-select] option:checked:not([value=""]))) .entry-ledger-row[data-default],
-.entry-auth:has([data-role-select] option[value="individual"]:checked) .entry-ledger-row[data-platform="protrack"],
-.entry-auth:has([data-role-select] :is(option[value="company"], option[value="reviewer"], option[value="admin"]):checked) .entry-ledger-row[data-platform="dentalace"],
-.entry-auth:has([data-role-select] option[value="board"]:checked) .entry-ledger-row[data-platform="verify"] {
+.entry-auth:not(:has([data-role-select]:not([data-role-select=""]))) .entry-ledger-row[data-default],
+.entry-auth:has([data-role-select="individual"]) .entry-ledger-row[data-platform="protrack"],
+.entry-auth:has(:is([data-role-select="company"], [data-role-select="reviewer"], [data-role-select="admin"])) .entry-ledger-row[data-platform="dentalace"],
+.entry-auth:has([data-role-select="board"]) .entry-ledger-row[data-platform="verify"] {
   border-bottom-color: var(--e-gold);
   --ledger-name: #FFFFFF;
   --ledger-desc: var(--e-on-navy);

@@ -2,6 +2,10 @@ import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { EntitlementBadges } from "@/components/admin/entitlement-badges";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createUserAccount } from "@/lib/admin/users";
@@ -185,32 +189,47 @@ export default async function AdminUsersPage({
 
       <section className="panel" aria-labelledby="create-account-heading" style={{ marginTop: 18 }}>
         <h2 className="panel-heading" id="create-account-heading">Create account</h2>
-        <form action={createUserAccount} className="form-grid">
-          <label className="field-label">
-            First name
-            <input name="firstName" required />
-          </label>
-          <label className="field-label">
-            Last name
-            <input name="lastName" required />
-          </label>
-          <label className="field-label">
-            Email
-            <input name="email" type="email" required />
-          </label>
-          <label className="field-label">
-            Staff role
-            <select name="staffRole" defaultValue="NONE">
-              <option value="NONE">No staff role (regular account)</option>
-              <option value="REVIEWER">Reviewer</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </label>
-          <div>
-            <button type="submit" className="btn btn-primary">
-              Create and send set-password invite
-            </button>
-          </div>
+        <form action={createUserAccount}>
+          <FieldGroup>
+            <FieldRow>
+              <Field>
+                <FieldLabel htmlFor="create-firstName" required>
+                  First name
+                </FieldLabel>
+                <Input id="create-firstName" name="firstName" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-lastName" required>
+                  Last name
+                </FieldLabel>
+                <Input id="create-lastName" name="lastName" required />
+              </Field>
+            </FieldRow>
+            <FieldRow>
+              <Field>
+                <FieldLabel htmlFor="create-email" required>
+                  Email
+                </FieldLabel>
+                <Input id="create-email" name="email" type="email" required />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="create-staffRole">Staff role</FieldLabel>
+                <SelectField
+                  id="create-staffRole"
+                  name="staffRole"
+                  defaultValue="NONE"
+                  options={[
+                    { value: "NONE", label: "No staff role (regular account)" },
+                    { value: "REVIEWER", label: "Reviewer" },
+                    { value: "ADMIN", label: "Admin" },
+                  ]}
+                />
+              </Field>
+            </FieldRow>
+            <FormActions divider={false}>
+              <Button type="submit">Create and send set-password invite</Button>
+            </FormActions>
+          </FieldGroup>
         </form>
       </section>
     </div>

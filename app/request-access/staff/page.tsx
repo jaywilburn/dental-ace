@@ -4,7 +4,8 @@ import { AuthFooter, AuthShell } from "@/components/entry/auth-shell";
 import { StatusMessage } from "@/components/entry/status-message";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import { requireUser } from "@/lib/auth/session";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
 import { requestStaffAccess } from "./actions";
@@ -74,10 +75,16 @@ export default async function StaffRequestPage({
             <FieldLabel htmlFor="kind" required>
               Access type
             </FieldLabel>
-            <NativeSelect id="kind" name="kind" defaultValue="REVIEWER" required>
-              <option value="REVIEWER">AADB Reviewer</option>
-              <option value="ADMIN">AADB Admin</option>
-            </NativeSelect>
+            <SelectField
+              id="kind"
+              name="kind"
+              defaultValue="REVIEWER"
+              required
+              options={[
+                { value: "REVIEWER", label: "AADB Reviewer" },
+                { value: "ADMIN", label: "AADB Admin" },
+              ]}
+            />
           </Field>
           <Field>
             <FieldLabel htmlFor="note">Why do you need this access? (optional)</FieldLabel>

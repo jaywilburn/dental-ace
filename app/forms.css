@@ -815,3 +815,217 @@ input[data-slot="checkbox"]:disabled {
 [data-tone="dark"] [data-slot="choice"]:has(input:checked) > [data-slot="choice-text"] {
   color: var(--f-white);
 }
+
+/* ---------- Select (shadcn, components/ui/select.tsx) ----------
+   The closed trigger is the design's field; the open list takes its border,
+   radius and type, with the option boxes' pale surface for the highlighted
+   row and a navy check for the chosen one. */
+
+[data-slot="select-trigger"] {
+  width: 100%;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 11px 0 12px;
+  font-family: var(--f-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--f-ink);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+[data-slot="select-trigger"][data-size="sm"] {
+  height: 34px;
+  padding: 0 9px 0 10px;
+  font-size: 12.5px;
+}
+
+[data-slot="select-trigger"] [data-slot="select-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="select-trigger"][data-placeholder] {
+  color: var(--f-placeholder);
+}
+
+[data-slot="select-trigger"]:hover:not(:disabled) {
+  border-color: var(--f-border-strong);
+}
+
+[data-slot="select-trigger"]:focus-visible:not(:disabled),
+[data-slot="select-trigger"][data-state="open"] {
+  border-color: var(--f-navy);
+  box-shadow: 0 0 0 2px rgba(11, 26, 46, 0.09);
+}
+
+[data-slot="select-trigger"]:disabled {
+  background-color: var(--f-disabled);
+  color: var(--f-muted);
+  border-color: var(--f-rule);
+  cursor: not-allowed;
+}
+
+[data-slot="select-trigger"][aria-invalid="true"] {
+  border-color: var(--f-error-border);
+  background-color: var(--f-error-bg);
+}
+
+[data-slot="select-trigger"][aria-invalid="true"]:focus-visible {
+  border-color: var(--f-error);
+  box-shadow: 0 0 0 2px rgba(224, 60, 49, 0.12);
+}
+
+[data-slot="select-trigger"] [data-slot="select-chevron"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--f-muted);
+  transition: transform 150ms ease;
+}
+
+[data-slot="select-trigger"][data-state="open"] [data-slot="select-chevron"] {
+  transform: rotate(180deg);
+}
+
+[data-slot="select-content"] {
+  position: relative;
+  z-index: 50;
+  min-width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  font-family: var(--f-sans);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  box-shadow: 0 10px 28px rgba(11, 26, 46, 0.12), 0 2px 6px rgba(11, 26, 46, 0.06);
+  transform-origin: var(--radix-select-content-transform-origin);
+}
+
+[data-slot="select-content"][data-state="open"] {
+  animation: fSelectIn 120ms ease-out;
+}
+
+[data-slot="select-viewport"] {
+  padding: 4px;
+}
+
+[data-slot="select-viewport"][data-position="popper"] {
+  width: 100%;
+  min-width: var(--radix-select-trigger-width);
+}
+
+[data-slot="select-item"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 32px 7px 10px;
+  border-radius: var(--f-radius-choice);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--f-body);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+[data-slot="select-item"][data-highlighted] {
+  background-color: var(--f-surface-hover);
+  color: var(--f-ink);
+}
+
+[data-slot="select-item"][data-state="checked"] {
+  color: var(--f-ink);
+  font-weight: 500;
+}
+
+[data-slot="select-item"][data-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+[data-slot="select-item-indicator"] {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--f-navy);
+}
+
+[data-slot="select-item-indicator"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-slot="select-label"] {
+  padding: 8px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--f-hint);
+}
+
+[data-slot="select-separator"] {
+  height: 1px;
+  margin: 4px -4px;
+  background-color: var(--f-rule);
+}
+
+[data-slot="select-scroll-button"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  color: var(--f-muted);
+  cursor: default;
+}
+
+[data-slot="select-scroll-button"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+@keyframes fSelectIn {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="select-content"][data-state="open"],
+  [data-slot="select-trigger"],
+  [data-slot="select-trigger"] [data-slot="select-chevron"] {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The compact size lives in list filter bars (a wrapping flex row next to a
+   search box): size to the content like the native filter select it
+   replaced, and share the row on small screens. */
+[data-slot="select-trigger"][data-size="sm"] {
+  width: auto;
+  min-width: 150px;
+  max-width: 280px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  [data-slot="select-trigger"][data-size="sm"] {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+}

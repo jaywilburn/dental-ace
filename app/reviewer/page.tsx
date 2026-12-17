@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
+import { SelectField } from "@/components/ui/select-field";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
@@ -186,23 +187,26 @@ export default async function ReviewerQueuePage({
           <span className="sr-only">Company name</span>
           <input type="search" name="q" defaultValue={query} placeholder="Filter by company name" />
         </label>
-        <select name="format" defaultValue={formatFilter} className="filter-select" aria-label="Delivery format">
-          <option value="">All formats</option>
-          {COURSE_FORMATS.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </select>
-        <select
+        <SelectField
+          name="format"
+          defaultValue={formatFilter}
+          size="sm"
+          aria-label="Delivery format"
+          options={[
+            { value: "", label: "All formats" },
+            ...COURSE_FORMATS.map((f) => ({ value: f, label: f })),
+          ]}
+        />
+        <SelectField
           name="sort"
           defaultValue={sortNewest ? "newest" : "oldest"}
-          className="filter-select"
+          size="sm"
           aria-label="Sort order"
-        >
-          <option value="oldest">Oldest first</option>
-          <option value="newest">Newest first</option>
-        </select>
+          options={[
+            { value: "oldest", label: "Oldest first" },
+            { value: "newest", label: "Newest first" },
+          ]}
+        />
         <button type="submit" className="btn btn-primary">
           Apply
         </button>

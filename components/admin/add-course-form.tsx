@@ -3,7 +3,8 @@
 import { useActionState, useState } from "react";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import { QuizFields } from "@/components/application-form/steps/quiz-fields";
 import { CATEGORIES, COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { FORM_LEVEL_KEY } from "@/lib/forms/field-errors";
@@ -190,22 +191,15 @@ function CourseFields({
               <FieldLabel htmlFor="courseType" required>
                 Subject
               </FieldLabel>
-              <NativeSelect
+              <SelectField
                 id="courseType"
                 name="courseType"
                 defaultValue={values?.courseType ?? ""}
                 required
                 aria-invalid={invalid("courseType")}
-              >
-                <option value="" disabled>
-                  Choose a subject
-                </option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </NativeSelect>
+                placeholder="Choose a subject"
+                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
               <FieldError errors={errors.courseType} />
             </Field>
           </FieldRow>
@@ -214,23 +208,16 @@ function CourseFields({
               <FieldLabel htmlFor="deliveryMethod" required>
                 Course format
               </FieldLabel>
-              <NativeSelect
+              <SelectField
                 id="deliveryMethod"
                 name="deliveryMethod"
                 defaultValue={values?.deliveryMethod ?? ""}
                 required
                 aria-invalid={invalid("deliveryMethod")}
                 aria-describedby="deliveryMethod-hint"
-              >
-                <option value="" disabled>
-                  Choose a format
-                </option>
-                {COURSE_FORMATS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </NativeSelect>
+                placeholder="Choose a format"
+                options={COURSE_FORMATS.map((f) => ({ value: f, label: f }))}
+              />
               <FieldDescription id="deliveryMethod-hint">Printed on the letter.</FieldDescription>
               <FieldError errors={errors.deliveryMethod} />
             </Field>

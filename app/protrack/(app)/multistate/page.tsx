@@ -3,7 +3,7 @@ import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { LICENSE_TYPE_OPTIONS, licenseTypeShort, stateName } from "@/lib/protrack/reference";
-import { JurisdictionOptions } from "@/components/jurisdiction-options";
+import { JURISDICTION_SELECT_GROUPS } from "@/components/jurisdiction-options";
 import {
   computeRequirementProgress,
   formatHours,
@@ -13,7 +13,8 @@ import {
 import { addStateLicense } from "@/lib/protrack/license-actions";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input, NativeSelect } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Multi-state tracking, included in the Free tier (client June 2026). One
@@ -152,24 +153,26 @@ export default async function MultiStatePage({
               <FieldLabel htmlFor="add-license-state" required>
                 State or province
               </FieldLabel>
-              <NativeSelect id="add-license-state" name="state" defaultValue="" required>
-                <option value="" disabled>
-                  Choose one
-                </option>
-                <JurisdictionOptions />
-              </NativeSelect>
+              <SelectField
+                id="add-license-state"
+                name="state"
+                defaultValue=""
+                required
+                placeholder="Choose one"
+                groups={JURISDICTION_SELECT_GROUPS}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="add-license-type" required>
                 License type
               </FieldLabel>
-              <NativeSelect id="add-license-type" name="licenseType" defaultValue={LicenseType.RDH} required>
-                {LICENSE_TYPE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </NativeSelect>
+              <SelectField
+                id="add-license-type"
+                name="licenseType"
+                defaultValue={LicenseType.RDH}
+                required
+                options={LICENSE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor="add-license-number" required>

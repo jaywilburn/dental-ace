@@ -12,6 +12,7 @@ import { Button, ButtonLink, FormActions } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
 import { FileDropzone } from "@/components/ui/file-dropzone";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 // Fields use components/ui (the Juice form design, app/forms.css).
 
@@ -81,22 +82,15 @@ export function CertUploadForm({
             <FieldLabel htmlFor="accreditationType" required>
               Accreditation type
             </FieldLabel>
-            <NativeSelect
+            <SelectField
               id="accreditationType"
               name="accreditationType"
               defaultValue=""
               required
+              placeholder="Select one"
               aria-invalid={invalid("accreditationType")}
-            >
-              <option value="" disabled>
-                Select one
-              </option>
-              {ACCREDITATION_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </NativeSelect>
+              options={ACCREDITATION_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            />
             <FieldError errors={[errors.accreditationType]} />
           </Field>
         </FieldRow>
@@ -106,16 +100,15 @@ export function CertUploadForm({
             <FieldLabel htmlFor="category" required>
               CE category
             </FieldLabel>
-            <NativeSelect id="category" name="category" defaultValue="" required aria-invalid={invalid("category")}>
-              <option value="" disabled>
-                Select one
-              </option>
-              {categoryOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </NativeSelect>
+            <SelectField
+              id="category"
+              name="category"
+              defaultValue=""
+              required
+              placeholder="Select one"
+              aria-invalid={invalid("category")}
+              options={categoryOptions.map((c) => ({ value: c, label: c }))}
+            />
             <FieldError errors={[errors.category]} />
           </Field>
           <Field>
@@ -134,6 +127,8 @@ export function CertUploadForm({
               </option>
               {DELIVERY_OPTIONS.map((o) => (
                 // Key by label: several formats share the same enum bucket.
+                // Stays native: SelectField (Radix) cannot hold three options
+                // with the same value "ONLINE".
                 <option key={o.label} value={o.value}>
                   {o.label}
                 </option>

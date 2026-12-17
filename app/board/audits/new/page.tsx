@@ -13,7 +13,8 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { Choice, ChoiceGrid, Input, NativeSelect } from "@/components/ui/input";
+import { Choice, ChoiceGrid, Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   /board/audits/new: single-page form to configure a random audit.
@@ -104,16 +105,18 @@ export default async function NewAuditPage({
 
             <Field>
               <FieldLabel htmlFor="audit-licenseType">License type</FieldLabel>
-              <NativeSelect id="audit-licenseType" name="licenseType" defaultValue="ALL">
-                <option value="ALL">
-                  {LICENSE_LABELS.ALL} ({totalCount} licensees)
-                </option>
-                {counts.map((c) => (
-                  <option key={c.licenseType} value={c.licenseType}>
-                    {LICENSE_LABELS[c.licenseType]} ({c._count._all} licensees)
-                  </option>
-                ))}
-              </NativeSelect>
+              <SelectField
+                id="audit-licenseType"
+                name="licenseType"
+                defaultValue="ALL"
+                options={[
+                  { value: "ALL", label: `${LICENSE_LABELS.ALL} (${totalCount} licensees)` },
+                  ...counts.map((c) => ({
+                    value: c.licenseType,
+                    label: `${LICENSE_LABELS[c.licenseType]} (${c._count._all} licensees)`,
+                  })),
+                ]}
+              />
             </Field>
 
             <FieldSet>

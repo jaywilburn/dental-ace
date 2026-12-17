@@ -1,6 +1,7 @@
 import { Button, ButtonLink, FormActions } from "@/components/ui/button";
 import { Field, RequiredMark } from "@/components/ui/field";
-import { Input, NativeSelect, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   The application and event wizards' form primitives. They keep their old names
@@ -46,18 +47,35 @@ export function FormTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaEle
   return <Textarea {...props} />;
 }
 
+/** A wizard dropdown, on shadcn's Select (components/ui/select-field.tsx). */
 export function FormSelect({
   options,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { options: readonly string[] }) {
+  id,
+  name,
+  defaultValue,
+  required,
+  disabled,
+  ...aria
+}: {
+  options: readonly string[];
+  id?: string;
+  name?: string;
+  defaultValue?: string;
+  required?: boolean;
+  disabled?: boolean;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+}) {
   return (
-    <NativeSelect {...props}>
-      {options.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt}
-        </option>
-      ))}
-    </NativeSelect>
+    <SelectField
+      id={id}
+      name={name}
+      defaultValue={defaultValue}
+      required={required}
+      disabled={disabled}
+      options={options.map((opt) => ({ value: opt, label: opt }))}
+      {...aria}
+    />
   );
 }
 

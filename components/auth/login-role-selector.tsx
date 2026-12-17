@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Login "I'm signing in as…" selector. Sign-in is unified: the account's
@@ -74,19 +74,15 @@ export function LoginRoleSelector() {
   return (
     <Field>
       <FieldLabel htmlFor="role-hint">I&apos;m signing in as</FieldLabel>
-      <NativeSelect
+      <SelectField
         id="role-hint"
-        data-role-select=""
         value={role}
-        onChange={(e) => setRole(e.target.value as RoleKey)}
+        onValueChange={(v) => setRole(v as RoleKey)}
+        options={ROLES.map((r) => ({ value: r.value, label: r.label }))}
+        // The sign-in brand panel highlights the matching product from this.
+        triggerProps={{ "data-role-select": role }}
         aria-describedby="role-hint-description"
-      >
-        {ROLES.map((r) => (
-          <option key={r.value} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </NativeSelect>
+      />
       <FieldDescription id="role-hint-description" className="leading-relaxed">
         <Hint role={role} />
       </FieldDescription>

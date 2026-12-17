@@ -4,6 +4,7 @@ import { requireCertificateLogAccess } from "@/lib/company/credit-guards";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
 import { buildCertWhere } from "@/lib/certificates/query";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Certificate Log — real listing of issued (passed) certificates for the
@@ -105,17 +106,19 @@ export default async function CertificateLogPage({
           <span className="sr-only">Search attendee name or email</span>
           <input type="search" name="q" defaultValue={query} placeholder="Search attendee name or email" />
         </label>
-        <label>
-          <span className="sr-only">Course</span>
-          <select name="course" defaultValue={courseFilter} className="filter-select">
-            <option value="">All courses</option>
-            {companyCourses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.application.courseTitle ?? c.courseIdNumber}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          name="course"
+          defaultValue={courseFilter}
+          size="sm"
+          aria-label="Course"
+          options={[
+            { value: "", label: "All courses" },
+            ...companyCourses.map((c) => ({
+              value: c.id,
+              label: c.application.courseTitle ?? c.courseIdNumber,
+            })),
+          ]}
+        />
         <button type="submit" className="btn btn-primary">
           Apply
         </button>

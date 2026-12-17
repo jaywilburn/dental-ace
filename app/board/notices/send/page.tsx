@@ -9,7 +9,8 @@ import { licenseTypeShort } from "@/lib/protrack/reference";
 import { parseStoredSettings } from "@/lib/board/settings/schema";
 import { Button, ButtonLink, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldRow } from "@/components/ui/field";
-import { Checkbox, Input, NativeSelect } from "@/components/ui/input";
+import { Checkbox, Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   /board/notices/send: deficiency notice composer for one audit (?batch=<id>).
@@ -102,16 +103,17 @@ export default async function NoticesComposerPage({
             <FieldRow>
               <Field>
                 <FieldLabel htmlFor="notice-noticeType">Notice type</FieldLabel>
-                <NativeSelect
+                <SelectField
                   id="notice-noticeType"
                   name="noticeType"
                   defaultValue="INITIAL"
                   aria-describedby="notice-noticeType-hint"
-                >
-                  <option value="INITIAL">Initial notice</option>
-                  <option value="FOLLOWUP_30D">30-day follow-up</option>
-                  <option value="FINAL_7D">7-day final warning</option>
-                </NativeSelect>
+                  options={[
+                    { value: "INITIAL", label: "Initial notice" },
+                    { value: "FOLLOWUP_30D", label: "30-day follow-up" },
+                    { value: "FINAL_7D", label: "7-day final warning" },
+                  ]}
+                />
                 <FieldDescription id="notice-noticeType-hint">
                   Follow-ups and final warnings are sent automatically. Choose one here only to catch up by hand.
                 </FieldDescription>

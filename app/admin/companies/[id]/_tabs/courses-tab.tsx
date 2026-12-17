@@ -10,7 +10,8 @@ import { quizEditorPath } from "@/lib/admin/course-quiz-status";
 import type { CompanyRecord } from "@/lib/admin/company-record";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
-import { Input, NativeSelect, Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Courses: every standalone course with its quiz status, plus Rename, Edit
@@ -194,41 +195,27 @@ export function CoursesTab({ record }: { record: CompanyRecord }) {
                             <FieldLabel htmlFor={`details-${c.id}-courseType`} required>
                               Subject
                             </FieldLabel>
-                            <NativeSelect
+                            <SelectField
                               id={`details-${c.id}-courseType`}
                               name="courseType"
                               defaultValue={c.subjectOption}
                               required
-                            >
-                              <option value="" disabled>
-                                Choose a subject
-                              </option>
-                              {CATEGORIES.map((v) => (
-                                <option key={v} value={v}>
-                                  {v}
-                                </option>
-                              ))}
-                            </NativeSelect>
+                              placeholder="Choose a subject"
+                              options={CATEGORIES.map((v) => ({ value: v, label: v }))}
+                            />
                           </Field>
                           <Field>
                             <FieldLabel htmlFor={`details-${c.id}-deliveryMethod`} required>
                               Course format
                             </FieldLabel>
-                            <NativeSelect
+                            <SelectField
                               id={`details-${c.id}-deliveryMethod`}
                               name="deliveryMethod"
                               defaultValue={c.formatOption}
                               required
-                            >
-                              <option value="" disabled>
-                                Choose a format
-                              </option>
-                              {COURSE_FORMATS.map((v) => (
-                                <option key={v} value={v}>
-                                  {v}
-                                </option>
-                              ))}
-                            </NativeSelect>
+                              placeholder="Choose a format"
+                              options={COURSE_FORMATS.map((v) => ({ value: v, label: v }))}
+                            />
                           </Field>
                         </FieldRow>
                         <FieldDescription>

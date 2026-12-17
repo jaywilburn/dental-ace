@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRow, FieldSet } from "@/components/ui/field";
-import { CheckboxRow, Input, NativeSelect, Textarea } from "@/components/ui/input";
+import { CheckboxRow, Input, Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import {
   SURVEY_FORM_KEY,
   SURVEY_MAX_QUESTIONS,
@@ -438,11 +439,11 @@ function QuestionCard({
         <FieldRow style={{ alignItems: "start" }}>
           <Field>
             <FieldLabel htmlFor={typeId}>Answer type</FieldLabel>
-            <NativeSelect
+            <SelectField
               id={typeId}
               value={d.type}
-              onChange={(e) => {
-                const type = e.target.value as SurveyQuestionType;
+              onValueChange={(v) => {
+                const type = v as SurveyQuestionType;
                 onEdit("type", (x) => ({
                   ...x,
                   type,
@@ -455,13 +456,8 @@ function QuestionCard({
               }}
               aria-invalid={errors.type?.length ? true : undefined}
               aria-describedby={describe("type")}
-            >
-              {SURVEY_QUESTION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {SURVEY_TYPE_LABEL[t]}
-                </option>
-              ))}
-            </NativeSelect>
+              options={SURVEY_QUESTION_TYPES.map((t) => ({ value: t, label: SURVEY_TYPE_LABEL[t] }))}
+            />
             {fieldError("type")}
             {typeChanged ? (
               <FieldDescription>
