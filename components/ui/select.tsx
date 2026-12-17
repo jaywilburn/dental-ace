@@ -144,7 +144,7 @@ function SelectScrollDownButton({
 function ChevronIcon({ direction, ...props }: React.ComponentProps<"svg"> & { direction: "up" | "down" }) {
   return (
     <svg
-      data-slot="select-chevron"
+      data-slot="select-icon"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
