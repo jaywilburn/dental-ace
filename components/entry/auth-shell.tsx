@@ -72,7 +72,14 @@ export function AuthShell({
 
             <div className="entry-portrait">
               {/* eslint-disable-next-line @next/next/no-img-element -- remote Juice asset, decorative */}
-              <img src={PORTRAIT_SRC} alt="" style={{ objectPosition: PORTRAIT_POSITION }} />
+              <img
+                src={PORTRAIT_SRC}
+                alt=""
+                // Never send this page's URL to the image host: the reset and
+                // set-password pages carry a secret ?token= in theirs.
+                referrerPolicy="no-referrer"
+                style={{ objectPosition: PORTRAIT_POSITION }}
+              />
             </div>
           </div>
 
