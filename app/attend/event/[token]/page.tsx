@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-md px-4 py-16 text-center">
+    <main className="mx-auto w-full max-w-md px-4 py-16 text-center">
       <p className="text-2xl font-bold tracking-tight">
         <span className="text-navy">Dental</span>
         <span className="text-ace">ACE</span>
@@ -76,7 +76,7 @@ export default async function AttendEventPage({
   const totalHours = event.totalHours ? Number(event.totalHours) : 0;
 
   return (
-    <main className="mx-auto max-w-md px-4 py-8">
+    <main className="mx-auto w-full max-w-md px-4 py-8">
       <h1 className="text-xl font-semibold text-slate-900">{event.name}</h1>
       <p className="mt-1 text-sm text-slate-600">
         {form.mode === "full"
