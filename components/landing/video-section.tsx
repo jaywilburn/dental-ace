@@ -10,7 +10,7 @@ const VIDEO_ID = "0co1H-NKqu4";
 export function VideoSection() {
   return (
     <section className="bg-white px-5 py-16 md:px-10 md:py-20">
-      <p className="mb-2.5 text-center font-mono text-[10px] uppercase tracking-[2.5px] text-text-muted">
+      <p className="mb-2.5 text-center font-mono text-[10px] uppercase tracking-[0.6px] text-text-muted">
         Watch
       </p>
       <h2 className="mb-2 text-balance text-center font-serif text-3xl font-bold text-navy md:text-[38px]">

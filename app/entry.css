@@ -2,8 +2,9 @@
   The pages a person sees before and right after signing in: the sign-in,
   sign-up and password pages (AuthShell) and the /home hub. Values come from
   the two Juice designs Jay approved on 2026-12-17 ("Sign in | DentalACE One"
-  and "DentalACE One"). Where they disagreed, the sign-in page won on fonts,
-  palette and wordmark. Form fields inside come from app/forms.css.
+  and "DentalACE One"). Where they disagreed, the sign-in page won on fonts and
+  palette. The logo is always components/site-logo.tsx (the homepage logo,
+  Jay 2026-12-17). Form fields inside come from app/forms.css.
 
   Imported by components/entry/*.
 */
@@ -35,41 +36,6 @@
   color: var(--e-ink);
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
-}
-
-/* ---------- Wordmark ---------- */
-
-.entry-wordmark {
-  display: inline-flex;
-  align-items: baseline;
-  text-decoration: none;
-  user-select: none;
-  line-height: 1;
-}
-
-.entry-wordmark-serif {
-  font-family: var(--e-serif);
-  font-size: 24px;
-  font-weight: 400;
-  letter-spacing: -0.72px;
-  color: var(--e-on-navy);
-}
-
-.entry-wordmark-ace {
-  font-family: var(--e-sans);
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 1.54px;
-  color: var(--e-gold);
-  margin: 0 3px;
-}
-
-.entry-aadb-tag {
-  font-family: var(--e-mono);
-  font-size: 11px;
-  letter-spacing: 0.4px;
-  color: var(--e-on-navy-dim);
-  text-transform: uppercase;
 }
 
 /* ---------- Auth shell (sign-in design) ---------- */
@@ -872,10 +838,6 @@
   .entry-hub-header {
     height: 60px;
     padding: 0 16px;
-  }
-
-  .entry-hub-header .entry-wordmark-serif {
-    font-size: 21px;
   }
 
   .entry-hub-main {

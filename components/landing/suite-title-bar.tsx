@@ -5,7 +5,7 @@
 export function SuiteTitleBar() {
   return (
     <div className="bg-navy px-5 py-14 text-center md:px-10">
-      <p className="mb-4 font-mono text-[10px] uppercase tracking-[3px] text-white/55">
+      <p className="mb-4 font-mono text-[10px] uppercase tracking-[0.6px] text-white/55">
         AADB · An integrated platform
       </p>
       <p className="mb-3.5 text-balance font-serif text-[clamp(2rem,5vw,3.125rem)] font-bold leading-tight text-white">

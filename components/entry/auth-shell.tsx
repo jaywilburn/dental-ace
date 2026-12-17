@@ -1,7 +1,7 @@
 import Image from "next/image";
 import "@/app/entry.css";
 import portrait from "@/public/images/entry/dental-hygienist.jpg";
-import { EntryWordmark } from "./wordmark";
+import { SiteLogo } from "@/components/site-logo";
 
 /*
   Two-panel layout for the sign-in, sign-up and password pages, from the
@@ -48,8 +48,7 @@ export function AuthShell({
       <aside className="entry-brand-panel" aria-label="DentalACE One platform overview">
         <div className="entry-brand-frame">
           <header className="entry-brand-header">
-            <EntryWordmark />
-            <span className="entry-aadb-tag">AADB</span>
+            <SiteLogo />
           </header>
 
           <div className="entry-brand-body">
@@ -92,8 +91,7 @@ export function AuthShell({
 
       <main className="entry-form-panel">
         <div className="entry-mobile-header">
-          <EntryWordmark />
-          <span className="entry-aadb-tag">AADB</span>
+          <SiteLogo />
         </div>
 
         <div className="entry-form-container" data-wide={wide ? "" : undefined}>

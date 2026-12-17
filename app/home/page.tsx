@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
-import { EntryWordmark } from "@/components/entry/wordmark";
+import { SiteLogo } from "@/components/site-logo";
 import { ProductIcon, type ProductKey } from "@/components/entry/product-icon";
 import "@/app/entry.css";
 
@@ -137,7 +137,7 @@ export default async function HomeHub({
   return (
     <div className="entry entry-hub">
       <header className="entry-hub-header">
-        <EntryWordmark href="/home" />
+        <SiteLogo href="/home" />
         <form action="/api/auth/signout" method="POST">
           <button type="submit" className="entry-signout">
             <span>Sign out</span>

@@ -66,7 +66,7 @@ export function CtaBanner() {
             key={card.href}
             href={card.href}
             className={cn(
-              "min-w-[200px] max-w-full rounded-xl border border-white/15 bg-white/[0.06] px-6 py-4 text-left transition-colors hover:border-white/25 hover:bg-white/10",
+              "group min-w-[200px] max-w-full rounded-[18px] border border-white/15 bg-white/[0.06] px-6 py-4 text-left transition-colors hover:border-white/40 hover:bg-white/10",
               focusRing,
             )}
           >
@@ -78,7 +78,18 @@ export function CtaBanner() {
             >
               {card.name}
             </p>
-            <p className="text-xs text-white/60">{card.desc} →</p>
+            <p className="flex items-center gap-1.5 text-xs text-white/60">
+              {card.desc}
+              <span
+                aria-hidden
+                className={cn(
+                  "transition-transform duration-150 motion-safe:group-hover:translate-x-0.5",
+                  nameColor[card.color],
+                )}
+              >
+                →
+              </span>
+            </p>
           </Link>
         ))}
       </div>
