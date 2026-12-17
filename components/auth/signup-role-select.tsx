@@ -25,6 +25,7 @@ export function SignupRoleSelect() {
       <FieldLabel htmlFor="signup-role">I&apos;m creating an account as</FieldLabel>
       <NativeSelect
         id="signup-role"
+        data-role-select=""
         defaultValue=""
         onChange={(e) => {
           const route = ROUTES[e.target.value];

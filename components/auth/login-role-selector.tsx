@@ -32,7 +32,7 @@ function Hint({ role }: { role: RoleKey }) {
       return (
         <>
           Manage course accreditation, credits, and certificates. New provider?{" "}
-          <Link className="text-ace-light underline" href="/signup?as=company">
+          <Link className="font-medium text-navy underline decoration-ace underline-offset-2" href="/signup?as=company">
             Create a company account
           </Link>
           , then request CE Company access.
@@ -58,7 +58,7 @@ function Hint({ role }: { role: RoleKey }) {
         <>
           State and provincial dental boards run license audits with Verify. New
           board?{" "}
-          <Link className="text-ace-light underline" href="/signup/board">
+          <Link className="font-medium text-navy underline decoration-ace underline-offset-2" href="/signup/board">
             Register your board
           </Link>
           .
@@ -76,6 +76,7 @@ export function LoginRoleSelector() {
       <FieldLabel htmlFor="role-hint">I&apos;m signing in as</FieldLabel>
       <NativeSelect
         id="role-hint"
+        data-role-select=""
         value={role}
         onChange={(e) => setRole(e.target.value as RoleKey)}
         aria-describedby="role-hint-description"

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BrandMark } from "@/components/brand-mark";
-import { FormCard, FormField, FormLabel, FormTextarea } from "@/components/application-form/form-controls";
-import { Button, FormActions } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/input";
+import { AuthFooter, AuthShell } from "@/components/entry/auth-shell";
+import { StatusMessage } from "@/components/entry/status-message";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, Textarea } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/session";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
 import { requestStaffAccess } from "./actions";
@@ -18,7 +19,10 @@ import { requestStaffAccess } from "./actions";
   Three states:
     1. User already has staff access → redirect /home (nothing to request).
     2. User has a PENDING REVIEWER or ADMIN request → "under review" panel.
-    3. Otherwise → the request form (components/ui + app/forms.css).
+    3. Otherwise → the request form.
+
+  Layout: AuthShell, the approved Juice sign-in design (app/entry.css); fields
+  use components/ui (app/forms.css). Same structure as app/login/page.tsx.
 */
 
 export default async function StaffRequestPage({
@@ -36,88 +40,66 @@ export default async function StaffRequestPage({
   const pending = await pendingKindsFor(user.id);
   const { error } = await searchParams;
 
-  const shell = (children: React.ReactNode) => (
-    <main className="min-h-dvh bg-surface">
-      <header className="flex items-center justify-between bg-navy px-6 py-4 text-white">
-        <BrandMark tag="AADB" />
-        <Link
-          href="/home"
-          className="rounded-md border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-white/70 transition hover:border-white/30 hover:text-white"
-        >
-          Back to home
-        </Link>
-      </header>
-      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">{children}</div>
-    </main>
-  );
-
   // State 2: pending REVIEWER or ADMIN request already exists.
   if (pending.has("REVIEWER") || pending.has("ADMIN")) {
-    return shell(
-      <div className="rounded-lg border border-border bg-white px-6 py-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-ace/10 text-ace">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <h1 className="font-serif text-2xl font-bold text-navy">Request under review</h1>
-        <p className="mt-3 text-[13px] text-text-muted text-pretty max-w-sm mx-auto">
-          Your AADB staff access request is under review. We will email you when it is decided.
-        </p>
-        <Link
-          href="/home"
-          className="mt-6 inline-block rounded-md bg-navy px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-        >
+    return (
+      <AuthShell
+        platform="dentalace"
+        title="Request under review"
+        subtitle="Your AADB staff access request is under review. We will email you when it is decided."
+      >
+        <ButtonLink href="/home" variant="primary" className="w-full">
           Go to home
-        </Link>
-      </div>,
+        </ButtonLink>
+      </AuthShell>
     );
   }
 
   // State 3: show the request form.
-  return shell(
-    <>
-      <h1 className="font-serif text-2xl font-bold text-navy text-balance">
-        Request AADB staff access
-      </h1>
-      <p className="mt-1 max-w-lg text-[13px] text-text-muted text-pretty">
-        Submit a request for Reviewer or Admin access. An AADB administrator
-        will review and email you when a decision is made.
-      </p>
-
+  return (
+    <AuthShell
+      platform="dentalace"
+      title="Request AADB staff access"
+      subtitle="Submit a request for Reviewer or Admin access. An AADB administrator will review and email you when a decision is made."
+    >
       {error ? (
-        <div className="mt-5 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] text-red-700 text-pretty">
-          <p className="font-semibold">Your request could not be submitted.</p>
-          <p>{error}</p>
-        </div>
+        <StatusMessage tone="error">
+          <span className="font-semibold">Your request could not be submitted.</span> {error}
+        </StatusMessage>
       ) : null}
 
-      <form action={requestStaffAccess} className="mt-5">
-        <FormCard title="Access details">
-          <FormField fullWidth>
-            <FormLabel htmlFor="kind" required>
+      <form action={requestStaffAccess}>
+        <FieldGroup className="gap-[18px]">
+          <Field>
+            <FieldLabel htmlFor="kind" required>
               Access type
-            </FormLabel>
+            </FieldLabel>
             <NativeSelect id="kind" name="kind" defaultValue="REVIEWER" required>
               <option value="REVIEWER">AADB Reviewer</option>
               <option value="ADMIN">AADB Admin</option>
             </NativeSelect>
-          </FormField>
-          <FormField fullWidth>
-            <FormLabel htmlFor="note">Why do you need this access? (optional)</FormLabel>
-            <FormTextarea
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="note">Why do you need this access? (optional)</FieldLabel>
+            <Textarea
               id="note"
               name="note"
               maxLength={500}
               placeholder="Briefly describe your role and why you need access."
             />
-          </FormField>
-        </FormCard>
+          </Field>
 
-        <FormActions align="end">
-          <Button type="submit">Request access</Button>
-        </FormActions>
+          <Button type="submit" className="mt-1.5 w-full">
+            Request access
+          </Button>
+        </FieldGroup>
       </form>
-    </>,
+
+      <AuthFooter>
+        <Link className="entry-footer-link" href="/home">
+          Back to home
+        </Link>
+      </AuthFooter>
+    </AuthShell>
   );
 }
