@@ -5,6 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
 import { regenerateCertificateAction } from "@/lib/certificates/regenerate-actions";
 import { REGENERATE_REASON_MAX, certificateSearchWhere } from "@/lib/certificates/regenerate-rules";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { CheckboxRow, Textarea } from "@/components/ui/input";
 
 /*
   Admin certificate lookup with a "Generate PDF" control
@@ -170,29 +173,33 @@ export default async function AdminCertificatesPage({
                             <form action={regenerateCertificateAction} className="inset" style={{ width: 288 }}>
                               <input type="hidden" name="certificateId" value={c.id} />
                               <input type="hidden" name="q" value={q} />
-                              <p className="field-hint">
-                                Creates the certificate PDF from the current course details and saves it, so the
-                                provider can download it too. Recorded in the Audit Log.
-                              </p>
-                              <label className="choice" style={{ alignItems: "flex-start", padding: "8px 12px" }}>
-                                <input type="checkbox" name="sendEmail" defaultChecked style={{ marginTop: 2 }} />
-                                <span style={{ wordBreak: "break-all" }}>Email it to {c.attendeeEmail}</span>
-                              </label>
-                              <label className="field-label">
-                                Reason
-                                <textarea
-                                  name="reason"
-                                  required
-                                  maxLength={REGENERATE_REASON_MAX}
-                                  rows={2}
-                                  placeholder="e.g. Attendee never received it"
-                                />
-                              </label>
-                              <div>
-                                <button type="submit" className="btn btn-primary">
-                                  {c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}
-                                </button>
-                              </div>
+                              <FieldGroup>
+                                <FieldDescription>
+                                  Creates the certificate PDF from the current course details and saves it, so the
+                                  provider can download it too. Recorded in the Audit Log.
+                                </FieldDescription>
+                                <CheckboxRow name="sendEmail" defaultChecked>
+                                  <span style={{ wordBreak: "break-all" }}>Email it to {c.attendeeEmail}</span>
+                                </CheckboxRow>
+                                <Field>
+                                  <FieldLabel htmlFor={`regen-${c.id}-reason`} required>
+                                    Reason
+                                  </FieldLabel>
+                                  <Textarea
+                                    id={`regen-${c.id}-reason`}
+                                    name="reason"
+                                    required
+                                    maxLength={REGENERATE_REASON_MAX}
+                                    rows={2}
+                                    placeholder="e.g. Attendee never received it"
+                                  />
+                                </Field>
+                                <FormActions divider={false}>
+                                  <Button type="submit" size="sm">
+                                    {c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}
+                                  </Button>
+                                </FormActions>
+                              </FieldGroup>
                             </form>
                           </details>
                         )}

@@ -1,6 +1,9 @@
 import { adjustAppCredits, adjustCertBalance } from "@/lib/admin/billing-overrides";
 import { txnLabel } from "@/lib/billing/transaction-labels";
 import type { CompanyRecord } from "@/lib/admin/company-record";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 /*
   Balances & billing: the two balance adjustments (lib/admin/billing-overrides.ts,
@@ -22,40 +25,66 @@ export function BillingTab({ record }: { record: CompanyRecord }) {
         <div className="two-col">
           <form action={adjustAppCredits} className="inset" style={{ marginTop: 0 }}>
             <input type="hidden" name="companyId" value={company.id} />
-            <div>
-              <p className="row-title">Application credits</p>
-              <p className="row-meta">
-                {company.applicationCredits.toLocaleString("en-US")} available now
-              </p>
-            </div>
-            <label className="field-label">
-              Change by
-              <input type="number" name="delta" step={1} required placeholder="e.g. 5 to add, -5 to remove" />
-            </label>
-            <p className="field-hint">
-              Use a negative number to reverse a grant made to the wrong balance. Never below zero.
-            </p>
-            <div>
-              <button type="submit" className="btn btn-primary">Apply to application credits</button>
-            </div>
+            <FieldGroup>
+              <div>
+                <p className="row-title">Application credits</p>
+                <p className="row-meta">
+                  {company.applicationCredits.toLocaleString("en-US")} available now
+                </p>
+              </div>
+              <Field>
+                <FieldLabel htmlFor="app-credits-delta" required>
+                  Change by
+                </FieldLabel>
+                <Input
+                  id="app-credits-delta"
+                  type="number"
+                  name="delta"
+                  step={1}
+                  required
+                  placeholder="e.g. 5 to add, -5 to remove"
+                  aria-describedby="app-credits-delta-hint"
+                />
+                <FieldDescription id="app-credits-delta-hint">
+                  Use a negative number to reverse a grant made to the wrong balance. Never below zero.
+                </FieldDescription>
+              </Field>
+              <FormActions divider={false}>
+                <Button type="submit">Apply to application credits</Button>
+              </FormActions>
+            </FieldGroup>
           </form>
 
           <form action={adjustCertBalance} className="inset" style={{ marginTop: 0 }}>
             <input type="hidden" name="companyId" value={company.id} />
-            <div>
-              <p className="row-title">Certificates</p>
-              <p className="row-meta">
-                {company.certBalance.toLocaleString("en-US")} left now
-              </p>
-            </div>
-            <label className="field-label">
-              Change by
-              <input type="number" name="delta" step={1} required placeholder="e.g. 100 to add, -10 to remove" />
-            </label>
-            <p className="field-hint">Use a negative number to remove. The balance never goes below zero.</p>
-            <div>
-              <button type="submit" className="btn btn-primary">Apply to certificates</button>
-            </div>
+            <FieldGroup>
+              <div>
+                <p className="row-title">Certificates</p>
+                <p className="row-meta">
+                  {company.certBalance.toLocaleString("en-US")} left now
+                </p>
+              </div>
+              <Field>
+                <FieldLabel htmlFor="cert-balance-delta" required>
+                  Change by
+                </FieldLabel>
+                <Input
+                  id="cert-balance-delta"
+                  type="number"
+                  name="delta"
+                  step={1}
+                  required
+                  placeholder="e.g. 100 to add, -10 to remove"
+                  aria-describedby="cert-balance-delta-hint"
+                />
+                <FieldDescription id="cert-balance-delta-hint">
+                  Use a negative number to remove. The balance never goes below zero.
+                </FieldDescription>
+              </Field>
+              <FormActions divider={false}>
+                <Button type="submit">Apply to certificates</Button>
+              </FormActions>
+            </FieldGroup>
           </form>
         </div>
       </section>

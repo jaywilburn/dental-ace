@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { QuizFields } from "@/components/application-form/steps/quiz-fields";
+import { Button, FormActions } from "@/components/ui/button";
 import { QuizPreviewCard } from "@/components/application-form/detail-section";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
@@ -151,11 +152,9 @@ export default async function AdminCourseQuizPage({
           <form action={saveCourseQuiz} className="stack" style={{ maxWidth: 820 }}>
             <input type="hidden" name="courseId" value={course.id} />
             <QuizFields draft={{ quiz: saved.success ? saved.data : undefined }} />
-            <div>
-              <button type="submit" className="btn btn-primary">
-                Save quiz
-              </button>
-            </div>
+            <FormActions>
+              <Button type="submit">Save quiz</Button>
+            </FormActions>
           </form>
         </section>
       </div>

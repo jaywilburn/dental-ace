@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 /*
   Public "forgot password" request page. Collects an email and posts to
   /api/auth/request-password-reset, which always responds neutrally (no account
-  enumeration). Styling mirrors its sibling /set-password page.
+  enumeration). Styling mirrors its sibling /set-password page; the field uses
+  components/ui (app/forms.css).
 */
 export default async function ForgotPasswordPage({
   searchParams,
@@ -24,21 +28,25 @@ export default async function ForgotPasswordPage({
           {error}
         </p>
       ) : null}
-      <form method="post" action="/api/auth/request-password-reset" className="mt-5 space-y-3">
-        <input
-          type="email"
-          name="email"
-          required
-          autoComplete="email"
-          placeholder="you@example.com"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-        />
-        <button
-          type="submit"
-          className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white"
-        >
-          Send reset link
-        </button>
+      <form method="post" action="/api/auth/request-password-reset" className="mt-5">
+        <FieldGroup>
+          <Field>
+            <Input
+              id="email"
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+              aria-label="Email address"
+            />
+          </Field>
+        </FieldGroup>
+        <FormActions divider={false}>
+          <Button type="submit" className="w-full">
+            Send reset link
+          </Button>
+        </FormActions>
       </form>
       <p className="mt-4 text-center text-xs text-slate-500">
         <Link className="underline" href="/login">

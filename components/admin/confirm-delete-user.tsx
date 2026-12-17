@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { deleteAccount } from "@/lib/admin/users";
 
 /*
@@ -18,13 +21,9 @@ export function ConfirmDeleteUser({ userId, email }: { userId: string; email: st
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        className="btn btn-critical"
-      >
+      <Button variant="critical" size="sm" onClick={() => dialogRef.current?.showModal()}>
         Delete account
-      </button>
+      </Button>
 
       <dialog
         ref={dialogRef}
@@ -47,34 +46,26 @@ export function ConfirmDeleteUser({ userId, email }: { userId: string; email: st
             the login will be deleted so the same email can sign up again. This
             cannot be undone.
           </p>
-          <label className="field-label">
-            Type the account email to confirm
-            <input
+          <Field>
+            <FieldLabel htmlFor="confirm-delete-email">Type the account email to confirm</FieldLabel>
+            <Input
               id="confirm-delete-email"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder={email}
               autoComplete="off"
             />
-          </label>
+          </Field>
         </div>
         <div className="row-actions justify-end border-t border-border px-5 py-3">
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            className="btn"
-          >
+          <Button variant="secondary" onClick={() => dialogRef.current?.close()}>
             Cancel
-          </button>
+          </Button>
           <form action={deleteAccount}>
             <input type="hidden" name="userId" value={userId} />
-            <button
-              type="submit"
-              disabled={!armed}
-              className="btn btn-critical"
-            >
+            <Button type="submit" variant="critical" disabled={!armed}>
               Delete permanently
-            </button>
+            </Button>
           </form>
         </div>
       </dialog>

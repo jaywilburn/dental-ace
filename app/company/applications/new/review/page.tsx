@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button, ButtonLink, FormActions } from "@/components/ui/button";
 import { redirect } from "next/navigation";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
@@ -145,21 +146,12 @@ export default async function ApplicationStep5Page() {
           ) : null}
         </div>
 
-        <div className="mt-5 flex items-center justify-between">
-          <Link
-            href="/company/applications/new/quiz"
-            className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-          >
-            ← Back
-          </Link>
-          <button
-            type="submit"
-            disabled={company.applicationCredits === 0}
-            className="rounded-md bg-emerald-600 px-6 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
+        <FormActions align="between" className="mt-5">
+          <ButtonLink href="/company/applications/new/quiz">← Back</ButtonLink>
+          <Button type="submit" disabled={company.applicationCredits === 0}>
             ✓ Submit & Consume 1 Credit
-          </button>
-        </div>
+          </Button>
+        </FormActions>
       </form>
     </>
   );

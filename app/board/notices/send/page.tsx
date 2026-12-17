@@ -7,6 +7,9 @@ import { prisma } from "@/lib/prisma";
 import { sendNotices } from "@/lib/board/notices/send";
 import { licenseTypeShort } from "@/lib/protrack/reference";
 import { parseStoredSettings } from "@/lib/board/settings/schema";
+import { Button, ButtonLink, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Checkbox, Input, NativeSelect } from "@/components/ui/input";
 
 /*
   /board/notices/send: deficiency notice composer for one audit (?batch=<id>).
@@ -96,30 +99,37 @@ export default async function NoticesComposerPage({
 
           <section className="panel" aria-labelledby="notice-settings-heading">
             <h2 className="panel-heading" id="notice-settings-heading">Notice</h2>
-            <div className="form-grid">
-              <div>
-                <label className="field-label">
-                  Notice type
-                  <select name="noticeType" defaultValue="INITIAL">
-                    <option value="INITIAL">Initial notice</option>
-                    <option value="FOLLOWUP_30D">30-day follow-up</option>
-                    <option value="FINAL_7D">7-day final warning</option>
-                  </select>
-                </label>
-                <p className="field-hint" style={{ marginTop: 6 }}>
+            <FieldRow>
+              <Field>
+                <FieldLabel htmlFor="notice-noticeType">Notice type</FieldLabel>
+                <NativeSelect
+                  id="notice-noticeType"
+                  name="noticeType"
+                  defaultValue="INITIAL"
+                  aria-describedby="notice-noticeType-hint"
+                >
+                  <option value="INITIAL">Initial notice</option>
+                  <option value="FOLLOWUP_30D">30-day follow-up</option>
+                  <option value="FINAL_7D">7-day final warning</option>
+                </NativeSelect>
+                <FieldDescription id="notice-noticeType-hint">
                   Follow-ups and final warnings are sent automatically. Choose one here only to catch up by hand.
-                </p>
-              </div>
-              <div>
-                <label className="field-label">
-                  Response deadline
-                  <input type="date" name="deadlineAt" defaultValue={defaultDeadline(responseDays)} />
-                </label>
-                <p className="field-hint" style={{ marginTop: 6 }}>
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="notice-deadlineAt">Response deadline</FieldLabel>
+                <Input
+                  id="notice-deadlineAt"
+                  type="date"
+                  name="deadlineAt"
+                  defaultValue={defaultDeadline(responseDays)}
+                  aria-describedby="notice-deadlineAt-hint"
+                />
+                <FieldDescription id="notice-deadlineAt-hint">
                   Set by the initial notice ({responseDays} days by default). Follow-ups keep the original deadline.
-                </p>
-              </div>
-            </div>
+                </FieldDescription>
+              </Field>
+            </FieldRow>
           </section>
 
           <section className="panel" aria-labelledby="recipients-heading" style={{ padding: 0, overflow: "hidden" }}>
@@ -150,13 +160,11 @@ export default async function NoticesComposerPage({
                     return (
                       <tr key={d.id}>
                         <td>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             name="deficiencyIds"
                             value={d.id}
                             defaultChecked
                             aria-label={`Send a notice to ${name}`}
-                            style={{ accentColor: "var(--accent)" }}
                           />
                         </td>
                         <td className="batch-code">{d.userLicense.licenseNumber}</td>
@@ -172,14 +180,10 @@ export default async function NoticesComposerPage({
             </div>
           </section>
 
-          <div className="pager" style={{ marginTop: 18 }}>
-            <Link href={`/board/audits/${batch.id}`} className="btn">
-              Cancel
-            </Link>
-            <button type="submit" className="btn btn-primary">
-              Send notices
-            </button>
-          </div>
+          <FormActions align="between">
+            <ButtonLink href={`/board/audits/${batch.id}`}>Cancel</ButtonLink>
+            <Button type="submit">Send notices</Button>
+          </FormActions>
         </form>
       )}
     </div>

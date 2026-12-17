@@ -4,6 +4,7 @@ import { FormErrorBanner, FormNav } from "@/components/application-form/form-con
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { ensureEventDraft, getEventDraft, saveAttachedCourses } from "@/lib/events/event-actions";
+import { Checkbox } from "@/components/ui/input";
 import { isEventOnly } from "@/lib/forms/event/schemas";
 
 /*
@@ -72,7 +73,12 @@ export default async function EventCoursesPage({
                   {courses.map((c) => (
                     <tr key={c.id} className="border-b border-border last:border-b-0">
                       <td className="px-4 py-2">
-                        <input type="checkbox" name="courseIds" value={c.id} defaultChecked={attached.has(c.id)} />
+                        <Checkbox
+                          name="courseIds"
+                          value={c.id}
+                          defaultChecked={attached.has(c.id)}
+                          aria-label={`Attach ${c.courseIdNumber}`}
+                        />
                       </td>
                       <td className="px-4 py-2 font-mono text-[11px] text-navy">{c.courseIdNumber}</td>
                       <td className="px-4 py-2 font-medium text-navy">

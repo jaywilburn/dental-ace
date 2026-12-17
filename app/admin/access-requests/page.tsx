@@ -2,6 +2,8 @@ import { ConsolePageHeader as PageHeader } from "@/components/console/console-sh
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { roleLabelFor } from "@/lib/auth/access-requests";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { approveAction, denyAction } from "./actions";
 
 export default async function AdminAccessRequestsPage({
@@ -89,24 +91,25 @@ export default async function AdminAccessRequestsPage({
                   <div className="row-actions" style={{ marginTop: 14 }}>
                     <form action={approveAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <button type="submit" className="btn btn-approve">
+                      <Button type="submit" size="sm" variant="approve">
                         Approve
-                      </button>
+                      </Button>
                     </form>
 
                     <form action={denyAction} className="row-actions">
                       <input type="hidden" name="id" value={r.id} />
-                      <input
+                      <Input
+                        compact
                         type="text"
+                        id={`${r.id}-reason`}
                         name="reason"
                         placeholder="Reason (optional)"
                         aria-label={`Reason for denying ${name} (optional)`}
-                        className="field"
-                        style={{ marginTop: 0, width: 260 }}
+                        style={{ width: 260 }}
                       />
-                      <button type="submit" className="btn btn-critical">
+                      <Button type="submit" variant="critical" size="sm">
                         Deny
-                      </button>
+                      </Button>
                     </form>
                   </div>
                 </li>

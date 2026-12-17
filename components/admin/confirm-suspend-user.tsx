@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { suspendAccount } from "@/lib/admin/users";
 
 /*
@@ -26,13 +27,9 @@ export function ConfirmSuspendUser({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        className="btn btn-critical"
-      >
+      <Button variant="critical" size="sm" onClick={() => dialogRef.current?.showModal()}>
         Suspend account
-      </button>
+      </Button>
 
       <dialog
         ref={dialogRef}
@@ -61,21 +58,14 @@ export function ConfirmSuspendUser({
           ) : null}
         </div>
         <div className="row-actions justify-end border-t border-border px-5 py-3">
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            className="btn"
-          >
+          <Button variant="secondary" onClick={() => dialogRef.current?.close()}>
             Cancel
-          </button>
+          </Button>
           <form action={suspendAccount}>
             <input type="hidden" name="userId" value={userId} />
-            <button
-              type="submit"
-              className="btn btn-critical"
-            >
+            <Button type="submit" variant="critical">
               Suspend
-            </button>
+            </Button>
           </form>
         </div>
       </dialog>

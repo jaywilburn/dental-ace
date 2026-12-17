@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
 import { FormCard, FormField, FormLabel, FormTextarea } from "@/components/application-form/form-controls";
+import { Button, FormActions } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/session";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
 import { requestStaffAccess } from "./actions";
@@ -16,11 +18,8 @@ import { requestStaffAccess } from "./actions";
   Three states:
     1. User already has staff access → redirect /home (nothing to request).
     2. User has a PENDING REVIEWER or ADMIN request → "under review" panel.
-    3. Otherwise → the request form.
+    3. Otherwise → the request form (components/ui + app/forms.css).
 */
-
-const selectClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none transition-colors focus:border-ace focus:ring-2 focus:ring-ace/30";
 
 export default async function StaffRequestPage({
   searchParams,
@@ -93,18 +92,21 @@ export default async function StaffRequestPage({
         </div>
       ) : null}
 
-      <form action={requestStaffAccess} className="mt-5 space-y-5">
+      <form action={requestStaffAccess} className="mt-5">
         <FormCard title="Access details">
           <FormField fullWidth>
-            <FormLabel required>Access type</FormLabel>
-            <select name="kind" className={selectClass} defaultValue="REVIEWER" required>
+            <FormLabel htmlFor="kind" required>
+              Access type
+            </FormLabel>
+            <NativeSelect id="kind" name="kind" defaultValue="REVIEWER" required>
               <option value="REVIEWER">AADB Reviewer</option>
               <option value="ADMIN">AADB Admin</option>
-            </select>
+            </NativeSelect>
           </FormField>
           <FormField fullWidth>
-            <FormLabel>Why do you need this access? (optional)</FormLabel>
+            <FormLabel htmlFor="note">Why do you need this access? (optional)</FormLabel>
             <FormTextarea
+              id="note"
               name="note"
               maxLength={500}
               placeholder="Briefly describe your role and why you need access."
@@ -112,14 +114,9 @@ export default async function StaffRequestPage({
           </FormField>
         </FormCard>
 
-        <div className="flex items-center justify-end">
-          <button
-            type="submit"
-            className="rounded-md bg-navy px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-          >
-            Request access
-          </button>
-        </div>
+        <FormActions align="end">
+          <Button type="submit">Request access</Button>
+        </FormActions>
       </form>
     </>,
   );

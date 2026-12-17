@@ -3,16 +3,16 @@ import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
 import { getCurrentUser } from "@/lib/auth/session";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Input, NativeSelect } from "@/components/ui/input";
 
 /*
   Public self-serve state-board sign-up. Posts to /api/auth/register-board which
   creates the auth user, finds-or-creates the board for the picked state, and
   emails a verification link. No admin gate (per the approved Phase 3 plan).
+  Fields use the light components/ui design (app/forms.css) in a white card.
 */
-
-const fieldClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none focus:border-ace";
-const labelClass = "mb-1 block text-[11px] font-semibold text-text-mid";
 
 export default async function BoardSignupPage({
   searchParams,
@@ -48,110 +48,79 @@ export default async function BoardSignupPage({
             </p>
           ) : null}
 
-          <form
-            method="POST"
-            action="/api/auth/register-board"
-            className="space-y-4"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="firstName" className={labelClass}>
-                  First name
-                </label>
-                <input
-                  id="firstName"
-                  name="firstName"
-                  className={fieldClass}
+          <form method="POST" action="/api/auth/register-board">
+            <FieldGroup>
+              <FieldRow>
+                <Field>
+                  <FieldLabel htmlFor="firstName" required>
+                    First name
+                  </FieldLabel>
+                  <Input id="firstName" name="firstName" required autoComplete="given-name" />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lastName" required>
+                    Last name
+                  </FieldLabel>
+                  <Input id="lastName" name="lastName" required autoComplete="family-name" />
+                </Field>
+              </FieldRow>
+
+              <Field>
+                <FieldLabel htmlFor="email" required>
+                  Email
+                </FieldLabel>
+                <Input id="email" name="email" type="email" required autoComplete="email" />
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="password" required>
+                  Password
+                </FieldLabel>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  minLength={8}
                   required
-                  autoComplete="given-name"
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
                 />
-              </div>
-              <div>
-                <label htmlFor="lastName" className={labelClass}>
-                  Last name
-                </label>
-                <input
-                  id="lastName"
-                  name="lastName"
-                  className={fieldClass}
-                  required
-                  autoComplete="family-name"
-                />
-              </div>
-            </div>
+                <FieldDescription id="password-hint">At least 8 characters.</FieldDescription>
+              </Field>
 
-            <div>
-              <label htmlFor="email" className={labelClass}>
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                className={fieldClass}
-                required
-                autoComplete="email"
-              />
-            </div>
+              <FieldRow>
+                <Field>
+                  <FieldLabel htmlFor="state" required>
+                    State/province
+                  </FieldLabel>
+                  <NativeSelect id="state" name="state" defaultValue="" required>
+                    <option value="" disabled>
+                      Pick a state or province
+                    </option>
+                    <JurisdictionOptions />
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="boardName" required>
+                    Board name
+                  </FieldLabel>
+                  <Input
+                    id="boardName"
+                    name="boardName"
+                    required
+                    placeholder="State Board of Dental Examiners"
+                    minLength={3}
+                    maxLength={160}
+                  />
+                </Field>
+              </FieldRow>
+            </FieldGroup>
 
-            <div>
-              <label htmlFor="password" className={labelClass}>
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                minLength={8}
-                className={fieldClass}
-                required
-                autoComplete="new-password"
-              />
-              <p className="mt-1 text-[10px] text-text-muted">
-                At least 8 characters.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="state" className={labelClass}>
-                  State/Province
-                </label>
-                <select
-                  id="state"
-                  name="state"
-                  className={fieldClass}
-                  defaultValue=""
-                  required
-                >
-                  <option value="" disabled>
-                    Pick a state or province
-                  </option>
-                  <JurisdictionOptions />
-                </select>
-              </div>
-              <div>
-                <label htmlFor="boardName" className={labelClass}>
-                  Board name
-                </label>
-                <input
-                  id="boardName"
-                  name="boardName"
-                  className={fieldClass}
-                  required
-                  placeholder="State Board of Dental Examiners"
-                  minLength={3}
-                  maxLength={160}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="w-full rounded-md bg-navy px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-            >
-              Create Board Account
-            </button>
+            <FormActions>
+              <Button type="submit" className="w-full">
+                Create Board Account
+              </Button>
+            </FormActions>
           </form>
         </div>
 
@@ -191,12 +160,9 @@ function CheckYourEmail({ email }: { email: string }) {
             className="mt-5"
           >
             <input type="hidden" name="email" value={email} />
-            <button
-              type="submit"
-              className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-            >
+            <Button type="submit" variant="secondary">
               Resend the email
-            </button>
+            </Button>
           </form>
         </div>
         <p className="mt-4 text-center text-[12px] text-white/55">

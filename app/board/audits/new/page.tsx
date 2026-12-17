@@ -4,6 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { runAudit } from "@/lib/board/audits/run";
 import { LicenseType } from "@prisma/client";
 import { parseStoredSettings } from "@/lib/board/settings/schema";
+import { Button, FormActions } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Choice, ChoiceGrid, Input, NativeSelect } from "@/components/ui/input";
 
 /*
   /board/audits/new: single-page form to configure a random audit.
@@ -63,60 +73,70 @@ export default async function NewAuditPage({
       ) : null}
 
       <section className="panel">
-        <form action={runAudit} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <label className="field-label">
-            Audit name
-            <input name="name" placeholder="Spring 2026 audit" required minLength={3} maxLength={120} />
-          </label>
+        <form action={runAudit}>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="audit-name" required>
+                Audit name
+              </FieldLabel>
+              <Input id="audit-name" name="name" placeholder="Spring 2026 audit" required minLength={3} maxLength={120} />
+            </Field>
 
-          <div>
-            <label className="field-label">
-              Renewal cycle
-              <input name="renewalCycle" placeholder="2024-2026" required minLength={1} maxLength={40} defaultValue="2024-2026" />
-            </label>
-            <p className="field-hint" style={{ marginTop: 6 }}>
-              A label for this audit. The audit includes every licensee of the chosen license type, whatever their
-              cycle.
-            </p>
-          </div>
+            <Field>
+              <FieldLabel htmlFor="audit-renewalCycle" required>
+                Renewal cycle
+              </FieldLabel>
+              <Input
+                id="audit-renewalCycle"
+                name="renewalCycle"
+                placeholder="2024-2026"
+                required
+                minLength={1}
+                maxLength={40}
+                defaultValue="2024-2026"
+                aria-describedby="audit-renewalCycle-hint"
+              />
+              <FieldDescription id="audit-renewalCycle-hint">
+                A label for this audit. The audit includes every licensee of the chosen license type, whatever their
+                cycle.
+              </FieldDescription>
+            </Field>
 
-          <label className="field-label">
-            License type
-            <select name="licenseType" defaultValue="ALL">
-              <option value="ALL">
-                {LICENSE_LABELS.ALL} ({totalCount} licensees)
-              </option>
-              {counts.map((c) => (
-                <option key={c.licenseType} value={c.licenseType}>
-                  {LICENSE_LABELS[c.licenseType]} ({c._count._all} licensees)
+            <Field>
+              <FieldLabel htmlFor="audit-licenseType">License type</FieldLabel>
+              <NativeSelect id="audit-licenseType" name="licenseType" defaultValue="ALL">
+                <option value="ALL">
+                  {LICENSE_LABELS.ALL} ({totalCount} licensees)
                 </option>
-              ))}
-            </select>
-          </label>
+                {counts.map((c) => (
+                  <option key={c.licenseType} value={c.licenseType}>
+                    {LICENSE_LABELS[c.licenseType]} ({c._count._all} licensees)
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
 
-          <fieldset>
-            <legend className="field-label">Sample size</legend>
-            <div className="choice-grid">
-              {SAMPLES.map((pct) => (
-                <label key={pct} className="choice">
-                  <input type="radio" name="samplePercent" value={pct} defaultChecked={pct === defaultSample} />
-                  {pct}% of licensees
-                </label>
-              ))}
-            </div>
-          </fieldset>
+            <FieldSet>
+              <FieldLegend>Sample size</FieldLegend>
+              <ChoiceGrid>
+                {SAMPLES.map((pct) => (
+                  <Choice key={pct} name="samplePercent" value={pct} defaultChecked={pct === defaultSample}>
+                    {pct}% of licensees
+                  </Choice>
+                ))}
+              </ChoiceGrid>
+            </FieldSet>
+          </FieldGroup>
 
-          <div className="inset" style={{ marginTop: 0 }}>
+          <div className="inset">
             <p className="field-hint">
               Licensees are picked at random, and each one&apos;s CE status is recorded at the moment the audit runs.
               Certificates uploaded afterwards do not change the audit&apos;s result.
             </p>
-            <div>
-              <button type="submit" className="btn btn-primary">
-                Run audit
-              </button>
-            </div>
           </div>
+          <FormActions>
+            <Button type="submit">Run audit</Button>
+          </FormActions>
         </form>
       </section>
     </div>

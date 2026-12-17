@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { AddCourseForm } from "@/components/admin/add-course-form";
+import { Button } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { addApprovedCourse, discardCourseDraft } from "@/lib/admin/course-add";
@@ -99,9 +100,9 @@ export default async function AdminAddCoursePage({
                 <input type="hidden" name="companyId" value={company.id} />
                 <input type="hidden" name="draftId" value={draft.id} />
                 <span style={{ color: "var(--crit-text)" }}>Delete this draft? This can&apos;t be undone.</span>
-                <button type="submit" className="btn btn-critical">
+                <Button type="submit" variant="critical" size="sm">
                   Discard
-                </button>
+                </Button>
               </form>
             </details>
           </div>

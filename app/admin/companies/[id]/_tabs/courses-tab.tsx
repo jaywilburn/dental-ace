@@ -8,12 +8,16 @@ import { RETIRE_REASON_MAX } from "@/lib/admin/course-retire-rules";
 import { memberDisplayName } from "@/lib/admin/company-members";
 import { quizEditorPath } from "@/lib/admin/course-quiz-status";
 import type { CompanyRecord } from "@/lib/admin/company-record";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Input, NativeSelect, Textarea } from "@/components/ui/input";
 
 /*
   Courses: every standalone course with its quiz status, plus Rename, Edit
   details and Retire. The forms and their server actions are unchanged from
   the single-page version; only the layout moved. They still open with native
   <details> (this is a server component), and an open one takes the full row.
+  Fields use components/ui (app/forms.css) inside the console insets.
 */
 
 function fmt(d: Date): string {
@@ -113,25 +117,33 @@ export function CoursesTab({ record }: { record: CompanyRecord }) {
                     </summary>
                     <form action={renameCourse} className="inset">
                       <input type="hidden" name="courseId" value={c.id} />
-                      <label className="field-label">
-                        New title
-                        <input
-                          type="text"
-                          name="title"
-                          defaultValue={c.application.courseTitle ?? ""}
-                          required
-                          minLength={3}
-                          maxLength={200}
-                        />
-                      </label>
-                      <p className="field-hint">
-                        Updates the title everywhere it appears, including the approval letter and ProTrack records
-                        synced from this course. Certificates already downloaded are not reissued. The change is
-                        recorded in the audit log.
-                      </p>
-                      <div>
-                        <button type="submit" className="btn btn-primary">Save title</button>
-                      </div>
+                      <FieldGroup>
+                        <Field>
+                          <FieldLabel htmlFor={`rename-${c.id}-title`} required>
+                            New title
+                          </FieldLabel>
+                          <Input
+                            id={`rename-${c.id}-title`}
+                            type="text"
+                            name="title"
+                            defaultValue={c.application.courseTitle ?? ""}
+                            required
+                            minLength={3}
+                            maxLength={200}
+                            aria-describedby={`rename-${c.id}-title-hint`}
+                          />
+                          <FieldDescription id={`rename-${c.id}-title-hint`}>
+                            Updates the title everywhere it appears, including the approval letter and ProTrack
+                            records synced from this course. Certificates already downloaded are not reissued. The
+                            change is recorded in the audit log.
+                          </FieldDescription>
+                        </Field>
+                        <FormActions divider={false}>
+                          <Button type="submit" size="sm">
+                            Save title
+                          </Button>
+                        </FormActions>
+                      </FieldGroup>
                     </form>
                   </details>
 
@@ -142,68 +154,95 @@ export function CoursesTab({ record }: { record: CompanyRecord }) {
                     </summary>
                     <form action={updateCourseDetails} className="inset">
                       <input type="hidden" name="courseId" value={c.id} />
-                      <div className="form-grid">
-                        <label className="field-label">
-                          CE hours
-                          <input
-                            type="number"
-                            name="ceHours"
-                            inputMode="decimal"
-                            min={0.5}
-                            max={40}
-                            step={0.01}
-                            defaultValue={c.application.ceHours === null ? "" : Number(c.application.ceHours)}
-                            required
-                          />
-                        </label>
-                        <label className="field-label">
-                          Approval date
-                          <input
-                            type="date"
-                            name="approvedOn"
-                            // A reviewer approval in the US evening is already
-                            // tomorrow in UTC; never let max block an unchanged date.
-                            max={isoFromDate(c.approvedAt) > today ? isoFromDate(c.approvedAt) : today}
-                            defaultValue={isoFromDate(c.approvedAt)}
-                            required
-                          />
-                        </label>
-                        <label className="field-label">
-                          Subject
-                          <select name="courseType" defaultValue={c.subjectOption} required>
-                            <option value="" disabled>
-                              Choose a subject
-                            </option>
-                            {CATEGORIES.map((v) => (
-                              <option key={v} value={v}>
-                                {v}
+                      <FieldGroup>
+                        <FieldRow>
+                          <Field>
+                            <FieldLabel htmlFor={`details-${c.id}-ceHours`} required>
+                              CE hours
+                            </FieldLabel>
+                            <Input
+                              id={`details-${c.id}-ceHours`}
+                              type="number"
+                              name="ceHours"
+                              inputMode="decimal"
+                              min={0.5}
+                              max={40}
+                              step={0.01}
+                              defaultValue={c.application.ceHours === null ? "" : Number(c.application.ceHours)}
+                              required
+                              className="tabular-nums"
+                            />
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor={`details-${c.id}-approvedOn`} required>
+                              Approval date
+                            </FieldLabel>
+                            <Input
+                              id={`details-${c.id}-approvedOn`}
+                              type="date"
+                              name="approvedOn"
+                              // A reviewer approval in the US evening is already
+                              // tomorrow in UTC; never let max block an unchanged date.
+                              max={isoFromDate(c.approvedAt) > today ? isoFromDate(c.approvedAt) : today}
+                              defaultValue={isoFromDate(c.approvedAt)}
+                              required
+                            />
+                          </Field>
+                        </FieldRow>
+                        <FieldRow>
+                          <Field>
+                            <FieldLabel htmlFor={`details-${c.id}-courseType`} required>
+                              Subject
+                            </FieldLabel>
+                            <NativeSelect
+                              id={`details-${c.id}-courseType`}
+                              name="courseType"
+                              defaultValue={c.subjectOption}
+                              required
+                            >
+                              <option value="" disabled>
+                                Choose a subject
                               </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="field-label">
-                          Course format
-                          <select name="deliveryMethod" defaultValue={c.formatOption} required>
-                            <option value="" disabled>
-                              Choose a format
-                            </option>
-                            {COURSE_FORMATS.map((v) => (
-                              <option key={v} value={v}>
-                                {v}
+                              {CATEGORIES.map((v) => (
+                                <option key={v} value={v}>
+                                  {v}
+                                </option>
+                              ))}
+                            </NativeSelect>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor={`details-${c.id}-deliveryMethod`} required>
+                              Course format
+                            </FieldLabel>
+                            <NativeSelect
+                              id={`details-${c.id}-deliveryMethod`}
+                              name="deliveryMethod"
+                              defaultValue={c.formatOption}
+                              required
+                            >
+                              <option value="" disabled>
+                                Choose a format
                               </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      <p className="field-hint">
-                        Changing the approval date moves the expiry with it (3 years later). New hours show in the
-                        Certificate Log, on certificates issued from now on and in ProTrack records synced from this
-                        course. Certificates already downloaded are not reissued. The approval letter is regenerated
-                        and the change is recorded in the audit log.
-                      </p>
-                      <div>
-                        <button type="submit" className="btn btn-primary">Save details</button>
-                      </div>
+                              {COURSE_FORMATS.map((v) => (
+                                <option key={v} value={v}>
+                                  {v}
+                                </option>
+                              ))}
+                            </NativeSelect>
+                          </Field>
+                        </FieldRow>
+                        <FieldDescription>
+                          Changing the approval date moves the expiry with it (3 years later). New hours show in the
+                          Certificate Log, on certificates issued from now on and in ProTrack records synced from this
+                          course. Certificates already downloaded are not reissued. The approval letter is regenerated
+                          and the change is recorded in the audit log.
+                        </FieldDescription>
+                        <FormActions divider={false}>
+                          <Button type="submit" size="sm">
+                            Save details
+                          </Button>
+                        </FormActions>
+                      </FieldGroup>
                     </form>
                   </details>
 
@@ -216,29 +255,38 @@ export function CoursesTab({ record }: { record: CompanyRecord }) {
                     </summary>
                     <form action={retireCourse} className="inset inset-critical">
                       <input type="hidden" name="courseId" value={c.id} />
-                      <p className="row-title">
-                        Retire {c.courseIdNumber} from {company.name}?
-                      </p>
-                      <p className="field-hint">
-                        The course disappears from this company&apos;s course list, dashboard, event picker and
-                        Certificate Log, and its attendee link closes. Certificates already issued for it (
-                        <span className="tabular-nums">{c.certsIssuedCount}</span>) stay valid for attendees in
-                        ProTrack and Verify. Nothing is deleted and the certificate balance does not change. This
-                        cannot be undone from this page.
-                      </p>
-                      <label className="field-label">
-                        Reason
-                        <textarea
-                          name="reason"
-                          required
-                          maxLength={RETIRE_REASON_MAX}
-                          rows={2}
-                          placeholder="e.g. The company confirmed this course is not theirs"
-                        />
-                      </label>
-                      <div>
-                        <button type="submit" className="btn btn-critical">Retire course</button>
-                      </div>
+                      <FieldGroup>
+                        <div>
+                          <p className="row-title">
+                            Retire {c.courseIdNumber} from {company.name}?
+                          </p>
+                          <FieldDescription>
+                            The course disappears from this company&apos;s course list, dashboard, event picker and
+                            Certificate Log, and its attendee link closes. Certificates already issued for it (
+                            <span className="tabular-nums">{c.certsIssuedCount}</span>) stay valid for attendees in
+                            ProTrack and Verify. Nothing is deleted and the certificate balance does not change. This
+                            cannot be undone from this page.
+                          </FieldDescription>
+                        </div>
+                        <Field>
+                          <FieldLabel htmlFor={`retire-${c.id}-reason`} required>
+                            Reason
+                          </FieldLabel>
+                          <Textarea
+                            id={`retire-${c.id}-reason`}
+                            name="reason"
+                            required
+                            maxLength={RETIRE_REASON_MAX}
+                            rows={2}
+                            placeholder="e.g. The company confirmed this course is not theirs"
+                          />
+                        </Field>
+                        <FormActions divider={false}>
+                          <Button type="submit" variant="critical" size="sm">
+                            Retire course
+                          </Button>
+                        </FormActions>
+                      </FieldGroup>
                     </form>
                   </details>
                 </div>

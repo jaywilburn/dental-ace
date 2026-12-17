@@ -1,7 +1,12 @@
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+
 /*
   Public "set a new password" page, reached from the emailed reset link. Reads
   the signed token from ?token= and posts it with the new password to
-  /api/auth/reset-password. Mirrors its sibling /set-password page.
+  /api/auth/reset-password. Mirrors its sibling /set-password page; the field
+  uses components/ui (app/forms.css).
 */
 export default async function ResetPasswordPage({
   searchParams,
@@ -26,14 +31,27 @@ export default async function ResetPasswordPage({
       {error ? (
         <p className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
       ) : null}
-      <form method="post" action="/api/auth/reset-password" className="mt-5 space-y-3">
+      <form method="post" action="/api/auth/reset-password" className="mt-5">
         <input type="hidden" name="token" value={token} />
-        <input type="password" name="password" required minLength={10} autoComplete="new-password"
-          placeholder="New password (min 10 chars)"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-          Reset password
-        </button>
+        <FieldGroup>
+          <Field>
+            <Input
+              id="password"
+              type="password"
+              name="password"
+              required
+              minLength={10}
+              autoComplete="new-password"
+              placeholder="New password (min 10 chars)"
+              aria-label="New password"
+            />
+          </Field>
+        </FieldGroup>
+        <FormActions divider={false}>
+          <Button type="submit" className="w-full">
+            Reset password
+          </Button>
+        </FormActions>
       </form>
     </main>
   );

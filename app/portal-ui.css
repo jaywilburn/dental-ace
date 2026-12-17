@@ -1047,13 +1047,17 @@
   display: none;
 }
 
-/* Form fields */
+/* Form fields (legacy class names).
+   New forms use components/ui (Field, Input, ...) styled by app/forms.css.
+   These older class names carry the same Juice form values (--f-*) so any
+   markup still using them looks identical. */
 .pui .field-label {
   display: block;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 12.5px;
+  line-height: 1.4;
   font-weight: 500;
-  color: var(--ink-heading);
+  letter-spacing: 0.005em;
+  color: var(--f-label);
 }
 
 .pui .field,
@@ -1062,17 +1066,30 @@
 .pui .field-label > textarea {
   margin-top: 6px;
   width: 100%;
-  min-height: 32px;
-  background-color: #FFFFFF;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
+  min-height: 38px;
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  padding: 9px 12px;
   font-family: var(--pui-sans);
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 1.4;
   font-weight: 400;
-  color: var(--ink-heading);
-  transition: border-color 120ms ease;
+  color: var(--f-ink);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.pui .field-label > input[type="checkbox"],
+.pui .field-label > input[type="radio"] {
+  width: auto;
+  min-height: 0;
+}
+
+.pui .field:hover:not(:disabled),
+.pui .field-label > input:hover:not(:disabled),
+.pui .field-label > select:hover:not(:disabled),
+.pui .field-label > textarea:hover:not(:disabled) {
+  border-color: var(--f-border-strong);
 }
 
 .pui .field:focus,
@@ -1080,13 +1097,14 @@
 .pui .field-label > select:focus,
 .pui .field-label > textarea:focus {
   outline: none;
-  border-color: var(--med-border);
+  border-color: var(--f-navy);
+  box-shadow: 0 0 0 2px rgba(11, 26, 46, 0.09);
 }
 
 .pui .field-hint {
   font-size: 12px;
-  line-height: 17px;
-  color: var(--ink-muted);
+  line-height: 1.4;
+  color: var(--f-hint);
 }
 
 /* Banners after a form submit */

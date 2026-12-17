@@ -11,12 +11,16 @@ import {
   type ProgressCertificate,
 } from "@/lib/protrack/progress";
 import { addStateLicense } from "@/lib/protrack/license-actions";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input, NativeSelect } from "@/components/ui/input";
 
 /*
   Multi-state tracking, included in the Free tier (client June 2026). One
   progress card per license; certificates count toward every state whose
   requirements list their category. The add-license form posts the same
-  fields as before to addStateLicense.
+  fields as before to addStateLicense; its fields use components/ui
+  (app/forms.css).
 */
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -143,34 +147,40 @@ export default async function MultiStatePage({
           <span className="category-name" style={{ fontSize: 15 }}>
             Add a state or province license
           </span>
-          <label className="field-label">
-            State or province
-            <select name="state" defaultValue="" required>
-              <option value="" disabled>
-                Choose one
-              </option>
-              <JurisdictionOptions />
-            </select>
-          </label>
-          <label className="field-label">
-            License type
-            <select name="licenseType" defaultValue={LicenseType.RDH} required>
-              {LICENSE_TYPE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="add-license-state" required>
+                State or province
+              </FieldLabel>
+              <NativeSelect id="add-license-state" name="state" defaultValue="" required>
+                <option value="" disabled>
+                  Choose one
                 </option>
-              ))}
-            </select>
-          </label>
-          <label className="field-label">
-            License number
-            <input name="licenseNumber" required />
-          </label>
-          <div>
-            <button type="submit" className="btn btn-primary">
-              Add license
-            </button>
-          </div>
+                <JurisdictionOptions />
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="add-license-type" required>
+                License type
+              </FieldLabel>
+              <NativeSelect id="add-license-type" name="licenseType" defaultValue={LicenseType.RDH} required>
+                {LICENSE_TYPE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="add-license-number" required>
+                License number
+              </FieldLabel>
+              <Input id="add-license-number" name="licenseNumber" mono required />
+            </Field>
+          </FieldGroup>
+          <FormActions divider={false}>
+            <Button type="submit">Add license</Button>
+          </FormActions>
         </form>
       </div>
     </div>

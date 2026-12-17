@@ -6,6 +6,17 @@ import { LICENSE_TYPE_OPTIONS } from "@/lib/protrack/reference";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { SignupRoleSelect } from "@/components/auth/signup-role-select";
 import { isValidSignupRole } from "@/lib/auth/signup-role";
+import { Button, FormActions } from "@/components/ui/button";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldRow,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input, NativeSelect } from "@/components/ui/input";
 
 /*
   Public platform sign-up. One account for DentalACE One; every new account gets
@@ -18,11 +29,10 @@ import { isValidSignupRole } from "@/lib/auth/signup-role";
   user can declare what they're here to do. The `as` param tailors the copy +
   optional license fields, and is posted back via a hidden field so a register
   error redirect can return to the right variant of this form (not the chooser).
-*/
 
-const fieldClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none focus:border-ace";
-const labelClass = "mb-1 block text-[11px] font-semibold text-text-mid";
+  The form sits in a white card, so its fields use the light components/ui
+  design (app/forms.css).
+*/
 
 export default async function SignupPage({
   searchParams,
@@ -77,142 +87,103 @@ export default async function SignupPage({
             </p>
           ) : null}
 
-          <form method="POST" action="/api/auth/register" className="space-y-4">
+          <form method="POST" action="/api/auth/register">
             <input type="hidden" name="as" value={as} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="firstName" className={labelClass}>
-                  First name
-                </label>
-                <input
-                  id="firstName"
-                  name="firstName"
-                  className={fieldClass}
+            <FieldGroup>
+              <FieldRow>
+                <Field>
+                  <FieldLabel htmlFor="firstName" required>
+                    First name
+                  </FieldLabel>
+                  <Input id="firstName" name="firstName" required autoComplete="given-name" />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lastName" required>
+                    Last name
+                  </FieldLabel>
+                  <Input id="lastName" name="lastName" required autoComplete="family-name" />
+                </Field>
+              </FieldRow>
+
+              <Field>
+                <FieldLabel htmlFor="email" required>
+                  Email
+                </FieldLabel>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
                   required
-                  autoComplete="given-name"
+                  autoComplete="email"
+                  defaultValue={email ?? ""}
                 />
-              </div>
-              <div>
-                <label htmlFor="lastName" className={labelClass}>
-                  Last name
-                </label>
-                <input
-                  id="lastName"
-                  name="lastName"
-                  className={fieldClass}
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="password" required>
+                  Password
+                </FieldLabel>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  minLength={8}
                   required
-                  autoComplete="family-name"
+                  autoComplete="new-password"
+                  aria-describedby="password-hint"
                 />
-              </div>
-            </div>
+                <FieldDescription id="password-hint">At least 8 characters.</FieldDescription>
+              </Field>
 
-            <div>
-              <label htmlFor="email" className={labelClass}>
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                className={fieldClass}
-                required
-                autoComplete="email"
-                defaultValue={email ?? ""}
-              />
-            </div>
+              {as === "individual" ? (
+                <FieldSet>
+                  <FieldLegend>
+                    Track your CE{" "}
+                    <span className="font-normal text-text-muted">(optional, add it now or later)</span>
+                  </FieldLegend>
+                  <FieldGroup>
+                    <FieldRow>
+                      <Field>
+                        <FieldLabel htmlFor="licenseType">License type</FieldLabel>
+                        <NativeSelect id="licenseType" name="licenseType" defaultValue="">
+                          <option value="">Not now</option>
+                          {LICENSE_TYPE_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="primaryState">Primary state/province</FieldLabel>
+                        <NativeSelect id="primaryState" name="primaryState" defaultValue="">
+                          <option value="">Not now</option>
+                          <JurisdictionOptions />
+                        </NativeSelect>
+                      </Field>
+                    </FieldRow>
+                    <FieldRow>
+                      <Field>
+                        <FieldLabel htmlFor="licenseNumber">License number</FieldLabel>
+                        <Input id="licenseNumber" name="licenseNumber" mono />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="inviteCode">
+                          Board invite code <span className="font-normal text-text-muted">(optional)</span>
+                        </FieldLabel>
+                        <Input id="inviteCode" name="inviteCode" mono />
+                      </Field>
+                    </FieldRow>
+                  </FieldGroup>
+                </FieldSet>
+              ) : null}
+            </FieldGroup>
 
-            <div>
-              <label htmlFor="password" className={labelClass}>
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                minLength={8}
-                className={fieldClass}
-                required
-                autoComplete="new-password"
-              />
-              <p className="mt-1 text-[10px] text-text-muted">
-                At least 8 characters.
-              </p>
-            </div>
-
-            {as === "individual" ? (
-              <fieldset className="rounded-lg border border-border bg-surface/40 p-3">
-                <legend className="px-1 text-[11px] font-semibold text-text-mid">
-                  Track your CE{" "}
-                  <span className="font-normal text-text-muted">
-                    (optional, add it now or later)
-                  </span>
-                </legend>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="licenseType" className={labelClass}>
-                      License type
-                    </label>
-                    <select
-                      id="licenseType"
-                      name="licenseType"
-                      className={fieldClass}
-                      defaultValue=""
-                    >
-                      <option value="">Not now</option>
-                      {LICENSE_TYPE_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="primaryState" className={labelClass}>
-                      Primary state/province
-                    </label>
-                    <select
-                      id="primaryState"
-                      name="primaryState"
-                      className={fieldClass}
-                      defaultValue=""
-                    >
-                      <option value="">Not now</option>
-                      <JurisdictionOptions />
-                    </select>
-                  </div>
-                </div>
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="licenseNumber" className={labelClass}>
-                      License number
-                    </label>
-                    <input
-                      id="licenseNumber"
-                      name="licenseNumber"
-                      className={fieldClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="inviteCode" className={labelClass}>
-                      Board invite code{" "}
-                      <span className="font-normal text-text-muted">(optional)</span>
-                    </label>
-                    <input
-                      id="inviteCode"
-                      name="inviteCode"
-                      className={fieldClass}
-                    />
-                  </div>
-                </div>
-              </fieldset>
-            ) : null}
-
-            <button
-              type="submit"
-              className="w-full rounded-md bg-navy px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-            >
-              Create Free Account
-            </button>
+            <FormActions>
+              <Button type="submit" className="w-full">
+                Create Free Account
+              </Button>
+            </FormActions>
           </form>
         </div>
 
@@ -286,12 +257,9 @@ function CheckYourEmail({ email }: { email: string }) {
             className="mt-5"
           >
             <input type="hidden" name="email" value={email} />
-            <button
-              type="submit"
-              className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-            >
+            <Button type="submit" variant="secondary">
               Resend the email
-            </button>
+            </Button>
           </form>
         </div>
         <p className="mt-4 text-center text-[12px] text-white/55">

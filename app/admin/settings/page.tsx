@@ -2,6 +2,10 @@ import { ConsolePageHeader as PageHeader } from "@/components/console/console-sh
 import { requireStaff } from "@/lib/auth/session";
 import { getLetterSettingsRow } from "@/lib/admin/letter-settings";
 import { createSignedUrl } from "@/lib/storage";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { FileDropzone } from "@/components/ui/file-dropzone";
+import { Input } from "@/components/ui/input";
 import {
   updateLetterSignatory,
   uploadSignatureImage,
@@ -53,32 +57,38 @@ export default async function AdminSettingsPage({
           <h2 className="panel-heading" id="signatory-heading">
             President (approval-letter signatory)
           </h2>
-          <form action={updateLetterSignatory} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <label className="field-label">
-              Name
-              <input
-                type="text"
-                name="presidentName"
-                defaultValue={settings.presidentName}
-                maxLength={120}
-                required
-              />
-            </label>
-            <label className="field-label">
-              Title
-              <input
-                type="text"
-                name="presidentTitle"
-                defaultValue={settings.presidentTitle}
-                maxLength={160}
-                required
-              />
-            </label>
-            <div>
-              <button type="submit" className="btn btn-primary">
-                Save signatory
-              </button>
-            </div>
+          <form action={updateLetterSignatory}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="presidentName" required>
+                  Name
+                </FieldLabel>
+                <Input
+                  id="presidentName"
+                  type="text"
+                  name="presidentName"
+                  defaultValue={settings.presidentName}
+                  maxLength={120}
+                  required
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="presidentTitle" required>
+                  Title
+                </FieldLabel>
+                <Input
+                  id="presidentTitle"
+                  type="text"
+                  name="presidentTitle"
+                  defaultValue={settings.presidentTitle}
+                  maxLength={160}
+                  required
+                />
+              </Field>
+              <FormActions divider={false}>
+                <Button type="submit">Save signatory</Button>
+              </FormActions>
+            </FieldGroup>
           </form>
         </section>
 
@@ -102,9 +112,9 @@ export default async function AdminSettingsPage({
                   }}
                 />
                 <form action={removeSignatureImage}>
-                  <button type="submit" className="btn">
+                  <Button type="submit" variant="secondary" size="sm">
                     Remove image (use script-font signature)
-                  </button>
+                  </Button>
                 </form>
               </div>
             ) : (
@@ -112,17 +122,24 @@ export default async function AdminSettingsPage({
                 No image uploaded. The president name renders in a script font as the signature.
               </p>
             )}
-            <form action={uploadSignatureImage} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <label className="field-label">
-                Upload a new signature
-                <input type="file" name="signatureImage" accept="image/png,image/jpeg" required />
-              </label>
-              <p className="field-hint">PNG or JPG, under 1 MB. Replaces the script-font signature.</p>
-              <div>
-                <button type="submit" className="btn btn-primary">
-                  Upload signature
-                </button>
-              </div>
+            <form action={uploadSignatureImage}>
+              <FieldGroup>
+                <Field>
+                  <FileDropzone
+                    id="signatureImage"
+                    name="signatureImage"
+                    accept="image/png,image/jpeg"
+                    required
+                    title="Upload a new signature"
+                    meta="PNG or JPG, under 1 MB"
+                    aria-describedby="signatureImage-hint"
+                  />
+                  <FieldDescription id="signatureImage-hint">Replaces the script-font signature.</FieldDescription>
+                </Field>
+                <FormActions divider={false}>
+                  <Button type="submit">Upload signature</Button>
+                </FormActions>
+              </FieldGroup>
             </form>
           </div>
         </section>

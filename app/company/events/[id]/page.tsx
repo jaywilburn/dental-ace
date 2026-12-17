@@ -33,6 +33,7 @@ import { saveCompanyEventSurvey } from "@/lib/events/survey-actions";
 import { parseStoredSurvey } from "@/lib/events/survey-schemas";
 import { surveyResponseCounts } from "@/lib/events/survey-response-counts";
 import type { ApplicationStatus, EventType } from "@prisma/client";
+import { Button } from "@/components/ui/button";
 
 /*
   Company-facing event detail: everything a CE provider submitted for an event,
@@ -230,9 +231,9 @@ export default async function CompanyEventDetailPage({
                 {event.status === "REJECTED" ? (
                   <form action={reviseEvent} className="feedback-actions">
                     <input type="hidden" name="eventId" value={event.id} />
-                    <button type="submit" className="btn btn-primary">
+                    <Button type="submit" size="sm">
                       Revise and resubmit
-                    </button>
+                    </Button>
                     <span className="field-hint">
                       Your original credit still covers this, so no new credit is required.
                     </span>

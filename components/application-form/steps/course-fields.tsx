@@ -7,7 +7,7 @@ import {
 } from "@/components/application-form/form-controls";
 import { CountedTextarea } from "@/components/application-form/counted-fields";
 import { FieldError } from "@/components/application-form/field-errors";
-import { inputBase } from "@/components/application-form/form-styles";
+import { NativeSelect } from "@/components/ui/input";
 import {
   COURSE_FORMATS,
   DELIVERY_FORMATS,
@@ -91,18 +91,18 @@ export function CourseFields({
       </FormField>
       <FormField>
         <FormLabel required>Course Subject Matter</FormLabel>
-        <select
+        <NativeSelect
           id="subjectMatter"
           name="subjectMatter"
           defaultValue={pickOption(draft.subjectMatter, CATEGORIES, CATEGORIES[0])}
-          className={inputBase}
+          aria-invalid={errors.subjectMatter ? true : undefined}
         >
           {CATEGORIES.map((opt) => (
             <option key={opt} value={opt}>
               {CATEGORY_LABELS[opt] ?? opt}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <FieldError messages={errors.subjectMatter} />
       </FormField>
       <FormField>

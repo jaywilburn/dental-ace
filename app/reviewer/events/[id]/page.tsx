@@ -5,6 +5,9 @@ import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { approveEvent, rejectEvent } from "@/lib/reviewer/event-actions";
 import { reopenEvent } from "@/lib/reviewer/reopen-actions";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/input";
 import { liveApprovalsFor } from "@/lib/reviewer/committee";
 import { canVote, tallyState } from "@/lib/reviewer/committee-rules";
 import {
@@ -519,36 +522,47 @@ export default async function ReviewEventPage({
                 </p>
               </div>
             ) : (
-            <form action={approveEvent} className="panel decision-form">
+            <form action={approveEvent} className="panel">
               <input type="hidden" name="eventId" value={event.id} />
-              <h2 className="panel-heading" style={{ marginBottom: 0 }}>Approve</h2>
-              <label className="field-label">
-                Reviewer notes (internal, optional)
-                <textarea name="reviewerNotes" placeholder="Optional notes" rows={2} />
-              </label>
-              <button type="submit" className="btn btn-approve decision-btn">
-                {approveLabel(tally, "event")}
-              </button>
+              <h2 className="panel-heading">Approve</h2>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="approve-reviewerNotes">Reviewer notes (internal, optional)</FieldLabel>
+                  <Textarea id="approve-reviewerNotes" name="reviewerNotes" placeholder="Optional notes" rows={2} />
+                </Field>
+              </FieldGroup>
+              <FormActions divider={false}>
+                <Button type="submit" variant="approve">{approveLabel(tally, "event")}</Button>
+              </FormActions>
             </form>
             )}
-            <form action={rejectEvent} className="panel decision-form">
+            <form action={rejectEvent} className="panel">
               <input type="hidden" name="eventId" value={event.id} />
-              <h2 className="panel-heading" style={{ marginBottom: 0 }}>Reject</h2>
-              {error === "reason_required" ? (
-                <p className="banner banner-error" style={{ marginBottom: 0 }}>Please give a reason (at least 10 characters).</p>
-              ) : null}
-              <label className="field-label">
-                Rejection reason (sent to the company)
-                <textarea
-                  name="reason"
-                  placeholder="Reason for rejection (sent to the company)"
-                  rows={2}
-                  required
-                />
-              </label>
-              <button type="submit" className="btn btn-critical decision-btn">
-                Reject event
-              </button>
+              <h2 className="panel-heading">Reject</h2>
+              <FieldGroup>
+                <Field invalid={error === "reason_required"}>
+                  <FieldLabel htmlFor="reject-reason" required>
+                    Rejection reason (sent to the company)
+                  </FieldLabel>
+                  <Textarea
+                    id="reject-reason"
+                    name="reason"
+                    placeholder="Reason for rejection (sent to the company)"
+                    rows={2}
+                    required
+                    aria-invalid={error === "reason_required" ? true : undefined}
+                    aria-describedby={error === "reason_required" ? "reject-reason-error" : undefined}
+                  />
+                  {error === "reason_required" ? (
+                    <FieldError id="reject-reason-error">Please give a reason (at least 10 characters).</FieldError>
+                  ) : null}
+                </Field>
+              </FieldGroup>
+              <FormActions divider={false}>
+                <Button type="submit" variant="critical">
+                  Reject event
+                </Button>
+              </FormActions>
             </form>
           </div>
           ) : null}
@@ -569,29 +583,32 @@ export default async function ReviewEventPage({
               is told it is under review again, the rejection reason is kept,
               and no credit is charged either way.
             </p>
-            {error === "reason_required" ? (
-              <p className="banner banner-error">
-                Give a reason of at least 10 characters.
-              </p>
-            ) : null}
             <form action={reopenEvent} className="inset" style={{ marginTop: 0 }}>
               <input type="hidden" name="eventId" value={event.id} />
-              <label className="field-label">
-                Why are you reopening this? (recorded in the audit log, not sent
-                to the provider)
-                <textarea
-                  name="reason"
-                  required
-                  minLength={10}
-                  rows={2}
-                  placeholder="e.g. The application was complete; the details were collapsed on the review page."
-                />
-              </label>
-              <div>
-                <button type="submit" className="btn btn-primary">
-                  Reopen for review
-                </button>
-              </div>
+              <FieldGroup>
+                <Field invalid={error === "reason_required"}>
+                  <FieldLabel htmlFor="reopen-reason" required>
+                    Why are you reopening this? (recorded in the audit log, not sent
+                    to the provider)
+                  </FieldLabel>
+                  <Textarea
+                    id="reopen-reason"
+                    name="reason"
+                    required
+                    minLength={10}
+                    rows={2}
+                    placeholder="e.g. The application was complete; the details were collapsed on the review page."
+                    aria-invalid={error === "reason_required" ? true : undefined}
+                    aria-describedby={error === "reason_required" ? "reopen-reason-error" : undefined}
+                  />
+                  {error === "reason_required" ? (
+                    <FieldError id="reopen-reason-error">Give a reason of at least 10 characters.</FieldError>
+                  ) : null}
+                </Field>
+              </FieldGroup>
+              <FormActions divider={false}>
+                <Button type="submit">Reopen for review</Button>
+              </FormActions>
             </form>
           </div>
         ) : (

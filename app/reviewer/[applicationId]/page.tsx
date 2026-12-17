@@ -23,6 +23,9 @@ import {
 } from "@/components/application-form/detail-section";
 import { approveApplication, rejectApplication } from "@/lib/reviewer/actions";
 import { reopenApplication } from "@/lib/reviewer/reopen-actions";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/input";
 import { liveApprovalsFor } from "@/lib/reviewer/committee";
 import { canVote, tallyState } from "@/lib/reviewer/committee-rules";
 import {
@@ -194,38 +197,48 @@ export default async function ReviewerApplicationPage({
                   </p>
                 </div>
               ) : (
-              <form action={approveApplication} className="panel decision-form">
+              <form action={approveApplication} className="panel">
                 <input type="hidden" name="applicationId" value={app.id} />
-                <label className="field-label">
-                  Reviewer notes (internal)
-                  <textarea
-                    name="reviewerNotes"
-                    defaultValue="Course materials are thorough. Objectives clearly meet AADB guidelines. Approve."
-                    rows={3}
-                  />
-                </label>
-                <button type="submit" className="btn btn-approve decision-btn">
-                  {approveLabel(tally, "course")}
-                </button>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="approve-reviewerNotes">Reviewer notes (internal)</FieldLabel>
+                    <Textarea
+                      id="approve-reviewerNotes"
+                      name="reviewerNotes"
+                      defaultValue="Course materials are thorough. Objectives clearly meet AADB guidelines. Approve."
+                      rows={3}
+                    />
+                  </Field>
+                </FieldGroup>
+                <FormActions divider={false}>
+                  <Button type="submit" variant="approve">{approveLabel(tally, "course")}</Button>
+                </FormActions>
               </form>
               )}
 
               {viewerCanVote ? (
-              <form action={rejectApplication} className="panel decision-form">
+              <form action={rejectApplication} className="panel">
                 <input type="hidden" name="applicationId" value={app.id} />
-                <label className="field-label">
-                  Rejection reason (sent to company)
-                  <textarea
-                    name="reason"
-                    required
-                    minLength={10}
-                    rows={3}
-                    placeholder="Explain why this application doesn't meet AADB accreditation standards."
-                  />
-                </label>
-                <button type="submit" className="btn btn-critical decision-btn">
-                  Reject
-                </button>
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="reject-reason" required>
+                      Rejection reason (sent to company)
+                    </FieldLabel>
+                    <Textarea
+                      id="reject-reason"
+                      name="reason"
+                      required
+                      minLength={10}
+                      rows={3}
+                      placeholder="Explain why this application doesn't meet AADB accreditation standards."
+                    />
+                  </Field>
+                </FieldGroup>
+                <FormActions divider={false}>
+                  <Button type="submit" variant="critical">
+                    Reject
+                  </Button>
+                </FormActions>
               </form>
               ) : null}
 
@@ -249,22 +262,25 @@ export default async function ReviewerApplicationPage({
               {app.status === "REJECTED" ? (
                 <form action={reopenApplication} className="inset" style={{ marginTop: 0, marginBottom: 12 }}>
                   <input type="hidden" name="applicationId" value={app.id} />
-                  <label className="field-label">
-                    Reopen for review (reason recorded in the audit log, not sent
-                    to the provider)
-                    <textarea
-                      name="reason"
-                      required
-                      minLength={10}
-                      rows={2}
-                      placeholder="e.g. Rejected in error; the application was complete."
-                    />
-                  </label>
-                  <div>
-                    <button type="submit" className="btn btn-primary">
-                      Reopen for review
-                    </button>
-                  </div>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="reopen-reason" required>
+                        Reopen for review (reason recorded in the audit log, not sent
+                        to the provider)
+                      </FieldLabel>
+                      <Textarea
+                        id="reopen-reason"
+                        name="reason"
+                        required
+                        minLength={10}
+                        rows={2}
+                        placeholder="e.g. Rejected in error; the application was complete."
+                      />
+                    </Field>
+                  </FieldGroup>
+                  <FormActions divider={false}>
+                    <Button type="submit">Reopen for review</Button>
+                  </FormActions>
                 </form>
               ) : null}
               <p className="field-hint">

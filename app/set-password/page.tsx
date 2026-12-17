@@ -1,3 +1,7 @@
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+
 export default async function SetPasswordPage({
   searchParams,
 }: {
@@ -21,13 +25,26 @@ export default async function SetPasswordPage({
       {error ? (
         <p className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
       ) : null}
-      <form method="post" action="/api/auth/set-password" className="mt-5 space-y-3">
+      <form method="post" action="/api/auth/set-password" className="mt-5">
         <input type="hidden" name="token" value={token} />
-        <input type="password" name="password" required minLength={10} placeholder="New password (min 10 chars)"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" className="w-full rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white">
-          Set password
-        </button>
+        <FieldGroup>
+          <Field>
+            <Input
+              id="password"
+              type="password"
+              name="password"
+              required
+              minLength={10}
+              placeholder="New password (min 10 chars)"
+              aria-label="New password"
+            />
+          </Field>
+        </FieldGroup>
+        <FormActions divider={false}>
+          <Button type="submit" className="w-full">
+            Set password
+          </Button>
+        </FormActions>
       </form>
     </main>
   );

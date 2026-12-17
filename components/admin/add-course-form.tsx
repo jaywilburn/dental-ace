@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { FieldError } from "@/components/application-form/field-errors";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { QuizFields } from "@/components/application-form/steps/quiz-fields";
 import { CATEGORIES, COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { FORM_LEVEL_KEY } from "@/lib/forms/field-errors";
@@ -26,43 +28,9 @@ import {
   browser's required checks don't block saving half a course; the action
   redirects back here on the saved draft.
 
-  Styled with the console classes (app/portal-ui.css); the page renders inside
-  the admin console shell. QuizFields is shared with the provider wizard and
-  keeps its own styling.
+  Fields use components/ui (the Juice form design, app/forms.css) inside the
+  console panels. QuizFields is shared with the provider wizard.
 */
-
-const INVALID_STYLE: React.CSSProperties = { borderColor: "var(--crit-border)" };
-const FULL_ROW: React.CSSProperties = { gridColumn: "1 / -1" };
-
-/** Label for a control rendered after it (not nested), with the optional
- *  required mark and inline hint the wizard's FormLabel used to show. */
-function FieldLabel({
-  htmlFor,
-  required,
-  hint,
-  children,
-}: {
-  htmlFor: string;
-  required?: boolean;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label htmlFor={htmlFor} className="field-label">
-      {children}
-      {required ? (
-        <span aria-hidden="true" style={{ marginLeft: 3, color: "var(--crit-text)" }}>
-          *
-        </span>
-      ) : null}
-      {hint ? (
-        <span className="field-hint" style={{ marginLeft: 8, fontWeight: 400, fontSize: 11 }}>
-          {hint}
-        </span>
-      ) : null}
-    </label>
-  );
-}
 
 type Action = (prev: AddCourseState, formData: FormData) => Promise<AddCourseState>;
 
@@ -127,8 +95,6 @@ function CourseFields({
   const errorCount = Object.keys(errors).length;
   const invalid = (key: string) => (errors[key] ? true : undefined);
 
-  const invalidStyle = (key: string) => (errors[key] ? INVALID_STYLE : undefined);
-
   return (
     <form action={formAction} className="stack">
       <input type="hidden" name="companyId" value={companyId} />
@@ -148,151 +114,150 @@ function CourseFields({
         <h2 className="panel-heading" id="add-course-heading">
           Course
         </h2>
-        <div className="form-grid" style={{ gap: 16 }}>
-          <div>
-            <FieldLabel htmlFor="courseIdNumber" required hint="Printed on the letter and every certificate">
-              Course ID
-            </FieldLabel>
-            <input
-              id="courseIdNumber"
-              name="courseIdNumber"
-              defaultValue={values?.courseIdNumber ?? ""}
-              required
-              maxLength={COURSE_ID_MAX}
-              placeholder="e.g. ACE-LEG-00124"
-              autoComplete="off"
-              className="field"
-              style={{ fontFamily: "var(--pui-mono)", ...invalidStyle("courseIdNumber") }}
-              aria-invalid={invalid("courseIdNumber")}
-            />
-            <FieldError messages={errors.courseIdNumber} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="legacyCourseId" hint="Optional, e.g. DA236">
-              Previous course number
-            </FieldLabel>
-            <input
-              id="legacyCourseId"
-              name="legacyCourseId"
-              defaultValue={values?.legacyCourseId ?? ""}
-              maxLength={LEGACY_COURSE_ID_MAX}
-              autoComplete="off"
-              className="field"
-              style={invalidStyle("legacyCourseId")}
-              aria-invalid={invalid("legacyCourseId")}
-            />
-            <FieldError messages={errors.legacyCourseId} />
-          </div>
-          <div style={FULL_ROW}>
+        <FieldGroup>
+          <FieldRow>
+            <Field>
+              <FieldLabel htmlFor="courseIdNumber" required>
+                Course ID
+              </FieldLabel>
+              <Input
+                id="courseIdNumber"
+                name="courseIdNumber"
+                mono
+                defaultValue={values?.courseIdNumber ?? ""}
+                required
+                maxLength={COURSE_ID_MAX}
+                placeholder="e.g. ACE-LEG-00124"
+                autoComplete="off"
+                aria-invalid={invalid("courseIdNumber")}
+                aria-describedby="courseIdNumber-hint"
+              />
+              <FieldDescription id="courseIdNumber-hint">Printed on the letter and every certificate.</FieldDescription>
+              <FieldError errors={errors.courseIdNumber} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="legacyCourseId">Previous course number</FieldLabel>
+              <Input
+                id="legacyCourseId"
+                name="legacyCourseId"
+                mono
+                defaultValue={values?.legacyCourseId ?? ""}
+                maxLength={LEGACY_COURSE_ID_MAX}
+                autoComplete="off"
+                aria-invalid={invalid("legacyCourseId")}
+                aria-describedby="legacyCourseId-hint"
+              />
+              <FieldDescription id="legacyCourseId-hint">Optional, e.g. DA236.</FieldDescription>
+              <FieldError errors={errors.legacyCourseId} />
+            </Field>
+          </FieldRow>
+          <Field>
             <FieldLabel htmlFor="courseTitle" required>
               Course title
             </FieldLabel>
-            <input
+            <Input
               id="courseTitle"
               name="courseTitle"
               defaultValue={values?.courseTitle ?? ""}
               required
               minLength={3}
               maxLength={200}
-              className="field"
-              style={invalidStyle("courseTitle")}
               aria-invalid={invalid("courseTitle")}
             />
-            <FieldError messages={errors.courseTitle} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="ceHours" required>
-              CE hours
-            </FieldLabel>
-            <input
-              id="ceHours"
-              name="ceHours"
-              type="number"
-              inputMode="decimal"
-              min={0.5}
-              max={40}
-              step={0.01}
-              defaultValue={values?.ceHours ?? ""}
-              required
-              className="field tabular-nums"
-              style={invalidStyle("ceHours")}
-              aria-invalid={invalid("ceHours")}
-            />
-            <FieldError messages={errors.ceHours} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="courseType" required>
-              Subject
-            </FieldLabel>
-            <select
-              id="courseType"
-              name="courseType"
-              defaultValue={values?.courseType ?? ""}
-              required
-              className="field"
-              style={invalidStyle("courseType")}
-              aria-invalid={invalid("courseType")}
-            >
-              <option value="" disabled>
-                Choose a subject
-              </option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+            <FieldError errors={errors.courseTitle} />
+          </Field>
+          <FieldRow>
+            <Field>
+              <FieldLabel htmlFor="ceHours" required>
+                CE hours
+              </FieldLabel>
+              <Input
+                id="ceHours"
+                name="ceHours"
+                type="number"
+                inputMode="decimal"
+                min={0.5}
+                max={40}
+                step={0.01}
+                defaultValue={values?.ceHours ?? ""}
+                required
+                className="tabular-nums"
+                aria-invalid={invalid("ceHours")}
+              />
+              <FieldError errors={errors.ceHours} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="courseType" required>
+                Subject
+              </FieldLabel>
+              <NativeSelect
+                id="courseType"
+                name="courseType"
+                defaultValue={values?.courseType ?? ""}
+                required
+                aria-invalid={invalid("courseType")}
+              >
+                <option value="" disabled>
+                  Choose a subject
                 </option>
-              ))}
-            </select>
-            <FieldError messages={errors.courseType} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="deliveryMethod" required hint="Printed on the letter">
-              Course format
-            </FieldLabel>
-            <select
-              id="deliveryMethod"
-              name="deliveryMethod"
-              defaultValue={values?.deliveryMethod ?? ""}
-              required
-              className="field"
-              style={invalidStyle("deliveryMethod")}
-              aria-invalid={invalid("deliveryMethod")}
-            >
-              <option value="" disabled>
-                Choose a format
-              </option>
-              {COURSE_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </NativeSelect>
+              <FieldError errors={errors.courseType} />
+            </Field>
+          </FieldRow>
+          <FieldRow>
+            <Field>
+              <FieldLabel htmlFor="deliveryMethod" required>
+                Course format
+              </FieldLabel>
+              <NativeSelect
+                id="deliveryMethod"
+                name="deliveryMethod"
+                defaultValue={values?.deliveryMethod ?? ""}
+                required
+                aria-invalid={invalid("deliveryMethod")}
+                aria-describedby="deliveryMethod-hint"
+              >
+                <option value="" disabled>
+                  Choose a format
                 </option>
-              ))}
-            </select>
-            <FieldError messages={errors.deliveryMethod} />
-          </div>
-          <div>
-            <FieldLabel htmlFor="approvedOn" required hint="Today if you don't know it">
-              Approval date
-            </FieldLabel>
-            <input
-              id="approvedOn"
-              name="approvedOn"
-              type="date"
-              max={today}
-              value={approvedOn}
-              onChange={(e) => setApprovedOn(e.target.value)}
-              required
-              className="field"
-              style={invalidStyle("approvedOn")}
-              aria-invalid={invalid("approvedOn")}
-              aria-describedby="approvedOn-expiry"
-            />
-            <p id="approvedOn-expiry" className="field-hint tabular-nums" style={{ marginTop: 6 }}>
-              {validDate
-                ? `Accredited until ${formatDate(expiryIsoFor(approvedOn))} (${ACCREDITATION_YEARS} years).`
-                : `Accreditation lasts ${ACCREDITATION_YEARS} years from this date.`}
-            </p>
-            <FieldError messages={errors.approvedOn} />
-          </div>
-        </div>
+                {COURSE_FORMATS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </NativeSelect>
+              <FieldDescription id="deliveryMethod-hint">Printed on the letter.</FieldDescription>
+              <FieldError errors={errors.deliveryMethod} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="approvedOn" required>
+                Approval date
+              </FieldLabel>
+              <Input
+                id="approvedOn"
+                name="approvedOn"
+                type="date"
+                max={today}
+                value={approvedOn}
+                onChange={(e) => setApprovedOn(e.target.value)}
+                required
+                aria-invalid={invalid("approvedOn")}
+                aria-describedby="approvedOn-expiry"
+              />
+              <FieldDescription id="approvedOn-expiry" className="tabular-nums">
+                {validDate
+                  ? `Accredited until ${formatDate(expiryIsoFor(approvedOn))} (${ACCREDITATION_YEARS} years). Use today if you don't know the date.`
+                  : `Accreditation lasts ${ACCREDITATION_YEARS} years from this date.`}
+              </FieldDescription>
+              <FieldError errors={errors.approvedOn} />
+            </Field>
+          </FieldRow>
+        </FieldGroup>
       </section>
 
       <section className="panel" aria-labelledby="add-course-quiz-heading">
@@ -304,34 +269,19 @@ function CourseFields({
         </div>
       </section>
 
-      <div className="stack-tight">
-        <div className="row-actions">
-          <button
-            type="submit"
-            disabled={pending}
-            className="btn btn-primary"
-            style={pending ? { opacity: 0.6 } : undefined}
-          >
-            {pending ? "Saving…" : "Add course"}
-          </button>
-          <button
-            type="submit"
-            name="intent"
-            value="draft"
-            formNoValidate
-            disabled={pending}
-            className="btn"
-            style={pending ? { opacity: 0.6 } : undefined}
-          >
-            Save draft
-          </button>
-        </div>
-        <p className="field-hint" style={{ marginTop: 4 }}>
+      <FormActions>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Add course"}
+        </Button>
+        <Button type="submit" variant="secondary" name="intent" value="draft" formNoValidate disabled={pending}>
+          Save draft
+        </Button>
+        <FieldDescription className="basis-full">
           Add course puts it on the company&apos;s dashboard. No application credit is used, no email is sent and it is
           recorded in the audit log. Save draft keeps what you have so far, even if fields are blank. Drafts are only
           visible to admins.
-        </p>
-      </div>
+        </FieldDescription>
+      </FormActions>
     </form>
   );
 }

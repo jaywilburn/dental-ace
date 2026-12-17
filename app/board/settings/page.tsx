@@ -3,6 +3,9 @@ import { requireBoard } from "@/lib/board/scope";
 import { updateBoardSettings } from "@/lib/board/settings/update";
 import { parseStoredSettings } from "@/lib/board/settings/schema";
 import { stateName } from "@/lib/protrack/reference";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { CheckboxRow, Input } from "@/components/ui/input";
 
 /*
   /board/settings: editor for the board's identity + the cron toggles the
@@ -53,15 +56,17 @@ export default async function BoardSettingsPage({
           <p className="panel-note" style={{ marginBottom: 16 }}>
             Shown on outbound notices and the public /verify lookup.
           </p>
-          <div className="form-grid">
-            <label className="field-label" style={{ gridColumn: "1 / -1" }}>
-              Board name
-              <input id="name" name="name" type="text" required maxLength={200} defaultValue={board.name} />
-            </label>
-            <div>
-              <label className="field-label">
-                Admin email
-                <input
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="name" required>
+                Board name
+              </FieldLabel>
+              <Input id="name" name="name" type="text" required maxLength={200} defaultValue={board.name} />
+            </Field>
+            <FieldRow>
+              <Field>
+                <FieldLabel htmlFor="adminEmail">Admin email</FieldLabel>
+                <Input
                   id="adminEmail"
                   name="adminEmail"
                   type="email"
@@ -69,15 +74,13 @@ export default async function BoardSettingsPage({
                   placeholder="board-admin@texas.gov"
                   aria-describedby="adminEmail-hint"
                 />
-              </label>
-              <p className="field-hint" id="adminEmail-hint" style={{ marginTop: 6 }}>
-                Fallback recipient for the daily summary if no dedicated address is set.
-              </p>
-            </div>
-            <div>
-              <label className="field-label">
-                Daily summary email
-                <input
+                <FieldDescription id="adminEmail-hint">
+                  Fallback recipient for the daily summary if no dedicated address is set.
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="dailySummaryEmail">Daily summary email</FieldLabel>
+                <Input
                   id="dailySummaryEmail"
                   name="dailySummaryEmail"
                   type="email"
@@ -85,12 +88,10 @@ export default async function BoardSettingsPage({
                   placeholder="compliance@texas.gov"
                   aria-describedby="dailySummaryEmail-hint"
                 />
-              </label>
-              <p className="field-hint" id="dailySummaryEmail-hint" style={{ marginTop: 6 }}>
-                Where the daily compliance digest is sent.
-              </p>
-            </div>
-          </div>
+                <FieldDescription id="dailySummaryEmail-hint">Where the daily compliance digest is sent.</FieldDescription>
+              </Field>
+            </FieldRow>
+          </FieldGroup>
           <div className="inset" style={{ marginTop: 16 }}>
             <p className="field-hint">
               State:{" "}
@@ -109,46 +110,46 @@ export default async function BoardSettingsPage({
           <p className="panel-note" style={{ marginBottom: 16 }}>
             Pre-fill values for the audit form and the notice composer. You can always override per run.
           </p>
-          <div className="form-grid">
-            <div>
-              <label className="field-label">
+          <FieldRow>
+            <Field>
+              <FieldLabel htmlFor="defaultSamplePercent" required>
                 Default sample size (%)
-                <input
-                  id="defaultSamplePercent"
-                  name="defaultSamplePercent"
-                  type="number"
-                  min={5}
-                  max={50}
-                  step={1}
-                  required
-                  defaultValue={settings.defaultSamplePercent}
-                  aria-describedby="defaultSamplePercent-hint"
-                />
-              </label>
-              <p className="field-hint" id="defaultSamplePercent-hint" style={{ marginTop: 6 }}>
+              </FieldLabel>
+              <Input
+                id="defaultSamplePercent"
+                name="defaultSamplePercent"
+                type="number"
+                min={5}
+                max={50}
+                step={1}
+                required
+                defaultValue={settings.defaultSamplePercent}
+                aria-describedby="defaultSamplePercent-hint"
+              />
+              <FieldDescription id="defaultSamplePercent-hint">
                 Pre-selected on the &ldquo;Run audit&rdquo; form (5–50%).
-              </p>
-            </div>
-            <div>
-              <label className="field-label">
+              </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="deficiencyResponseDays" required>
                 Deficiency response window (days)
-                <input
-                  id="deficiencyResponseDays"
-                  name="deficiencyResponseDays"
-                  type="number"
-                  min={7}
-                  max={180}
-                  step={1}
-                  required
-                  defaultValue={settings.deficiencyResponseDays}
-                  aria-describedby="deficiencyResponseDays-hint"
-                />
-              </label>
-              <p className="field-hint" id="deficiencyResponseDays-hint" style={{ marginTop: 6 }}>
+              </FieldLabel>
+              <Input
+                id="deficiencyResponseDays"
+                name="deficiencyResponseDays"
+                type="number"
+                min={7}
+                max={180}
+                step={1}
+                required
+                defaultValue={settings.deficiencyResponseDays}
+                aria-describedby="deficiencyResponseDays-hint"
+              />
+              <FieldDescription id="deficiencyResponseDays-hint">
                 Used to pre-fill the deadline date on the initial notice composer (7–180 days).
-              </p>
-            </div>
-          </div>
+              </FieldDescription>
+            </Field>
+          </FieldRow>
         </section>
 
         <section className="panel" aria-labelledby="automation-heading">
@@ -158,7 +159,7 @@ export default async function BoardSettingsPage({
           <p className="panel-note" style={{ marginBottom: 16 }}>
             Toggle the nightly behaviors. Turning a toggle off pauses that cron pass for this board only.
           </p>
-          <ul className="row-list">
+          <FieldGroup>
             <SettingToggle
               name="autoFollowup30d"
               label="Send 30-day follow-up notices automatically"
@@ -183,14 +184,12 @@ export default async function BoardSettingsPage({
               hint="Public certificate lookup uses verified-only records and never reveals license numbers from name searches."
               defaultChecked={settings.publicLookupEnabled}
             />
-          </ul>
+          </FieldGroup>
         </section>
 
-        <div>
-          <button type="submit" className="btn btn-primary">
-            Save settings
-          </button>
-        </div>
+        <FormActions>
+          <Button type="submit">Save settings</Button>
+        </FormActions>
       </form>
     </div>
   );
@@ -208,28 +207,8 @@ function SettingToggle({
   defaultChecked: boolean;
 }) {
   return (
-    <li className="row-item">
-      <label
-        htmlFor={name}
-        style={{ display: "flex", alignItems: "flex-start", gap: 12, cursor: "pointer" }}
-      >
-        <input
-          id={name}
-          name={name}
-          type="checkbox"
-          defaultChecked={defaultChecked}
-          aria-describedby={`${name}-hint`}
-          style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0, cursor: "pointer", accentColor: "var(--accent)" }}
-        />
-        <span style={{ minWidth: 0 }}>
-          <span className="row-title" style={{ display: "block" }}>
-            {label}
-          </span>
-          <span className="row-meta" id={`${name}-hint`} style={{ display: "block", marginTop: 2 }}>
-            {hint}
-          </span>
-        </span>
-      </label>
-    </li>
+    <CheckboxRow id={name} name={name} defaultChecked={defaultChecked} description={hint}>
+      {label}
+    </CheckboxRow>
   );
 }

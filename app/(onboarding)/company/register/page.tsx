@@ -8,6 +8,9 @@ import {
   FormInput,
   FormLabel,
 } from "@/components/application-form/form-controls";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldRow } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/input";
 import { requireUser } from "@/lib/auth/session";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { registerCompany } from "@/lib/company/register-actions";
@@ -24,9 +27,6 @@ import { registerCompany } from "@/lib/company/register-actions";
   approve it before the company is created and the user's companyId is set.
   Users with an open request land on the submitted state instead of the form.
 */
-
-const selectClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none transition-colors focus:border-ace focus:ring-2 focus:ring-ace/30";
 
 export default async function CompanyRegisterPage({
   searchParams,
@@ -114,8 +114,9 @@ export default async function CompanyRegisterPage({
         <form action={registerCompany} className="mt-5 space-y-5">
           <FormCard title="Organization">
             <FormField fullWidth>
-              <FormLabel required>Organization Name</FormLabel>
+              <FormLabel required htmlFor="register-name">Organization Name</FormLabel>
               <FormInput
+                id="register-name"
                 name="name"
                 required
                 minLength={2}
@@ -124,8 +125,9 @@ export default async function CompanyRegisterPage({
               />
             </FormField>
             <FormField>
-              <FormLabel required>Contact Email</FormLabel>
+              <FormLabel required htmlFor="register-contact-email">Contact Email</FormLabel>
               <FormInput
+                id="register-contact-email"
                 name="contactEmail"
                 type="email"
                 required
@@ -134,8 +136,9 @@ export default async function CompanyRegisterPage({
               />
             </FormField>
             <FormField>
-              <FormLabel>Contact Phone</FormLabel>
+              <FormLabel htmlFor="register-contact-phone">Contact Phone</FormLabel>
               <FormInput
+                id="register-contact-phone"
                 name="contactPhone"
                 type="tel"
                 maxLength={40}
@@ -146,8 +149,9 @@ export default async function CompanyRegisterPage({
 
           <FormCard title="Mailing Address">
             <FormField fullWidth>
-              <FormLabel required>Street Address</FormLabel>
+              <FormLabel required htmlFor="register-address-line1">Street Address</FormLabel>
               <FormInput
+                id="register-address-line1"
                 name="addressLine1"
                 required
                 minLength={3}
@@ -156,16 +160,18 @@ export default async function CompanyRegisterPage({
               />
             </FormField>
             <FormField fullWidth>
-              <FormLabel>Suite / Unit</FormLabel>
+              <FormLabel htmlFor="register-address-line2">Suite / Unit</FormLabel>
               <FormInput
+                id="register-address-line2"
                 name="addressLine2"
                 maxLength={200}
                 autoComplete="address-line2"
               />
             </FormField>
             <FormField>
-              <FormLabel required>City</FormLabel>
+              <FormLabel required htmlFor="register-city">City</FormLabel>
               <FormInput
+                id="register-city"
                 name="city"
                 required
                 minLength={2}
@@ -174,12 +180,12 @@ export default async function CompanyRegisterPage({
               />
             </FormField>
             <FormField>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <FormLabel required>State/Province</FormLabel>
-                  <select
+              <FieldRow>
+                <Field>
+                  <FormLabel required htmlFor="register-state">State/Province</FormLabel>
+                  <NativeSelect
+                    id="register-state"
                     name="state"
-                    className={selectClass}
                     defaultValue=""
                     required
                   >
@@ -187,10 +193,10 @@ export default async function CompanyRegisterPage({
                       Pick a state or province
                     </option>
                     <JurisdictionOptions />
-                  </select>
-                </div>
-                <div>
-                  <FormLabel required>ZIP/Postal Code</FormLabel>
+                  </NativeSelect>
+                </Field>
+                <Field>
+                  <FormLabel required htmlFor="register-zip">ZIP/Postal Code</FormLabel>
                   {/* Shape check only: either format passes here, and the
                       server matches the format to the selected state or
                       province. The hyphen is escaped because browsers compile
@@ -198,6 +204,7 @@ export default async function CompanyRegisterPage({
                       character class is a syntax error that silently disables
                       the whole pattern. */}
                   <FormInput
+                    id="register-zip"
                     name="zip"
                     required
                     pattern="\d{5}(-\d{4})?|[A-Za-z]\d[A-Za-z][ \-]?\d[A-Za-z]\d"
@@ -206,19 +213,14 @@ export default async function CompanyRegisterPage({
                     placeholder="78701 or A1A 1A1"
                     autoComplete="postal-code"
                   />
-                </div>
-              </div>
+                </Field>
+              </FieldRow>
             </FormField>
           </FormCard>
 
-          <div className="flex items-center justify-end">
-            <button
-              type="submit"
-              className="rounded-md bg-navy px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-            >
-              Register Organization
-            </button>
-          </div>
+          <FormActions divider={false} align="end">
+            <Button type="submit">Register Organization</Button>
+          </FormActions>
         </form>
       </div>
     </main>

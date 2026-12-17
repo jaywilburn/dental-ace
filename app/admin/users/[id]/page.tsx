@@ -4,6 +4,9 @@ import { ConsolePageHeader as PageHeader } from "@/components/console/console-sh
 import { EntitlementBadges } from "@/components/admin/entitlement-badges";
 import { ConfirmSuspendUser } from "@/components/admin/confirm-suspend-user";
 import { ConfirmDeleteUser } from "@/components/admin/confirm-delete-user";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldRow } from "@/components/ui/field";
+import { Input, NativeSelect } from "@/components/ui/input";
 import { evaluateDeletable } from "@/lib/admin/deletion-rules";
 import { gatherDeletionFacts } from "@/lib/admin/deletion";
 import { requireStaff } from "@/lib/auth/session";
@@ -128,9 +131,9 @@ export default async function AdminUserDetailPage({
             <span>This account is suspended and cannot sign in.</span>
             <form action={unsuspendAccount}>
               <input type="hidden" name="userId" value={user.id} />
-              <button type="submit" className="btn btn-primary">
+              <Button type="submit" size="sm">
                 Reinstate
-              </button>
+              </Button>
             </form>
           </div>
         ) : null}
@@ -139,23 +142,33 @@ export default async function AdminUserDetailPage({
           {/* Profile */}
           <section className="panel" aria-labelledby="profile-heading">
             <h2 className="panel-heading" id="profile-heading">Profile</h2>
-            <form action={updateProfile} className="form-grid">
+            <form action={updateProfile}>
               <input type="hidden" name="userId" value={user.id} />
-              <label className="field-label">
-                First name
-                <input name="firstName" defaultValue={user.firstName ?? ""} required />
-              </label>
-              <label className="field-label">
-                Last name
-                <input name="lastName" defaultValue={user.lastName ?? ""} required />
-              </label>
-              <label className="field-label" style={{ gridColumn: "1 / -1" }}>
-                Email (login)
-                <input name="email" type="email" defaultValue={user.email} required />
-              </label>
-              <div>
-                <button type="submit" className="btn btn-primary">Save profile</button>
-              </div>
+              <FieldGroup>
+                <FieldRow>
+                  <Field>
+                    <FieldLabel htmlFor="firstName" required>
+                      First name
+                    </FieldLabel>
+                    <Input id="firstName" name="firstName" defaultValue={user.firstName ?? ""} required />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="lastName" required>
+                      Last name
+                    </FieldLabel>
+                    <Input id="lastName" name="lastName" defaultValue={user.lastName ?? ""} required />
+                  </Field>
+                </FieldRow>
+                <Field>
+                  <FieldLabel htmlFor="email" required>
+                    Email (login)
+                  </FieldLabel>
+                  <Input id="email" name="email" type="email" defaultValue={user.email} required />
+                </Field>
+                <FormActions divider={false}>
+                  <Button type="submit">Save profile</Button>
+                </FormActions>
+              </FieldGroup>
             </form>
           </section>
 
@@ -175,23 +188,23 @@ export default async function AdminUserDetailPage({
                   <>
                     <form action={markEmailVerified}>
                       <input type="hidden" name="userId" value={user.id} />
-                      <button type="submit" className="btn">
+                      <Button type="submit" variant="secondary" size="sm">
                         Mark email verified
-                      </button>
+                      </Button>
                     </form>
                     <form action={resendVerification}>
                       <input type="hidden" name="userId" value={user.id} />
-                      <button type="submit" className="btn">
+                      <Button type="submit" variant="secondary" size="sm">
                         Resend verification
-                      </button>
+                      </Button>
                     </form>
                   </>
                 ) : null}
                 <form action={sendSetPasswordLink}>
                   <input type="hidden" name="userId" value={user.id} />
-                  <button type="submit" className="btn">
+                  <Button type="submit" variant="secondary" size="sm">
                     Send set-password link
-                  </button>
+                  </Button>
                 </form>
                 {!user.disabledAt ? (
                   <ConfirmSuspendUser userId={user.id} email={user.email} ownershipSummary={ownershipSummary} />
@@ -212,19 +225,28 @@ export default async function AdminUserDetailPage({
             {/* Staff role */}
             <form action={setStaffRole} className="inset" style={{ marginTop: 0 }}>
               <input type="hidden" name="userId" value={user.id} />
-              <p className="row-title">Staff role</p>
-              <label className="field-label">
-                Role
-                <select name="staffRole" defaultValue={user.staffRole}>
-                  <option value="NONE">None (no staff access)</option>
-                  <option value="REVIEWER">Reviewer</option>
-                  <option value="ADMIN">Admin</option>
-                </select>
-              </label>
-              <p className="field-hint">Admin unlocks /admin + /reviewer. Reviewer unlocks /reviewer.</p>
-              <div>
-                <button type="submit" className="btn btn-primary">Save role</button>
-              </div>
+              <FieldGroup>
+                <p className="row-title">Staff role</p>
+                <Field>
+                  <FieldLabel htmlFor="staffRole">Role</FieldLabel>
+                  <NativeSelect
+                    id="staffRole"
+                    name="staffRole"
+                    defaultValue={user.staffRole}
+                    aria-describedby="staffRole-hint"
+                  >
+                    <option value="NONE">None (no staff access)</option>
+                    <option value="REVIEWER">Reviewer</option>
+                    <option value="ADMIN">Admin</option>
+                  </NativeSelect>
+                  <FieldDescription id="staffRole-hint">
+                    Admin unlocks /admin + /reviewer. Reviewer unlocks /reviewer.
+                  </FieldDescription>
+                </Field>
+                <FormActions divider={false}>
+                  <Button type="submit">Save role</Button>
+                </FormActions>
+              </FieldGroup>
             </form>
 
             {/* DentalACE company */}
@@ -236,82 +258,94 @@ export default async function AdminUserDetailPage({
                   <p className="row-meta">
                     Linked to <strong className="cell-strong">{user.company.name}</strong>
                   </p>
-                  <button type="submit" className="btn">
+                  <Button type="submit" variant="secondary" size="sm">
                     Unlink
-                  </button>
+                  </Button>
                 </form>
               ) : (
-                <form action={linkCompany} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <form action={linkCompany}>
                   <input type="hidden" name="userId" value={user.id} />
-                  <label className="field-label">
-                    Company
-                    <select name="companyId" required defaultValue="">
-                      <option value="" disabled>Select a company…</option>
-                      {companies.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <div>
-                    <button type="submit" className="btn btn-primary">Link company</button>
-                  </div>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="link-companyId" required>
+                        Company
+                      </FieldLabel>
+                      <NativeSelect id="link-companyId" name="companyId" required defaultValue="">
+                        <option value="" disabled>Select a company…</option>
+                        {companies.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </NativeSelect>
+                    </Field>
+                    <FormActions divider={false}>
+                      <Button type="submit">Link company</Button>
+                    </FormActions>
+                  </FieldGroup>
                 </form>
               )}
-              <p className="field-hint">The company holds prepaid credits and billing.</p>
+              <FieldDescription>The company holds prepaid credits and billing.</FieldDescription>
             </div>
 
             {/* ProTrack */}
             <form action={setProtrackTier} className="inset" style={{ marginTop: 0 }}>
               <input type="hidden" name="userId" value={user.id} />
-              <p className="row-title">ProTrack tier</p>
-              <div className="form-grid">
-                <label className="field-label">
-                  Tier
-                  <select name="protrackTier" defaultValue={user.protrackTier}>
-                    <option value="FREE">Free</option>
-                    <option value="PRO">Pro</option>
-                  </select>
-                </label>
-                <label className="field-label">
-                  Pro expires
-                  <input type="date" name="proExpiresAt" defaultValue={proExpiresValue} />
-                </label>
-              </div>
-              <p className="field-hint">
-                Manual grant for comps/support. It does not create a Stripe subscription, the two can diverge.
-                {user.subscription ? ` Stripe: ${user.subscription.status}.` : ""}
-              </p>
-              <div>
-                <button type="submit" className="btn btn-primary">Save ProTrack</button>
-              </div>
+              <FieldGroup>
+                <p className="row-title">ProTrack tier</p>
+                <FieldRow>
+                  <Field>
+                    <FieldLabel htmlFor="protrackTier">Tier</FieldLabel>
+                    <NativeSelect id="protrackTier" name="protrackTier" defaultValue={user.protrackTier}>
+                      <option value="FREE">Free</option>
+                      <option value="PRO">Pro</option>
+                    </NativeSelect>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="proExpiresAt">Pro expires</FieldLabel>
+                    <Input id="proExpiresAt" type="date" name="proExpiresAt" defaultValue={proExpiresValue} />
+                  </Field>
+                </FieldRow>
+                <FieldDescription>
+                  Manual grant for comps/support. It does not create a Stripe subscription, the two can diverge.
+                  {user.subscription ? ` Stripe: ${user.subscription.status}.` : ""}
+                </FieldDescription>
+                <FormActions divider={false}>
+                  <Button type="submit">Save ProTrack</Button>
+                </FormActions>
+              </FieldGroup>
             </form>
 
             {/* Verify */}
             <form action={setVerifyAccess} className="inset" style={{ marginTop: 0 }}>
               <input type="hidden" name="userId" value={user.id} />
-              <p className="row-title">Verify access</p>
-              <div className="form-grid">
-                <label className="field-label">
-                  Access
-                  <select name="verifyAccess" defaultValue={user.verifyAccess ? "true" : "false"}>
-                    <option value="false">No access</option>
-                    <option value="true">Granted</option>
-                  </select>
-                </label>
-                <label className="field-label">
-                  State board
-                  <select name="boardId" defaultValue={user.boardId ?? ""}>
-                    <option value="">No board</option>
-                    {boards.map((b) => (
-                      <option key={b.id} value={b.id}>{b.state}: {b.name}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <p className="field-hint">Grants the /board portal for a state board.</p>
-              <div>
-                <button type="submit" className="btn btn-primary">Save Verify</button>
-              </div>
+              <FieldGroup>
+                <p className="row-title">Verify access</p>
+                <FieldRow>
+                  <Field>
+                    <FieldLabel htmlFor="verifyAccess">Access</FieldLabel>
+                    <NativeSelect
+                      id="verifyAccess"
+                      name="verifyAccess"
+                      defaultValue={user.verifyAccess ? "true" : "false"}
+                    >
+                      <option value="false">No access</option>
+                      <option value="true">Granted</option>
+                    </NativeSelect>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="boardId">State board</FieldLabel>
+                    <NativeSelect id="boardId" name="boardId" defaultValue={user.boardId ?? ""}>
+                      <option value="">No board</option>
+                      {boards.map((b) => (
+                        <option key={b.id} value={b.id}>{b.state}: {b.name}</option>
+                      ))}
+                    </NativeSelect>
+                  </Field>
+                </FieldRow>
+                <FieldDescription>Grants the /board portal for a state board.</FieldDescription>
+                <FormActions divider={false}>
+                  <Button type="submit">Save Verify</Button>
+                </FormActions>
+              </FieldGroup>
             </form>
           </div>
         </section>
@@ -349,14 +383,9 @@ export default async function AdminUserDetailPage({
               </div>
             ) : (
               <div className="row-actions">
-                <button
-                  type="button"
-                  disabled
-                  className="btn btn-critical"
-                  style={{ opacity: 0.5, cursor: "not-allowed" }}
-                >
+                <Button variant="critical" size="sm" disabled>
                   Delete account
-                </button>
+                </Button>
                 <span className="row-meta">{deletion.reason}</span>
               </div>
             )}

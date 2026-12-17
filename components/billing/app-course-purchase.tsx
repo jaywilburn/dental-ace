@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { startCheckout } from "@/lib/billing/start-checkout";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   APP_COURSE_TIERS,
   MAX_APP_COURSE_QTY,
@@ -48,9 +51,10 @@ export function AppCoursePurchase() {
 
       <form action={startCheckout} className="checkout-row">
         <input type="hidden" name="skuId" value="app_course" />
-        <label className="field-label">
-          Number of courses
-          <input
+        <Field>
+          <FieldLabel htmlFor="app-course-quantity">Number of courses</FieldLabel>
+          <Input
+            id="app-course-quantity"
             type="number"
             name="quantity"
             min={1}
@@ -60,14 +64,14 @@ export function AppCoursePurchase() {
             onBlur={() => setQty(clamped)}
             style={{ width: 112 }}
           />
-        </label>
+        </Field>
         <div>
           <p className="field-hint">{formatPrice(unit)} per course</p>
           <p className="price-amount">{formatPrice(total)}</p>
         </div>
-        <button type="submit" className="btn btn-primary checkout-btn">
+        <Button type="submit" className="ml-auto max-[720px]:ml-0 max-[720px]:w-full">
           Continue to checkout
-        </button>
+        </Button>
       </form>
     </section>
   );

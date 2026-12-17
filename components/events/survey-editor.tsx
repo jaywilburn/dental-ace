@@ -2,7 +2,9 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FieldError } from "@/components/application-form/field-errors";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRow, FieldSet } from "@/components/ui/field";
+import { CheckboxRow, Input, NativeSelect, Textarea } from "@/components/ui/input";
 import {
   SURVEY_FORM_KEY,
   SURVEY_MAX_QUESTIONS,
@@ -37,25 +39,11 @@ import type { SurveySaveAction, SurveySaveState } from "@/lib/events/survey-save
   No drag and drop and no animation: Move up / Move down buttons are keyboard
   and screen-reader friendly by default.
 
-  Styled with the console classes (app/portal-ui.css, scoped .pui): both pages
-  that mount it render inside the console shell, in a .panel.
+  Controls use components/ui (the Juice form design, app/forms.css); the card
+  and list chrome around them uses the console classes (app/portal-ui.css,
+  scoped .pui), since both pages that mount it render inside the console shell,
+  in a .panel. A rejected control turns red from its aria-invalid.
 */
-
-/** Red border on a control the server rejected, so the text is not the only signal. */
-const INVALID_STYLE: React.CSSProperties = { borderColor: "var(--crit-border)" };
-
-/** .btn has no disabled look of its own. */
-function disabledStyle(disabled: boolean): React.CSSProperties | undefined {
-  return disabled ? { opacity: 0.45, cursor: "not-allowed" } : undefined;
-}
-
-function RequiredMark() {
-  return (
-    <span aria-hidden="true" style={{ marginLeft: 3, color: "var(--crit-text)" }}>
-      *
-    </span>
-  );
-}
 
 type Draft = {
   key: string;
@@ -294,9 +282,7 @@ export function SurveyEditor({
             <p className="field-hint">
               This event has no survey yet, so attendees go straight from the quiz to their certificate.
             </p>
-            <button type="button" onClick={addQuestion} className="btn btn-primary">
-              Add first question
-            </button>
+            <Button onClick={addQuestion}>Add first question</Button>
           </div>
         ) : (
           <ol style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -316,20 +302,11 @@ export function SurveyEditor({
         )}
       </fieldset>
 
-      <div
-        className="survey-strip"
-        style={{ marginTop: 0, borderTopColor: "var(--border)" }}
-      >
+      <FormActions align="between">
         {drafts.length > 0 ? (
-          <button
-            type="button"
-            onClick={addQuestion}
-            disabled={atMax || pending}
-            className="btn"
-            style={disabledStyle(atMax || pending)}
-          >
+          <Button variant="secondary" onClick={addQuestion} disabled={atMax || pending}>
             {atMax ? `Limit of ${SURVEY_MAX_QUESTIONS} questions reached` : "+ Add question"}
-          </button>
+          </Button>
         ) : (
           <span />
         )}
@@ -344,17 +321,12 @@ export function SurveyEditor({
                   : null}
           </p>
           {drafts.length > 0 || dirty ? (
-            <button
-              type="submit"
-              disabled={pending}
-              className="btn btn-primary"
-              style={pending ? { opacity: 0.7, cursor: "wait" } : undefined}
-            >
+            <Button type="submit" disabled={pending}>
               {pending ? "Saving..." : "Save survey"}
-            </button>
+            </Button>
           ) : null}
         </div>
-      </div>
+      </FormActions>
 
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -406,65 +378,45 @@ function QuestionCard({
 
   const errId = (field: string) => `${d.key}-${field.replace(/\./g, "-")}-error`;
   const describe = (field: string) => (errors[field]?.length ? errId(field) : undefined);
-  const fieldError = (field: string) =>
-    errors[field]?.length ? (
-      <div id={errId(field)}>
-        <FieldError messages={errors[field]} />
-      </div>
-    ) : null;
+  const fieldError = (field: string) => <FieldError id={errId(field)} errors={errors[field]} />;
 
   return (
-    <li
-      className="inset"
-      style={{
-        marginTop: 0,
-        gap: 14,
-        ...(Object.keys(errors).length > 0 ? INVALID_STYLE : null),
-      }}
-    >
+    <li className="inset" style={{ marginTop: 0, gap: 14 }}>
       <div className="row-main" style={{ paddingBottom: 10, borderBottom: "1px solid var(--border)" }}>
         <h3 className="row-title tabular-nums">Question {n}</h3>
         <div className="row-actions" style={{ gap: 6 }}>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             id={`${d.key}-move-up`}
             onClick={() => onMove(-1)}
             disabled={index === 0}
             aria-label={`Move question ${n} up`}
-            className="btn"
-            style={{ minWidth: 30, padding: "0 8px", ...disabledStyle(index === 0) }}
           >
             <span aria-hidden>↑</span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             id={`${d.key}-move-down`}
             onClick={() => onMove(1)}
             disabled={index === total - 1}
             aria-label={`Move question ${n} down`}
-            className="btn"
-            style={{ minWidth: 30, padding: "0 8px", ...disabledStyle(index === total - 1) }}
           >
             <span aria-hidden>↓</span>
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete question ${n}`}
-            className="btn btn-critical"
-          >
+          </Button>
+          <Button variant="critical" size="sm" onClick={onDelete} aria-label={`Delete question ${n}`}>
             Delete
-          </button>
+          </Button>
         </div>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div>
-          <label htmlFor={promptId} className="field-label">
+        <Field>
+          <FieldLabel htmlFor={promptId} required>
             Question text
-            <RequiredMark />
-          </label>
-          <textarea
+          </FieldLabel>
+          <Textarea
             id={promptId}
             value={d.prompt}
             maxLength={SURVEY_PROMPT_MAX}
@@ -476,21 +428,17 @@ function QuestionCard({
             aria-required="true"
             aria-invalid={errors.prompt?.length ? true : undefined}
             aria-describedby={describe("prompt")}
-            className="field"
-            style={{ minHeight: 64, resize: "vertical", ...(errors.prompt?.length ? INVALID_STYLE : null) }}
           />
-          <p className="field-hint tabular-nums" style={{ marginTop: 4, textAlign: "right", fontSize: 11 }}>
+          <FieldDescription className="tabular-nums" style={{ textAlign: "right" }}>
             {d.prompt.length} / {SURVEY_PROMPT_MAX}
-          </p>
+          </FieldDescription>
           {fieldError("prompt")}
-        </div>
+        </Field>
 
-        <div className="form-grid" style={{ alignItems: "start" }}>
-          <div>
-            <label htmlFor={typeId} className="field-label">
-              Answer type
-            </label>
-            <select
+        <FieldRow style={{ alignItems: "start" }}>
+          <Field>
+            <FieldLabel htmlFor={typeId}>Answer type</FieldLabel>
+            <NativeSelect
               id={typeId}
               value={d.type}
               onChange={(e) => {
@@ -507,51 +455,37 @@ function QuestionCard({
               }}
               aria-invalid={errors.type?.length ? true : undefined}
               aria-describedby={describe("type")}
-              className="field"
-              style={errors.type?.length ? INVALID_STYLE : undefined}
             >
               {SURVEY_QUESTION_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {SURVEY_TYPE_LABEL[t]}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
             {fieldError("type")}
             {typeChanged ? (
-              <p className="field-hint" style={{ marginTop: 6 }}>
+              <FieldDescription>
                 Changing the type saves this as a new question. Answers already collected stay in the
                 download under the old question.
-              </p>
+              </FieldDescription>
             ) : null}
-          </div>
+          </Field>
 
-          <div style={{ paddingTop: 22 }}>
-            <label
-              htmlFor={requiredId}
-              style={{ display: "flex", alignItems: "flex-start", gap: 8, cursor: "pointer" }}
+          <Field style={{ paddingTop: 22 }}>
+            <CheckboxRow
+              id={requiredId}
+              checked={d.required}
+              onChange={(e) => {
+                const required = e.target.checked;
+                onEdit("required", (x) => ({ ...x, required }));
+              }}
+              description="Attendees must answer before they can continue."
             >
-              <input
-                id={requiredId}
-                type="checkbox"
-                checked={d.required}
-                onChange={(e) => {
-                  const required = e.target.checked;
-                  onEdit("required", (x) => ({ ...x, required }));
-                }}
-                style={{ width: 16, height: 16, marginTop: 2, flexShrink: 0, accentColor: "var(--navy)" }}
-              />
-              <span>
-                <span className="row-title" style={{ display: "block", fontSize: 12.5 }}>
-                  Required
-                </span>
-                <span className="field-hint" style={{ display: "block" }}>
-                  Attendees must answer before they can continue.
-                </span>
-              </span>
-            </label>
+              Required
+            </CheckboxRow>
             {fieldError("required")}
-          </div>
-        </div>
+          </Field>
+        </FieldRow>
 
         {choice ? (
           <OptionsEditor draft={d} n={n} errors={errors} onEdit={onEdit} />
@@ -577,13 +511,13 @@ function OptionsEditor({
   const listErrors = errors.options;
 
   return (
-    <fieldset aria-describedby={listErrors?.length ? `${d.key}-options-error` : undefined}>
-      <legend className="field-label" style={{ marginBottom: 6 }}>
+    <FieldSet aria-describedby={listErrors?.length ? `${d.key}-options-error` : undefined}>
+      <FieldLegend>
         Options
         <span className="field-hint tabular-nums" style={{ marginLeft: 8, fontWeight: 400, fontSize: 11 }}>
           {SURVEY_OPTIONS_MIN} to {SURVEY_OPTIONS_MAX}
         </span>
-      </legend>
+      </FieldLegend>
       <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
         {d.options.map((opt, k) => {
           const field = `options.${k}`;
@@ -600,7 +534,7 @@ function OptionsEditor({
                 >
                   {k + 1}.
                 </span>
-                <input
+                <Input
                   id={inputId}
                   type="text"
                   value={opt}
@@ -615,11 +549,10 @@ function OptionsEditor({
                       options: x.options.map((o, idx) => (idx === k ? value : o)),
                     }));
                   }}
-                  className="field"
-                  style={{ marginTop: 0, ...(msgs?.length ? INVALID_STYLE : null) }}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() =>
                     onEdit("options", (x) => ({
                       ...x,
@@ -628,35 +561,27 @@ function OptionsEditor({
                   }
                   disabled={atMin}
                   aria-label={`Remove option ${k + 1} from question ${n}`}
-                  className="btn"
-                  style={{ minWidth: 30, padding: "0 8px", flexShrink: 0, fontSize: 14, ...disabledStyle(atMin) }}
+                  style={{ flexShrink: 0 }}
                 >
                   <span aria-hidden>×</span>
-                </button>
+                </Button>
               </div>
-              {msgs?.length ? (
-                <div id={errorId} style={{ paddingLeft: 28 }}>
-                  <FieldError messages={msgs} />
-                </div>
-              ) : null}
+              <FieldError id={errorId} errors={msgs} style={{ paddingLeft: 28 }} />
             </li>
           );
         })}
       </ul>
-      {listErrors?.length ? (
-        <div id={`${d.key}-options-error`}>
-          <FieldError messages={listErrors} />
-        </div>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => onEdit("options", (x) => ({ ...x, options: [...x.options, ""] }))}
-        disabled={atMax}
-        className="btn"
-        style={{ marginTop: 8, ...disabledStyle(atMax) }}
-      >
-        {atMax ? `Limit of ${SURVEY_OPTIONS_MAX} options reached` : "+ Add option"}
-      </button>
-    </fieldset>
+      <FieldError id={`${d.key}-options-error`} errors={listErrors} />
+      <div style={{ marginTop: 8 }}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => onEdit("options", (x) => ({ ...x, options: [...x.options, ""] }))}
+          disabled={atMax}
+        >
+          {atMax ? `Limit of ${SURVEY_OPTIONS_MAX} options reached` : "+ Add option"}
+        </Button>
+      </div>
+    </FieldSet>
   );
 }

@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandMark } from "@/components/brand-mark";
 import { LoginRoleSelector } from "@/components/auth/login-role-selector";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { getCurrentUser, homePathFor } from "@/lib/auth/session";
 
 /*
@@ -9,7 +12,8 @@ import { getCurrentUser, homePathFor } from "@/lib/auth/session";
   after sign-in. Public sign-up lives at /signup. Unverified accounts are blocked
   here and offered a resend.
 
-  Visuals mirror the v3 mockup: centered card on navy, gold accent.
+  Visuals mirror the v3 mockup: centered card on navy, gold accent. Fields use
+  components/ui in the dark tone (data-tone="dark", app/forms.css).
 */
 export default async function LoginPage({
   searchParams,
@@ -45,6 +49,7 @@ export default async function LoginPage({
         <form
           action="/api/auth/signin"
           method="POST"
+          data-tone="dark"
           className="rounded-xl border border-white/10 bg-white/[0.05] p-7"
         >
           <div className="flex flex-col items-center gap-1">
@@ -54,64 +59,41 @@ export default async function LoginPage({
             </p>
           </div>
 
-          <LoginRoleSelector />
+          <FieldGroup className="mt-6">
+            <LoginRoleSelector />
 
-          <div className="mt-3">
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-[10px] font-semibold text-white/50"
-            >
-              Email address
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              className="w-full rounded-md border border-white/[0.12] bg-white/[0.07] px-3 py-2.5 text-xs text-white outline-none transition focus:border-ace/60 focus:bg-white/[0.09]"
-            />
-          </div>
+            <Field>
+              <FieldLabel htmlFor="email">Email address</FieldLabel>
+              <Input id="email" name="email" type="email" autoComplete="email" required />
+            </Field>
 
-          <div className="mt-3">
-            <label
-              htmlFor="password"
-              className="mb-1.5 block text-[10px] font-semibold text-white/50"
-            >
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="w-full rounded-md border border-white/[0.12] bg-white/[0.07] px-3 py-2.5 text-xs text-white outline-none transition focus:border-ace/60 focus:bg-white/[0.09]"
-            />
-            <div className="mt-1.5 text-right">
-              <Link className="text-[10px] text-white/50 transition hover:text-ace-light" href="/forgot-password">
-                Forgot your password?
-              </Link>
-            </div>
-          </div>
+            <Field>
+              <FieldLabel htmlFor="password">Password</FieldLabel>
+              <Input id="password" name="password" type="password" autoComplete="current-password" required />
+              <div className="text-right">
+                <Link className="text-[10px] text-white/50 transition hover:text-ace-light" href="/forgot-password">
+                  Forgot your password?
+                </Link>
+              </div>
+            </Field>
 
-          {info ? (
-            <p className="mt-3 rounded-md bg-green-500/15 px-3 py-2 text-[11px] text-green-300">
-              {info}
-            </p>
-          ) : null}
-          {errorMessage ? (
-            <p className="mt-3 rounded-md bg-red/20 px-3 py-2 text-[11px] text-red-bg">
-              {errorMessage}
-            </p>
-          ) : null}
+            {info ? (
+              <p role="status" className="rounded-md bg-green-500/15 px-3 py-2 text-[11px] text-green-300">
+                {info}
+              </p>
+            ) : null}
+            {errorMessage ? (
+              <p role="alert" className="rounded-md bg-red/20 px-3 py-2 text-[11px] text-red-bg">
+                {errorMessage}
+              </p>
+            ) : null}
+          </FieldGroup>
 
-          <button
-            type="submit"
-            className="mt-5 w-full rounded-md bg-ace py-2.5 text-sm font-bold text-navy transition hover:bg-ace-light"
-          >
-            Sign in
-          </button>
+          <FormActions divider={false}>
+            <Button type="submit" className="w-full">
+              Sign in
+            </Button>
+          </FormActions>
 
           <p className="mt-4 text-center text-[10px] text-white/70">
             New to DentalACE One?{" "}
@@ -125,26 +107,28 @@ export default async function LoginPage({
           <form
             action="/api/auth/resend-verification"
             method="POST"
+            data-tone="dark"
             className="mt-3 rounded-xl border border-white/10 bg-white/[0.05] p-4"
           >
-            <p className="mb-2 text-[11px] text-white/70">
-              Confirm your email to sign in. Enter it to resend the link.
-            </p>
-            <div className="flex gap-2">
-              <input
-                name="email"
-                type="email"
-                required
-                placeholder="you@example.com"
-                className="w-full rounded-md border border-white/[0.12] bg-white/[0.07] px-3 py-2 text-xs text-white outline-none focus:border-ace/60"
-              />
-              <button
-                type="submit"
-                className="shrink-0 rounded-md border border-white/15 px-3 py-2 text-[11px] font-semibold text-white/70 transition hover:text-white"
-              >
-                Resend
-              </button>
-            </div>
+            <Field>
+              <FieldDescription id="resend-hint">
+                Confirm your email to sign in. Enter it to resend the link.
+              </FieldDescription>
+              <div className="flex gap-2">
+                <Input
+                  id="resend-email"
+                  name="email"
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  aria-label="Email address"
+                  aria-describedby="resend-hint"
+                />
+                <Button type="submit" className="shrink-0">
+                  Resend
+                </Button>
+              </div>
+            </Field>
           </form>
         ) : null}
       </div>

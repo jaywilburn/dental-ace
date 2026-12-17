@@ -6,6 +6,9 @@ import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
 import { loadLockedAttendees } from "@/lib/admin/locked-attendees";
 import { resetAttendeeAttempts } from "@/lib/admin/attempt-reset";
 import { RESET_REASON_MAX } from "@/lib/admin/attempt-reset-rules";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/input";
 
 /*
   Locked-out attendees: everyone the attendee form currently refuses with "No
@@ -141,25 +144,30 @@ export default async function AdminAttemptsPage({
                             <input type="hidden" name="scope" value={l.scope} />
                             <input type="hidden" name="targetId" value={l.targetId} />
                             <input type="hidden" name="attendeeEmail" value={l.attendeeEmail} />
-                            <p className="field-hint">
-                              {l.attendeeName} gets {MAX_ATTEMPTS} fresh attempts on the same attendee link. Their
-                              failed attempts are kept and recorded in the Audit Log.
-                            </p>
-                            <label className="field-label">
-                              Reason
-                              <textarea
-                                name="reason"
-                                required
-                                maxLength={RESET_REASON_MAX}
-                                rows={2}
-                                placeholder="e.g. Host asked for another try"
-                              />
-                            </label>
-                            <div>
-                              <button type="submit" className="btn btn-primary">
-                                Reset attempts
-                              </button>
-                            </div>
+                            <FieldGroup>
+                              <FieldDescription>
+                                {l.attendeeName} gets {MAX_ATTEMPTS} fresh attempts on the same attendee link. Their
+                                failed attempts are kept and recorded in the Audit Log.
+                              </FieldDescription>
+                              <Field>
+                                <FieldLabel htmlFor={`reset-${key}-reason`} required>
+                                  Reason
+                                </FieldLabel>
+                                <Textarea
+                                  id={`reset-${key}-reason`}
+                                  name="reason"
+                                  required
+                                  maxLength={RESET_REASON_MAX}
+                                  rows={2}
+                                  placeholder="e.g. Host asked for another try"
+                                />
+                              </Field>
+                              <FormActions divider={false}>
+                                <Button type="submit" size="sm">
+                                  Reset attempts
+                                </Button>
+                              </FormActions>
+                            </FieldGroup>
                           </form>
                         </details>
                       </td>

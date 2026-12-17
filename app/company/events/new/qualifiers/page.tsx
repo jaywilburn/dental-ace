@@ -1,13 +1,16 @@
 import { redirect } from "next/navigation";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormErrorBanner, FormNav } from "@/components/application-form/form-controls";
+import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Choice, ChoiceGrid } from "@/components/ui/input";
 import { requireDentalAce } from "@/lib/auth/session";
 import { ensureEventDraft, getEventDraft, saveQualifiers } from "@/lib/events/event-actions";
 
 /*
-  Event wizard, Step 2 — the two qualifier questions. Their combination picks one
+  Event wizard, Step 2: the two qualifier questions. Their combination picks one
   of four event types and routes the next step (quiz / inline sessions / attach
-  courses). See lib/forms/event/schemas.ts deriveEventType.
+  courses). See lib/forms/event/schemas.ts deriveEventType. Controls are
+  components/ui (app/forms.css).
 */
 export default async function EventQualifiersPage({
   searchParams,
@@ -30,46 +33,62 @@ export default async function EventQualifiersPage({
       <form action={saveQualifiers} className="space-y-5">
         <input type="hidden" name="eventId" value={eventId} />
 
-        <fieldset className="rounded-lg border border-border bg-white p-5">
-          <legend className="px-1 text-[13px] font-semibold text-navy">
-            Attendance
-          </legend>
-          <p className="mb-3 text-[12px] text-text-mid text-pretty">
-            Will every attendee attend all sessions (and receive the full CE for
-            the event), or will attendees choose which sessions they attend (and
-            receive hours only for those)?
-          </p>
-          <div className="space-y-2 text-[13px] text-text-mid">
-            <label className="flex items-start gap-2.5 rounded-md border border-border p-3">
-              <input type="radio" name="coverage" value="FULL" defaultChecked={coverage !== "SELECTIVE"} className="mt-0.5" />
-              <span><strong className="text-navy">Everyone attends every session.</strong> One certificate covering the full event hours.</span>
-            </label>
-            <label className="flex items-start gap-2.5 rounded-md border border-border p-3">
-              <input type="radio" name="coverage" value="SELECTIVE" defaultChecked={coverage === "SELECTIVE"} className="mt-0.5" />
-              <span><strong className="text-navy">Attendees select individual sessions.</strong> The certificate reflects only the sessions they attended.</span>
-            </label>
-          </div>
-        </fieldset>
+        <section className="rounded-[4px] border border-[var(--f-border)] bg-white p-5">
+          <FieldSet aria-describedby="coverage-hint">
+            <FieldLegend>Attendance</FieldLegend>
+            <FieldDescription id="coverage-hint" className="mb-2">
+              Will every attendee attend all sessions (and receive the full CE for
+              the event), or will attendees choose which sessions they attend (and
+              receive hours only for those)?
+            </FieldDescription>
+            <ChoiceGrid>
+              <Choice
+                name="coverage"
+                value="FULL"
+                defaultChecked={coverage !== "SELECTIVE"}
+                description="One certificate covering the full event hours."
+              >
+                Everyone attends every session.
+              </Choice>
+              <Choice
+                name="coverage"
+                value="SELECTIVE"
+                defaultChecked={coverage === "SELECTIVE"}
+                description="The certificate reflects only the sessions they attended."
+              >
+                Attendees select individual sessions.
+              </Choice>
+            </ChoiceGrid>
+          </FieldSet>
+        </section>
 
-        <fieldset className="rounded-lg border border-border bg-white p-5">
-          <legend className="px-1 text-[13px] font-semibold text-navy">
-            Post-event reuse
-          </legend>
-          <p className="mb-3 text-[12px] text-text-mid text-pretty">
-            Will you offer any of these sessions as separate courses after the
-            event, or is this the only time they will be offered?
-          </p>
-          <div className="space-y-2 text-[13px] text-text-mid">
-            <label className="flex items-start gap-2.5 rounded-md border border-border p-3">
-              <input type="radio" name="reuse" value="EVENT_ONLY" defaultChecked={reuse !== "PER_COURSE"} className="mt-0.5" />
-              <span><strong className="text-navy">Only this time.</strong> The event is accredited as a single application (you list the sessions inside it) and uses one application credit.</span>
-            </label>
-            <label className="flex items-start gap-2.5 rounded-md border border-border p-3">
-              <input type="radio" name="reuse" value="PER_COURSE" defaultChecked={reuse === "PER_COURSE"} className="mt-0.5" />
-              <span><strong className="text-navy">Reoffered individually later.</strong> Each session is accredited as its own course and attached to the event, so the event itself uses no credits.</span>
-            </label>
-          </div>
-        </fieldset>
+        <section className="rounded-[4px] border border-[var(--f-border)] bg-white p-5">
+          <FieldSet aria-describedby="reuse-hint">
+            <FieldLegend>Post-event reuse</FieldLegend>
+            <FieldDescription id="reuse-hint" className="mb-2">
+              Will you offer any of these sessions as separate courses after the
+              event, or is this the only time they will be offered?
+            </FieldDescription>
+            <ChoiceGrid>
+              <Choice
+                name="reuse"
+                value="EVENT_ONLY"
+                defaultChecked={reuse !== "PER_COURSE"}
+                description="The event is accredited as a single application (you list the sessions inside it) and uses one application credit."
+              >
+                Only this time.
+              </Choice>
+              <Choice
+                name="reuse"
+                value="PER_COURSE"
+                defaultChecked={reuse === "PER_COURSE"}
+                description="Each session is accredited as its own course and attached to the event, so the event itself uses no credits."
+              >
+                Reoffered individually later.
+              </Choice>
+            </ChoiceGrid>
+          </FieldSet>
+        </section>
 
         <FormNav back={{ href: `/company/events/new${idQ}`, label: "Back" }} nextLabel="Next" />
       </form>

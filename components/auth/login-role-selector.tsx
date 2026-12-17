@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/input";
 
 /*
   Login "I'm signing in as…" selector. Sign-in is unified: the account's
@@ -70,28 +72,23 @@ function Hint({ role }: { role: RoleKey }) {
 export function LoginRoleSelector() {
   const [role, setRole] = useState<RoleKey>("individual");
   return (
-    <div className="mt-6">
-      <label
-        htmlFor="role-hint"
-        className="mb-1.5 block text-[10px] font-semibold text-white/50"
-      >
-        I&apos;m signing in as
-      </label>
-      <select
+    <Field>
+      <FieldLabel htmlFor="role-hint">I&apos;m signing in as</FieldLabel>
+      <NativeSelect
         id="role-hint"
         value={role}
         onChange={(e) => setRole(e.target.value as RoleKey)}
-        className="w-full rounded-md border border-white/[0.12] bg-white/[0.07] px-3 py-2.5 text-xs text-white outline-none transition focus:border-ace/60 focus:bg-white/[0.09]"
+        aria-describedby="role-hint-description"
       >
         {ROLES.map((r) => (
-          <option key={r.value} value={r.value} className="text-navy">
+          <option key={r.value} value={r.value}>
             {r.label}
           </option>
         ))}
-      </select>
-      <p className="mt-2 text-[11px] leading-relaxed text-white/40">
+      </NativeSelect>
+      <FieldDescription id="role-hint-description" className="leading-relaxed">
         <Hint role={role} />
-      </p>
-    </div>
+      </FieldDescription>
+    </Field>
   );
 }

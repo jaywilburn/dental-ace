@@ -19,6 +19,7 @@ import {
   legacyCourseRows,
 } from "@/lib/forms/application/legacy";
 import { AttachmentsCard } from "@/components/application-form/attachments-card";
+import { Button } from "@/components/ui/button";
 import {
   DetailSection,
   QuizPreviewCard,
@@ -239,9 +240,9 @@ function StatusCard({
           <p className="feedback-body">{reviewerNotes ?? "No feedback was recorded for this decision."}</p>
           <form action={resubmitApplication} className="feedback-actions">
             <input type="hidden" name="applicationId" value={applicationId} />
-            <button type="submit" className="btn btn-primary">
+            <Button type="submit" size="sm">
               Revise and resubmit
-            </button>
+            </Button>
             <span className="field-hint">Your original credit still covers this, so no new credit is required.</span>
           </form>
         </div>
