@@ -34,6 +34,26 @@ export type CourseRef = { id: string; title: string; courseIdNumber: string };
 export type RejectedRef = { kind: "application" | "event"; id: string; title: string };
 export type DraftRef = { kind: "application" | "event"; id: string; title: string };
 
+/**
+ * The application draft the inbox may list, given the company's NEWEST
+ * standalone DRAFT. The wizard has no way to open a chosen draft: ensureDraft
+ * (lib/forms/application/actions.ts) always resumes the newest DRAFT with
+ * eventId null, empty or not. So only that draft is reachable, and it is worth
+ * listing only when it holds content (visiting step 1 alone creates an empty
+ * one). Older application drafts are not listed: a link to them would open the
+ * newest one instead.
+ */
+export function resumableApplicationDraft(
+  newest: { id: string; courseTitle: string | null; applicationData: unknown } | null,
+): DraftRef | null {
+  if (!newest) return null;
+  const data = newest.applicationData;
+  const hasContent =
+    typeof data === "object" && data !== null && !Array.isArray(data) && Object.keys(data).length > 0;
+  if (!hasContent) return null;
+  return { kind: "application", id: newest.id, title: newest.courseTitle ?? "Untitled course" };
+}
+
 export type CompanyAttentionInput = {
   certBalance: number;
   certAlertThreshold: number;
@@ -60,6 +80,8 @@ function refHref(r: RejectedRef | DraftRef, status: "rejected" | "draft"): strin
     // resumes implicitly); a rejected one is revised from the events list.
     return status === "draft" ? `/company/events/new?eventId=${r.id}` : `/company/events/${r.id}`;
   }
+  // An application draft continues through the wizard, which opens the newest
+  // draft; only that draft is ever listed (resumableApplicationDraft).
   return status === "draft" ? "/company/applications/new" : `/company/applications/${r.id}`;
 }
 

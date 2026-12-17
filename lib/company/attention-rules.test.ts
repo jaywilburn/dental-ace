@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyAttentionItems, type CompanyAttentionInput } from "./attention-rules";
+import { companyAttentionItems, resumableApplicationDraft, type CompanyAttentionInput } from "./attention-rules";
 
 const base: CompanyAttentionInput = {
   certBalance: 100,
@@ -81,5 +81,24 @@ describe("companyAttentionItems", () => {
       drafts: [{ kind: "application", id: "a2", title: "C" }],
     }).map((i) => i.key);
     expect(keys).toEqual(["links-paused", "missing-quiz", "rejected", "drafts"]);
+  });
+});
+
+describe("resumableApplicationDraft", () => {
+  it("lists the newest application draft when it has content", () => {
+    expect(
+      resumableApplicationDraft({ id: "a1", courseTitle: "Implants 101", applicationData: { courseTitle: "Implants 101" } }),
+    ).toEqual({ kind: "application", id: "a1", title: "Implants 101" });
+  });
+
+  it("lists nothing when the newest draft is empty, since Continue would open a blank form", () => {
+    expect(resumableApplicationDraft({ id: "a2", courseTitle: null, applicationData: {} })).toBeNull();
+    expect(resumableApplicationDraft(null)).toBeNull();
+  });
+
+  it("names an untitled draft", () => {
+    expect(resumableApplicationDraft({ id: "a3", courseTitle: null, applicationData: { organizationName: "X" } })?.title).toBe(
+      "Untitled course",
+    );
   });
 });

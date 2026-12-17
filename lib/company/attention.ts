@@ -4,6 +4,7 @@ import { hasCertificateQuiz } from "@/lib/admin/course-quiz-status";
 import {
   companyAttentionItems,
   type CompanyAttentionItem,
+  resumableApplicationDraft,
   type DraftRef,
   type RejectedRef,
 } from "@/lib/company/attention-rules";
@@ -21,7 +22,7 @@ export async function loadCompanyAttention(
   company: { certBalance: number; certAlertThreshold: number },
 ): Promise<CompanyAttentionItem[]> {
   const now = new Date();
-  const [liveCourses, liveEvents, rejectedApps, rejectedEvents, appDrafts, eventDrafts] = await Promise.all([
+  const [liveCourses, liveEvents, rejectedApps, rejectedEvents, newestAppDraft, eventDrafts] = await Promise.all([
     prisma.accreditedCourse.findMany({
       where: { companyId, eventId: null, supersededAt: null, retiredAt: null, expiresAt: { gt: now } },
       select: {
@@ -43,11 +44,12 @@ export async function loadCompanyAttention(
       select: { id: true, name: true },
       orderBy: { reviewedAt: "desc" },
     }),
-    // Visiting step 1 of the wizard creates an empty draft (ensureDraft), so
-    // only drafts that hold some content count as unfinished work.
-    prisma.courseApplication.findMany({
-      where: { companyId, status: "DRAFT", eventId: null, NOT: { applicationData: { equals: {} } } },
-      select: { id: true, courseTitle: true },
+    // The one application draft the wizard can resume: the same query as
+    // ensureDraft (newest standalone DRAFT, empty or not). Listed only when it
+    // has content; see resumableApplicationDraft.
+    prisma.courseApplication.findFirst({
+      where: { companyId, status: "DRAFT", eventId: null },
+      select: { id: true, courseTitle: true, applicationData: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.event.findMany({
@@ -62,7 +64,7 @@ export async function loadCompanyAttention(
     ...rejectedEvents.map((e) => ({ kind: "event" as const, id: e.id, title: e.name || "Untitled event" })),
   ];
   const drafts: DraftRef[] = [
-    ...appDrafts.map((a) => ({ kind: "application" as const, id: a.id, title: a.courseTitle ?? "Untitled course" })),
+    ...[resumableApplicationDraft(newestAppDraft)].filter((d): d is DraftRef => d !== null),
     ...eventDrafts.map((e) => ({ kind: "event" as const, id: e.id, title: e.name || "Untitled event" })),
   ];
 
