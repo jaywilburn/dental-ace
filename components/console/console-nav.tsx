@@ -18,12 +18,18 @@ function activeItem(nav: NavSection[], pathname: string): { section?: string; it
   // matches its own URL, so a page outside the nav (e.g. /protrack/upgrade)
   // does not light up the dashboard.
   const root = nav[0]?.items[0]?.href;
-  let best: { section?: string; item: NavItem } | null = null;
+  let best: { section?: string; item: NavItem; len: number } | null = null;
+  const owns = (prefix: string) => pathname === prefix || pathname.startsWith(prefix + "/");
   for (const s of nav) {
     for (const i of s.items) {
-      const match =
-        pathname === i.href || ((i.href !== root || i.matchChildren) && pathname.startsWith(i.href + "/"));
-      if (match && (!best || i.href.length > best.item.href.length)) best = { section: s.label, item: i };
+      let len = -1;
+      if (pathname === i.href || ((i.href !== root || i.matchChildren) && pathname.startsWith(i.href + "/"))) {
+        len = i.href.length;
+      }
+      for (const extra of i.alsoOwns ?? []) {
+        if (owns(extra) && extra.length > len) len = extra.length;
+      }
+      if (len >= 0 && (!best || len > best.len)) best = { section: s.label, item: i, len };
     }
   }
   return best;

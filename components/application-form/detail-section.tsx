@@ -4,29 +4,24 @@ import type { ApplicationDataRead } from "@/lib/forms/application/schemas";
 /*
   Read-only presentation for application detail rows + the quiz preview card.
   Shared by the reviewer detail screen and the company-facing read-only view.
-  Rows are built by lib/forms/application/detail-rows.ts.
+  Rows are built by lib/forms/application/detail-rows.ts. Styles are the
+  console's detail-card classes in app/portal-ui.css (every caller renders
+  inside the console shell).
 */
 
 /** The bare rows grid, for embedding inside expanders/cards without the card chrome. */
 export function DetailRowsList({ rows }: { rows: DetailRow[] }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 py-4 sm:grid-cols-2">
+    <dl className="detail-rows">
       {rows.map((row, i) => (
-        <div key={i} className={row.full ? "sm:col-span-2" : undefined}>
-          <dt className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-            {row.label}
-          </dt>
+        <div key={i} className={row.full ? "detail-row-full" : undefined}>
+          <dt>{row.label}</dt>
           {row.html ? (
             // html rows contain ONLY sanitizeRichText() output (enforced by
             // the row builders in detail-rows.ts).
-            <dd
-              className="mt-0.5 text-[13px] leading-relaxed text-navy [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
-              dangerouslySetInnerHTML={{ __html: row.value }}
-            />
+            <dd dangerouslySetInnerHTML={{ __html: row.value }} />
           ) : (
-            <dd className="mt-0.5 whitespace-pre-line text-[13px] text-navy">
-              {row.value}
-            </dd>
+            <dd className="is-text">{row.value}</dd>
           )}
         </div>
       ))}
@@ -42,12 +37,10 @@ export function DetailSection({
   rows: DetailRow[];
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-white">
-      <div className="border-b border-border bg-surface px-4 py-2.5">
-        <p className="text-[12px] font-semibold text-navy">{title}</p>
-      </div>
+    <section className="detail-card">
+      <h3 className="detail-card-head">{title}</h3>
       <DetailRowsList rows={rows} />
-    </div>
+    </section>
   );
 }
 
@@ -59,25 +52,29 @@ export function QuizPreviewCard({
   quiz: ApplicationDataRead["quiz"];
 }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <p className="mb-2 text-[12px] font-semibold text-navy">{title}</p>
-      {quiz.map((q, i) => (
-        <div key={i} className="mt-3 text-[11px] text-text-mid">
-          <p>
-            <strong>
-              Q{i + 1} ({q.type}):
-            </strong>{" "}
-            {q.question}
-          </p>
-          {q.type === "TF" ? (
-            <p className="pl-3 text-emerald-700">Correct: {q.correctAnswer}</p>
-          ) : (
-            <p className="pl-3 text-emerald-700">
-              Correct: {q.options[q.correctIndex]}
-            </p>
-          )}
-        </div>
-      ))}
-    </div>
+    <section className="detail-card">
+      <h3 className="detail-card-head">{title}</h3>
+      <div className="detail-card-body">
+        {quiz.length === 0 ? (
+          <p className="empty-state" style={{ padding: 0 }}>No questions yet.</p>
+        ) : (
+          <ol className="quiz-list">
+            {quiz.map((q, i) => (
+              <li key={i}>
+                <p>
+                  <strong>
+                    Q{i + 1} ({q.type === "TF" ? "True/False" : "Multiple choice"}):
+                  </strong>{" "}
+                  {q.question}
+                </p>
+                <p className="quiz-correct" style={{ marginTop: 2 }}>
+                  Correct: {q.type === "TF" ? q.correctAnswer : q.options[q.correctIndex]}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
   );
 }

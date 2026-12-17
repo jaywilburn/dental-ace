@@ -23,6 +23,13 @@ export type NavItem = {
    * /reviewer/events/{id} are its detail pages.
    */
   matchChildren?: boolean;
+  /**
+   * Other path prefixes this item owns, for detail pages that live outside its
+   * own URL: /admin/courses/{id}/quiz belongs to Companies, and
+   * /company/applications/{id} to My Courses. The longest matching prefix wins,
+   * so /company/applications/new still lights up New Application.
+   */
+  alsoOwns?: string[];
 };
 
 /** Counts the console shell can show beside a nav item (loadNavCounts / loadBoardNavCounts). */
@@ -53,7 +60,7 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
       items: [
         { label: "Dashboard", href: "/company", icon: "" },
         { label: "New Application", href: "/company/applications/new", icon: "" },
-        { label: "My Courses", href: "/company/courses", icon: "" },
+        { label: "My Courses", href: "/company/courses", icon: "", alsoOwns: ["/company/applications"] },
         { label: "Events", href: "/company/events", icon: "" },
         { label: "Certificate Log", href: "/company/certificates", icon: "" },
       ],
@@ -107,7 +114,7 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
     {
       label: "Providers",
       items: [
-        { label: "Companies", href: "/admin/companies", icon: "🏢", badgeKey: "blockedLinks" },
+        { label: "Companies", href: "/admin/companies", icon: "🏢", badgeKey: "blockedLinks", alsoOwns: ["/admin/courses"] },
         { label: "ProTrack Pro", href: "/admin/protrack-pro", icon: "💳" },
       ],
     },

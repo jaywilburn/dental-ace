@@ -2881,3 +2881,97 @@
   font-weight: 500;
   color: var(--ink-heading);
 }
+
+/* Application detail cards (components/application-form/detail-section.tsx,
+   attachments-card.tsx). Shared by the reviewer and company detail pages,
+   the company review step and the admin quiz editor, so they sit both at
+   page level and nested inside a session body. */
+.pui .detail-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background-color: var(--bg-panel);
+  overflow: hidden;
+}
+.pui .detail-card-head {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-table-head);
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink-heading);
+}
+.pui .detail-card-body { padding: 14px 16px 16px; }
+.pui .detail-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  padding: 14px 16px 16px;
+}
+.pui .detail-row-full { grid-column: 1 / -1; }
+.pui .detail-rows dt {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  margin-bottom: 3px;
+}
+.pui .detail-rows dd {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-heading);
+  overflow-wrap: anywhere;
+}
+.pui .detail-rows dd.is-text { white-space: pre-line; }
+.pui .detail-rows dd ul { list-style: disc; padding-left: 20px; }
+.pui .detail-rows dd ol { list-style: decimal; padding-left: 20px; }
+.pui .detail-rows dd p + p { margin-top: 6px; }
+.pui .attach-list { list-style: none; }
+.pui .attach-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.pui .attach-row:first-child { border-top: none; }
+.pui .attach-row strong { font-weight: 600; color: var(--ink-heading); }
+.pui .attach-row .text-link { flex-shrink: 0; }
+@media (max-width: 720px) {
+  .pui .detail-rows { grid-template-columns: 1fr; }
+}
+
+/* A kpi-tile that is not a link (ProTrack Pro) should not light up on hover. */
+.pui div.kpi-tile:hover {
+  border-color: var(--border);
+  background-color: var(--bg-panel);
+}
+
+/* Muted second line inside a table cell (email under a name, legacy number). */
+.pui .cell-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Severity colours on form buttons. The .btn-critical/-high/-medium/-low
+   rules near the top were written for .action-btn and sit above .pui .btn,
+   which has the same specificity and so won: Reject, Retire, Deny, Suspend
+   and Delete all rendered as plain grey buttons. */
+.pui .btn.btn-critical { border-color: var(--crit-border); background-color: var(--crit-bg); color: var(--crit-text); }
+.pui .btn.btn-high { border-color: var(--high-border); background-color: var(--high-bg); color: var(--high-text); }
+.pui .btn.btn-medium { border-color: var(--med-border); background-color: var(--med-bg); color: var(--med-text); }
+.pui .btn.btn-low { border-color: var(--low-border); background-color: var(--low-bg); color: var(--low-text); }
+
+.pui .btn:disabled,
+.pui .btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}

@@ -27,112 +27,106 @@ export default async function AdminSettingsPage({
   }
 
   return (
-    <>
-      <PageHeader title="Platform Settings" subtitle="Approval-letter signatory" />
+    <div className="page-wide">
+      <PageHeader
+        title="Platform Settings"
+        subtitle="Approval-letter signatory"
+        action={
+          <a href="/admin/settings/preview" target="_blank" rel="noopener noreferrer" className="btn">
+            Preview sample letter (PDF)
+          </a>
+        }
+      />
       {ok ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
+        <p className="banner banner-ok" role="status">
           Settings saved.
-        </div>
+        </p>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-md border border-red-400 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">
+        <p className="banner banner-error" role="alert">
           {error}
-        </div>
+        </p>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <form
-          action={updateLetterSignatory}
-          className="rounded-lg border border-border bg-white p-4 space-y-3"
-        >
-          <p className="text-[12px] font-semibold text-navy">
+      <div className="two-col">
+        <section className="panel" aria-labelledby="signatory-heading">
+          <h2 className="panel-heading" id="signatory-heading">
             President (approval-letter signatory)
-          </p>
-          <label className="block text-[11px] font-medium text-text-muted">
-            Name
-            <input
-              type="text"
-              name="presidentName"
-              defaultValue={settings.presidentName}
-              maxLength={120}
-              required
-              className="mt-1 w-full rounded-md border border-border px-3 py-2 text-[13px]"
-            />
-          </label>
-          <label className="block text-[11px] font-medium text-text-muted">
-            Title
-            <input
-              type="text"
-              name="presidentTitle"
-              defaultValue={settings.presidentTitle}
-              maxLength={160}
-              required
-              className="mt-1 w-full rounded-md border border-border px-3 py-2 text-[13px]"
-            />
-          </label>
-          <button
-            type="submit"
-            className="rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white"
-          >
-            Save signatory
-          </button>
-        </form>
-
-        <div className="rounded-lg border border-border bg-white p-4 space-y-3">
-          <p className="text-[12px] font-semibold text-navy">Signature image</p>
-          {signatureUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={signatureUrl}
-                alt="Current signature"
-                className="h-16 w-auto border border-border bg-surface p-1"
+          </h2>
+          <form action={updateLetterSignatory} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <label className="field-label">
+              Name
+              <input
+                type="text"
+                name="presidentName"
+                defaultValue={settings.presidentName}
+                maxLength={120}
+                required
               />
-              <form action={removeSignatureImage}>
-                <button
-                  type="submit"
-                  className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-text-mid"
-                >
-                  Remove image (use script-font signature)
-                </button>
-              </form>
-            </>
-          ) : (
-            <p className="text-[11px] text-text-muted">
-              No image uploaded. The president name renders in a script font as the signature.
-            </p>
-          )}
-          <form action={uploadSignatureImage} className="space-y-2">
-            <input
-              type="file"
-              name="signatureImage"
-              accept="image/png,image/jpeg"
-              required
-              className="block w-full text-[12px]"
-            />
-            <p className="text-[11px] text-text-muted">
-              PNG or JPG, under 1 MB. Replaces the script-font signature.
-            </p>
-            <button
-              type="submit"
-              className="rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white"
-            >
-              Upload signature
-            </button>
+            </label>
+            <label className="field-label">
+              Title
+              <input
+                type="text"
+                name="presidentTitle"
+                defaultValue={settings.presidentTitle}
+                maxLength={160}
+                required
+              />
+            </label>
+            <div>
+              <button type="submit" className="btn btn-primary">
+                Save signatory
+              </button>
+            </div>
           </form>
-        </div>
-      </div>
+        </section>
 
-      <div className="mt-5">
-        <a
-          href="/admin/settings/preview"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block rounded-md border border-navy px-3 py-1.5 text-[12px] font-semibold text-navy"
-        >
-          Preview sample letter (PDF)
-        </a>
+        <section className="panel" aria-labelledby="signature-heading" style={{ marginTop: 0 }}>
+          <h2 className="panel-heading" id="signature-heading">Signature image</h2>
+          <div className="stack">
+            {signatureUrl ? (
+              <div className="inset" style={{ marginTop: 0 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={signatureUrl}
+                  alt="Current signature"
+                  style={{
+                    height: 64,
+                    width: "auto",
+                    alignSelf: "flex-start",
+                    border: "1px solid var(--border)",
+                    borderRadius: 4,
+                    background: "#FFFFFF",
+                    padding: 4,
+                  }}
+                />
+                <form action={removeSignatureImage}>
+                  <button type="submit" className="btn">
+                    Remove image (use script-font signature)
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <p className="field-hint">
+                No image uploaded. The president name renders in a script font as the signature.
+              </p>
+            )}
+            <form action={uploadSignatureImage} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <label className="field-label">
+                Upload a new signature
+                <input type="file" name="signatureImage" accept="image/png,image/jpeg" required />
+              </label>
+              <p className="field-hint">PNG or JPG, under 1 MB. Replaces the script-font signature.</p>
+              <div>
+                <button type="submit" className="btn btn-primary">
+                  Upload signature
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
       </div>
-    </>
+    </div>
   );
 }

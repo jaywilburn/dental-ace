@@ -34,14 +34,8 @@ const OK_MESSAGES: Record<string, string> = {
   setpw: "Set-password link sent.",
 };
 
-const FIELD = "w-full rounded-md border border-border px-3 py-2 text-[13px]";
-const CARD = "rounded-lg border border-border bg-white p-4";
-const CARD_TITLE = "mb-3 text-[12px] font-semibold text-navy";
-const SAVE = "rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white";
-const NOTE = "mt-2 text-[11px] text-text-muted";
-
-function fmtDate(d: Date | null): string {
-  if (!d) return "—";
+function fmtDate(d: Date | null, empty = "Not set"): string {
+  if (!d) return empty;
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
@@ -95,242 +89,289 @@ export default async function AdminUserDetailPage({
   const deletion = evaluateDeletable(await gatherDeletionFacts(user.id, admin.id));
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title={fullName}
         subtitle={user.email}
         action={
-          <Link href="/admin/users" className="text-[12px] text-ace-dark underline">
-            ← All users
+          <Link href="/admin/users" className="btn">
+            All users
           </Link>
         }
       />
 
-      <div className="mb-4 flex items-center gap-2">
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 18 }}>
         <EntitlementBadges user={user} />
         {user.disabledAt ? (
-          <span className="inline-flex items-center rounded-full bg-red-bg px-2 py-0.5 text-[10px] font-semibold text-red">
-            Suspended {fmtDate(user.disabledAt)}
-          </span>
+          <span className="tag tag-critical">Suspended {fmtDate(user.disabledAt)}</span>
         ) : null}
       </div>
 
       {ok ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
+        <p className="banner banner-ok" role="status">
           {OK_MESSAGES[ok] ?? "Done."}
-        </div>
+        </p>
       ) : null}
       {error ? (
-        <div className="mb-4 rounded-md border border-red-400 bg-red-50 px-4 py-2.5 text-[13px] text-red-700">{error}</div>
-      ) : null}
-
-      {user.disabledAt ? (
-        <div className="mb-5 flex items-center justify-between gap-4 rounded-lg border border-red bg-red-bg px-4 py-3">
-          <p className="text-[13px] text-red">This account is suspended and cannot sign in.</p>
-          <form action={unsuspendAccount}>
-            <input type="hidden" name="userId" value={user.id} />
-            <button type="submit" className="rounded-md bg-navy px-3 py-1.5 text-[12px] font-semibold text-white">
-              Reinstate
-            </button>
-          </form>
-        </div>
-      ) : null}
-
-      {/* Profile */}
-      <form action={updateProfile} className={`${CARD} mb-5`}>
-        <input type="hidden" name="userId" value={user.id} />
-        <p className={CARD_TITLE}>Profile</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-[11px] font-medium text-text-mid">First name</label>
-            <input name="firstName" defaultValue={user.firstName ?? ""} required className={FIELD} />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-medium text-text-mid">Last name</label>
-            <input name="lastName" defaultValue={user.lastName ?? ""} required className={FIELD} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-[11px] font-medium text-text-mid">Email (login)</label>
-            <input name="email" type="email" defaultValue={user.email} required className={FIELD} />
-          </div>
-        </div>
-        <div className="mt-3">
-          <button type="submit" className={SAVE}>Save profile</button>
-        </div>
-      </form>
-
-      {/* Entitlements */}
-      <h2 className="mb-3 text-[13px] font-semibold text-navy">Entitlements (visibility)</h2>
-      <p className="mb-3 text-[11px] text-text-muted">
-        These control which features the account sees on its home hub. Access changes apply on the user&apos;s next sign-in.
-      </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Staff role */}
-        <form action={setStaffRole} className={CARD}>
-          <input type="hidden" name="userId" value={user.id} />
-          <p className={CARD_TITLE}>Staff role</p>
-          <select name="staffRole" defaultValue={user.staffRole} className={FIELD}>
-            <option value="NONE">None (no staff access)</option>
-            <option value="REVIEWER">Reviewer</option>
-            <option value="ADMIN">Admin</option>
-          </select>
-          <p className={NOTE}>Admin unlocks /admin + /reviewer. Reviewer unlocks /reviewer.</p>
-          <div className="mt-3"><button type="submit" className={SAVE}>Save role</button></div>
-        </form>
-
-        {/* DentalACE company */}
-        <div className={CARD}>
-          <p className={CARD_TITLE}>DentalACE company</p>
-          {user.company ? (
-            <form action={unlinkCompany} className="flex items-center justify-between gap-3">
-              <input type="hidden" name="userId" value={user.id} />
-              <div className="text-[13px] text-navy">
-                Linked to <span className="font-semibold">{user.company.name}</span>
-              </div>
-              <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-text-mid hover:bg-surface">
-                Unlink
-              </button>
-            </form>
-          ) : (
-            <form action={linkCompany} className="space-y-3">
-              <input type="hidden" name="userId" value={user.id} />
-              <select name="companyId" required defaultValue="" className={FIELD}>
-                <option value="" disabled>Select a company…</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-              <button type="submit" className={SAVE}>Link company</button>
-            </form>
-          )}
-          <p className={NOTE}>The company holds prepaid credits and billing.</p>
-        </div>
-
-        {/* ProTrack */}
-        <form action={setProtrackTier} className={CARD}>
-          <input type="hidden" name="userId" value={user.id} />
-          <p className={CARD_TITLE}>ProTrack tier</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select name="protrackTier" defaultValue={user.protrackTier} className={FIELD}>
-              <option value="FREE">Free</option>
-              <option value="PRO">Pro</option>
-            </select>
-            <div>
-              <input type="date" name="proExpiresAt" defaultValue={proExpiresValue} className={FIELD} />
-            </div>
-          </div>
-          <p className={NOTE}>
-            Manual grant for comps/support. It does not create a Stripe subscription, the two can diverge.
-            {user.subscription ? ` Stripe: ${user.subscription.status}.` : ""}
-          </p>
-          <div className="mt-3"><button type="submit" className={SAVE}>Save ProTrack</button></div>
-        </form>
-
-        {/* Verify */}
-        <form action={setVerifyAccess} className={CARD}>
-          <input type="hidden" name="userId" value={user.id} />
-          <p className={CARD_TITLE}>Verify access</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <select name="verifyAccess" defaultValue={user.verifyAccess ? "true" : "false"} className={FIELD}>
-              <option value="false">No access</option>
-              <option value="true">Granted</option>
-            </select>
-            <select name="boardId" defaultValue={user.boardId ?? ""} className={FIELD}>
-              <option value="">No board</option>
-              {boards.map((b) => (
-                <option key={b.id} value={b.id}>{b.state} — {b.name}</option>
-              ))}
-            </select>
-          </div>
-          <p className={NOTE}>Grants the /board portal for a state board.</p>
-          <div className="mt-3"><button type="submit" className={SAVE}>Save Verify</button></div>
-        </form>
-      </div>
-
-      {/* Account actions */}
-      <h2 className="mt-8 mb-3 text-[13px] font-semibold text-navy">Account actions</h2>
-      <div className={`${CARD} flex flex-wrap items-center gap-2`}>
-        {!user.emailVerifiedAt ? (
-          <>
-            <form action={markEmailVerified}>
-              <input type="hidden" name="userId" value={user.id} />
-              <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-navy hover:bg-surface">
-                Mark email verified
-              </button>
-            </form>
-            <form action={resendVerification}>
-              <input type="hidden" name="userId" value={user.id} />
-              <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-navy hover:bg-surface">
-                Resend verification
-              </button>
-            </form>
-          </>
-        ) : (
-          <span className="rounded-md bg-green-bg px-3 py-1.5 text-[12px] font-semibold text-green">
-            Email verified {fmtDate(user.emailVerifiedAt)}
-          </span>
-        )}
-        <form action={sendSetPasswordLink}>
-          <input type="hidden" name="userId" value={user.id} />
-          <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-navy hover:bg-surface">
-            Send set-password link
-          </button>
-        </form>
-        {!user.disabledAt ? (
-          <ConfirmSuspendUser userId={user.id} email={user.email} ownershipSummary={ownershipSummary} />
-        ) : null}
-      </div>
-
-      {/* Ownership & activity */}
-      <h2 className="mt-8 mb-3 text-[13px] font-semibold text-navy">Ownership &amp; activity</h2>
-      <div className={CARD}>
-        <dl className="grid gap-x-6 gap-y-3 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
-          <Row label="DentalACE company" value={user.company?.name ?? "—"} />
-          <Row label="Verify board" value={user.board ? `${user.board.state} — ${user.board.name}` : "—"} />
-          <Row label="ProTrack licenses" value={String(user._count.licenses)} />
-          <Row label="CE certificates" value={String(user._count.certificates)} />
-          <Row label="Reviewed applications" value={String(user._count.reviewedApplications)} />
-          <Row label="Initiated audit batches" value={String(user._count.initiatedAuditBatches)} />
-          <Row label="Sent notices" value={String(user._count.sentNotices)} />
-          <Row label="Last login" value={fmtDate(user.lastLogin)} />
-          <Row label="Created" value={fmtDate(user.createdAt)} />
-          <Row label="Email verified" value={fmtDate(user.emailVerifiedAt)} />
-          <Row label="Suspended" value={fmtDate(user.disabledAt)} />
-        </dl>
-      </div>
-
-      {/* Danger zone */}
-      <h2 className="mt-8 mb-3 text-[13px] font-semibold text-red">Danger zone</h2>
-      <div className="rounded-lg border border-red/40 bg-red-bg/40 p-4">
-        <p className="mb-3 text-[12px] text-text-mid">
-          Permanently delete this account and free its email for re-signup. Use
-          this to reset test accounts. Accounts with real records are protected,
-          suspend those instead.
+        <p className="banner banner-error" role="alert">
+          {error}
         </p>
-        {deletion.deletable ? (
-          <ConfirmDeleteUser userId={user.id} email={user.email} />
-        ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled
-              className="rounded-md border border-border px-3 py-1.5 text-[12px] font-semibold text-text-muted opacity-60"
-            >
-              Delete account
-            </button>
-            <span className="text-[12px] text-text-mid">{deletion.reason}</span>
+      ) : null}
+
+      <div className="detail-stack">
+        {user.disabledAt ? (
+          <div
+            className="banner banner-error"
+            role="status"
+            style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}
+          >
+            <span>This account is suspended and cannot sign in.</span>
+            <form action={unsuspendAccount}>
+              <input type="hidden" name="userId" value={user.id} />
+              <button type="submit" className="btn btn-primary">
+                Reinstate
+              </button>
+            </form>
           </div>
-        )}
+        ) : null}
+
+        <div className="two-col">
+          {/* Profile */}
+          <section className="panel" aria-labelledby="profile-heading">
+            <h2 className="panel-heading" id="profile-heading">Profile</h2>
+            <form action={updateProfile} className="form-grid">
+              <input type="hidden" name="userId" value={user.id} />
+              <label className="field-label">
+                First name
+                <input name="firstName" defaultValue={user.firstName ?? ""} required />
+              </label>
+              <label className="field-label">
+                Last name
+                <input name="lastName" defaultValue={user.lastName ?? ""} required />
+              </label>
+              <label className="field-label" style={{ gridColumn: "1 / -1" }}>
+                Email (login)
+                <input name="email" type="email" defaultValue={user.email} required />
+              </label>
+              <div>
+                <button type="submit" className="btn btn-primary">Save profile</button>
+              </div>
+            </form>
+          </section>
+
+          {/* Account actions */}
+          <section className="panel" aria-labelledby="actions-heading" style={{ marginTop: 0 }}>
+            <h2 className="panel-heading" id="actions-heading">Account actions</h2>
+            <div className="stack">
+              <div>
+                {user.emailVerifiedAt ? (
+                  <span className="tag tag-medium">Email verified {fmtDate(user.emailVerifiedAt)}</span>
+                ) : (
+                  <span className="tag tag-high">Email not verified</span>
+                )}
+              </div>
+              <div className="row-actions">
+                {!user.emailVerifiedAt ? (
+                  <>
+                    <form action={markEmailVerified}>
+                      <input type="hidden" name="userId" value={user.id} />
+                      <button type="submit" className="btn">
+                        Mark email verified
+                      </button>
+                    </form>
+                    <form action={resendVerification}>
+                      <input type="hidden" name="userId" value={user.id} />
+                      <button type="submit" className="btn">
+                        Resend verification
+                      </button>
+                    </form>
+                  </>
+                ) : null}
+                <form action={sendSetPasswordLink}>
+                  <input type="hidden" name="userId" value={user.id} />
+                  <button type="submit" className="btn">
+                    Send set-password link
+                  </button>
+                </form>
+                {!user.disabledAt ? (
+                  <ConfirmSuspendUser userId={user.id} email={user.email} ownershipSummary={ownershipSummary} />
+                ) : null}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        {/* Entitlements */}
+        <section className="panel" aria-labelledby="entitlements-heading">
+          <h2 className="panel-heading" id="entitlements-heading">Entitlements (visibility)</h2>
+          <p className="field-hint" style={{ marginTop: -8, marginBottom: 16, maxWidth: "62ch" }}>
+            These control which features the account sees on its home hub. Access changes apply on the user&apos;s
+            next sign-in.
+          </p>
+          <div className="two-col">
+            {/* Staff role */}
+            <form action={setStaffRole} className="inset" style={{ marginTop: 0 }}>
+              <input type="hidden" name="userId" value={user.id} />
+              <p className="row-title">Staff role</p>
+              <label className="field-label">
+                Role
+                <select name="staffRole" defaultValue={user.staffRole}>
+                  <option value="NONE">None (no staff access)</option>
+                  <option value="REVIEWER">Reviewer</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </label>
+              <p className="field-hint">Admin unlocks /admin + /reviewer. Reviewer unlocks /reviewer.</p>
+              <div>
+                <button type="submit" className="btn btn-primary">Save role</button>
+              </div>
+            </form>
+
+            {/* DentalACE company */}
+            <div className="inset" style={{ marginTop: 0 }}>
+              <p className="row-title">DentalACE company</p>
+              {user.company ? (
+                <form action={unlinkCompany} className="row-main">
+                  <input type="hidden" name="userId" value={user.id} />
+                  <p className="row-meta">
+                    Linked to <strong className="cell-strong">{user.company.name}</strong>
+                  </p>
+                  <button type="submit" className="btn">
+                    Unlink
+                  </button>
+                </form>
+              ) : (
+                <form action={linkCompany} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <input type="hidden" name="userId" value={user.id} />
+                  <label className="field-label">
+                    Company
+                    <select name="companyId" required defaultValue="">
+                      <option value="" disabled>Select a company…</option>
+                      {companies.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div>
+                    <button type="submit" className="btn btn-primary">Link company</button>
+                  </div>
+                </form>
+              )}
+              <p className="field-hint">The company holds prepaid credits and billing.</p>
+            </div>
+
+            {/* ProTrack */}
+            <form action={setProtrackTier} className="inset" style={{ marginTop: 0 }}>
+              <input type="hidden" name="userId" value={user.id} />
+              <p className="row-title">ProTrack tier</p>
+              <div className="form-grid">
+                <label className="field-label">
+                  Tier
+                  <select name="protrackTier" defaultValue={user.protrackTier}>
+                    <option value="FREE">Free</option>
+                    <option value="PRO">Pro</option>
+                  </select>
+                </label>
+                <label className="field-label">
+                  Pro expires
+                  <input type="date" name="proExpiresAt" defaultValue={proExpiresValue} />
+                </label>
+              </div>
+              <p className="field-hint">
+                Manual grant for comps/support. It does not create a Stripe subscription, the two can diverge.
+                {user.subscription ? ` Stripe: ${user.subscription.status}.` : ""}
+              </p>
+              <div>
+                <button type="submit" className="btn btn-primary">Save ProTrack</button>
+              </div>
+            </form>
+
+            {/* Verify */}
+            <form action={setVerifyAccess} className="inset" style={{ marginTop: 0 }}>
+              <input type="hidden" name="userId" value={user.id} />
+              <p className="row-title">Verify access</p>
+              <div className="form-grid">
+                <label className="field-label">
+                  Access
+                  <select name="verifyAccess" defaultValue={user.verifyAccess ? "true" : "false"}>
+                    <option value="false">No access</option>
+                    <option value="true">Granted</option>
+                  </select>
+                </label>
+                <label className="field-label">
+                  State board
+                  <select name="boardId" defaultValue={user.boardId ?? ""}>
+                    <option value="">No board</option>
+                    {boards.map((b) => (
+                      <option key={b.id} value={b.id}>{b.state}: {b.name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="field-hint">Grants the /board portal for a state board.</p>
+              <div>
+                <button type="submit" className="btn btn-primary">Save Verify</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        {/* Ownership & activity */}
+        <section className="panel" aria-labelledby="activity-heading">
+          <h2 className="panel-heading" id="activity-heading">Ownership &amp; activity</h2>
+          <dl className="fact-grid">
+            <Fact label="DentalACE company" value={user.company?.name ?? "None"} />
+            <Fact label="Verify board" value={user.board ? `${user.board.state}: ${user.board.name}` : "None"} />
+            <Fact label="ProTrack licenses" value={String(user._count.licenses)} />
+            <Fact label="CE certificates" value={String(user._count.certificates)} />
+            <Fact label="Reviewed applications" value={String(user._count.reviewedApplications)} />
+            <Fact label="Initiated audit batches" value={String(user._count.initiatedAuditBatches)} />
+            <Fact label="Sent notices" value={String(user._count.sentNotices)} />
+            <Fact label="Last login" value={fmtDate(user.lastLogin, "Never")} />
+            <Fact label="Created" value={fmtDate(user.createdAt)} />
+            <Fact label="Email verified" value={fmtDate(user.emailVerifiedAt, "Not verified")} />
+            <Fact label="Suspended" value={fmtDate(user.disabledAt, "No")} />
+          </dl>
+        </section>
+
+        {/* Danger zone */}
+        <section className="panel" aria-labelledby="danger-heading">
+          <h2 className="panel-heading" id="danger-heading">Danger zone</h2>
+          <div className="inset inset-critical" style={{ marginTop: 0 }}>
+            <p className="row-title">Delete account</p>
+            <p className="field-hint" style={{ maxWidth: "62ch" }}>
+              Permanently delete this account and free its email for re-signup. Use this to reset test accounts.
+              Accounts with real records are protected, suspend those instead.
+            </p>
+            {deletion.deletable ? (
+              <div>
+                <ConfirmDeleteUser userId={user.id} email={user.email} />
+              </div>
+            ) : (
+              <div className="row-actions">
+                <button
+                  type="button"
+                  disabled
+                  className="btn btn-critical"
+                  style={{ opacity: 0.5, cursor: "not-allowed" }}
+                >
+                  Delete account
+                </button>
+                <span className="row-meta">{deletion.reason}</span>
+              </div>
+            )}
+          </div>
+        </section>
       </div>
-    </>
+    </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[10px] uppercase tracking-wide text-text-muted">{label}</dt>
-      <dd className="mt-0.5 text-navy">{value}</dd>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
