@@ -46,6 +46,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: () => ({ ok: true }) }));
 const notifyAttendeeLockedOut = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/attend/lockout-notify", () => ({ notifyAttendeeLockedOut }));
+const queueBalanceCrossingAlert = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notifications/balance-alerts-live", () => ({ queueBalanceCrossingAlert }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => "127.0.0.1" })),
 }));
@@ -606,6 +608,51 @@ describe("submitEventAttendance — host survey", () => {
       { questionId: Q_SINGLE, type: "SINGLE_CHOICE", prompt: "Satisfied?", value: "Yes" },
       { questionId: Q_LONG, type: "LONG_TEXT", prompt: "Comments?", value: "Loved it" },
     ]);
+  });
+
+  // Runs the real transaction body, so issueEventCertificateTx reads this balance.
+  function issueEventWithBalance(certBalance: number) {
+    const tx = {
+      $executeRaw: vi.fn(async () => 1),
+      issuedCertificate: {
+        findFirst: vi.fn(async () => null),
+        create: vi.fn(async () => ({ id: "cert-evt-777" })),
+      },
+      company: {
+        findUniqueOrThrow: vi.fn(async () => ({ certBalance, certAlertThreshold: 25 })),
+        update: vi.fn(async () => ({})),
+      },
+      eventSession: { count: vi.fn(async () => 0) },
+      event: { update: vi.fn(async () => ({})) },
+    };
+    prismaMock.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
+  }
+
+  it("alerts the provider at once when this event certificate lands the balance on the alert threshold", async () => {
+    mockSurveyEvent(true);
+    issueEventWithBalance(26);
+    const result = await submitEventAttendance(surveyInput({ [Q_SINGLE]: "Yes" }));
+
+    expect(result.status).toBe("passed");
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledTimes(1);
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledWith("company-1", "low");
+  });
+
+  it("alerts the provider at once when this event certificate was their last", async () => {
+    mockSurveyEvent(true);
+    issueEventWithBalance(1);
+    await submitEventAttendance(surveyInput({ [Q_SINGLE]: "Yes" }));
+
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledWith("company-1", "exhausted");
+  });
+
+  it("sends no balance alert for an event certificate away from the threshold", async () => {
+    mockSurveyEvent(true);
+    issueEventWithBalance(400);
+    const result = await submitEventAttendance(surveyInput({ [Q_SINGLE]: "Yes" }));
+
+    expect(result.status).toBe("passed");
+    expect(queueBalanceCrossingAlert).not.toHaveBeenCalled();
   });
 
   it("re-checks attached-course retirement under the company lock and issues nothing", async () => {

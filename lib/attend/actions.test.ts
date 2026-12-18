@@ -33,6 +33,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: () => ({ ok: true }) }));
 const notifyAttendeeLockedOut = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/attend/lockout-notify", () => ({ notifyAttendeeLockedOut }));
+const queueBalanceCrossingAlert = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/notifications/balance-alerts-live", () => ({ queueBalanceCrossingAlert }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => "127.0.0.1" })),
 }));
@@ -312,5 +314,47 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     expect(tx.company.update).not.toHaveBeenCalled();
     expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(queueBalanceCrossingAlert).not.toHaveBeenCalled();
+  });
+
+  // Runs the real transaction body, so issueCertificateTx reads this balance.
+  function issueWithBalance(certBalance: number) {
+    const tx = {
+      $executeRaw: vi.fn(),
+      issuedCertificate: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: "cert-777" }),
+      },
+      accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      company: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance, certAlertThreshold: 25 }),
+        update: vi.fn().mockResolvedValue({}),
+      },
+    };
+    prismaMock.$transaction.mockImplementationOnce(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
+  }
+
+  it("alerts the provider at once when this certificate lands the balance on the alert threshold", async () => {
+    issueWithBalance(26);
+    const result = await submitAttendance(buildInput({ token: "77777777-7777-7777-7777-777777777777" }));
+
+    expect(result).toEqual({ status: "passed", certificateId: "cert-777" });
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledTimes(1);
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledWith("company-1", "low");
+  });
+
+  it("alerts the provider at once when this certificate was their last", async () => {
+    issueWithBalance(1);
+    await submitAttendance(buildInput({ token: "88888888-8888-8888-8888-888888888888" }));
+
+    expect(queueBalanceCrossingAlert).toHaveBeenCalledWith("company-1", "exhausted");
+  });
+
+  it("sends no balance alert for an issue away from the threshold", async () => {
+    issueWithBalance(400);
+    const result = await submitAttendance(buildInput({ token: "99999999-9999-9999-9999-999999999999" }));
+
+    expect(result).toEqual({ status: "passed", certificateId: "cert-777" });
+    expect(queueBalanceCrossingAlert).not.toHaveBeenCalled();
   });
 });

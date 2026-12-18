@@ -2,8 +2,10 @@ import { Text } from "@react-email/components";
 import { BrandEmail, DetailGrid, CtaButton, emailColors } from "./_brand";
 
 /*
-  Low-cert-balance alert, sent to the company when cert_balance falls to or
-  below cert_alert_threshold. Rolling 7-day cooldown enforced by the cron.
+  Low-cert-balance alert, sent to the company's account holders
+  (lib/notifications/balance-alerts.ts): once the moment an issued certificate
+  lands cert_balance on cert_alert_threshold, then every 7 days from the daily
+  cron while the balance stays at or below it.
 */
 
 export type LowCertBalanceProps = {

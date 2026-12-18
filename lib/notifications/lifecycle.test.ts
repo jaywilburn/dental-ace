@@ -3,6 +3,7 @@ import {
   daysUntil,
   dueCourseReminders,
   balanceAlertKind,
+  balanceCrossing,
   isCooldownElapsed,
 } from "@/lib/notifications/lifecycle";
 
@@ -53,5 +54,24 @@ describe("isCooldownElapsed", () => {
   });
   it("is true at or beyond the window", () => {
     expect(isCooldownElapsed(inDays(-7), now, 7)).toBe(true);
+  });
+});
+
+describe("balanceCrossing", () => {
+  it("is low when an issue lands the balance exactly on the threshold", () => {
+    expect(balanceCrossing(25, 25)).toBe("low");
+  });
+  it("is exhausted when an issue takes the last certificate", () => {
+    expect(balanceCrossing(0, 25)).toBe("exhausted");
+  });
+  it("is nothing above the threshold", () => {
+    expect(balanceCrossing(26, 25)).toBe(null);
+  });
+  it("is nothing while the balance is already below the threshold", () => {
+    expect(balanceCrossing(24, 25)).toBe(null);
+    expect(balanceCrossing(1, 25)).toBe(null);
+  });
+  it("is exhausted, never low, when the threshold is zero", () => {
+    expect(balanceCrossing(0, 0)).toBe("exhausted");
   });
 });

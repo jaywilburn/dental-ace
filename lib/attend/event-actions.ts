@@ -18,6 +18,8 @@ import { scoreEventQuiz, creditSessions } from "@/lib/attend/event-scoring";
 import { decideAttempt } from "@/lib/attend/lockout";
 import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { issueEventCertificateTx } from "@/lib/attend/event-issue";
+import { queueBalanceCrossingAlert } from "@/lib/notifications/balance-alerts-live";
+import type { BalanceAlert } from "@/lib/notifications/lifecycle";
 import { CertBalanceExhaustedError } from "@/lib/attend/issue";
 import { rateLimit } from "@/lib/rate-limit";
 import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
@@ -214,6 +216,8 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
 
   // PASS — issue under a FOR UPDATE lock on the company row.
   let certificateId: string;
+  // Set when this certificate lands the balance on the alert threshold or on zero.
+  let balanceAlert: BalanceAlert | null = null;
   try {
     certificateId = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`select id from public.companies where id = ${event.companyId}::uuid for update`;
@@ -245,6 +249,7 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
         completedAt,
         surveyResponses,
       });
+      balanceAlert = cert.balanceAlert;
       return cert.id;
     });
   } catch (err) {
@@ -253,6 +258,10 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
     if (err instanceof CertBalanceExhaustedError) return { status: "balance_exhausted" };
     throw err;
   }
+
+  // Committed. Tell the provider now if that issue ran their balance low or
+  // out, instead of at the next morning's cron (lib/notifications/balance-alerts.ts).
+  if (balanceAlert) queueBalanceCrossingAlert(event.companyId, balanceAlert);
 
   // Post-commit delivery is staged, best-effort, and never throws: the event
   // cert already exists and is downloadable from the company log. Each stage is
