@@ -1,0 +1,417 @@
+/*
+  The 404 pages: the full-page version (components/not-found/not-found-page.tsx,
+  rendered by app/not-found.tsx) and the compact panel inside a console area
+  (components/not-found/console-not-found.tsx). Layout A, "navy stage", chosen
+  by Jay on 2026-12-18 from three mockups.
+
+  Everything is scoped under .nf. The figure is sized in em from --nf-fig, so
+  the two versions differ only in a few custom properties.
+
+  Imported by components/not-found/*.
+*/
+
+.nf {
+  --nf-navy: #0B1A2E;
+  --nf-gold: #C8971A;
+  --nf-gold-light: #E4C060;
+  --nf-serif: var(--font-dm-serif), Georgia, serif;
+  --nf-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.nf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- The figure: 4, missing tooth, 4 ---------- */
+
+.nf-fig {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.06em;
+  /* Room above the digits for the tooth that floated out of the socket. */
+  padding-top: 0.5em;
+  font-family: var(--nf-serif);
+  font-size: var(--nf-fig);
+  line-height: 0.8;
+  font-weight: 400;
+  color: var(--nf-digit);
+  user-select: none;
+}
+
+.nf-zero {
+  position: relative;
+  flex: none;
+  width: 0.6em;
+  height: 0.72em;
+}
+
+.nf-fig svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nf-socket path {
+  fill: none;
+  stroke: var(--nf-socket);
+  stroke-width: 3.2;
+  stroke-dasharray: 1.5 9.5;
+  stroke-linecap: round;
+}
+
+.nf-tooth {
+  position: absolute;
+  left: 20%;
+  top: -66%;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.12em;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transform-origin: 50% 70%;
+  animation: nfToothBob 4.6s ease-in-out infinite;
+}
+
+.nf-tooth path {
+  fill: var(--nf-tooth-fill);
+  stroke: var(--nf-tooth-stroke, none);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.nf-tooth path {
+  transition: fill 150ms ease;
+}
+
+.nf-tooth:hover path {
+  fill: var(--nf-tooth-hover);
+}
+
+.nf-tooth:disabled {
+  cursor: default;
+}
+
+.nf-tooth:focus-visible {
+  outline: 2px solid var(--nf-focus);
+  outline-offset: 3px;
+}
+
+/* ---------- The one-liner ---------- */
+
+.nf-line {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-family: var(--nf-serif);
+  font-weight: 400;
+}
+
+.nf-line-text {
+  text-wrap: balance;
+  animation: nfLineIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* "Page not found." and its sentence read as one line of text; the heading
+   stays a real h1 for screen readers and search engines. */
+.nf .nf-explain h1,
+.nf .nf-explain p {
+  display: inline;
+  margin: 0;
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+  animation: none;
+}
+
+.nf .nf-explain h1 {
+  font-weight: 600;
+}
+
+.nf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ---------- Full page ---------- */
+
+.nf-page {
+  --nf-fig: clamp(112px, 24vw, 208px);
+  --nf-digit: #FFFFFF;
+  --nf-socket: var(--nf-gold-light);
+  --nf-tooth-fill: #F4F6F8;
+  --nf-tooth-hover: var(--nf-gold-light);
+  --nf-focus: var(--nf-gold-light);
+
+  flex: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--nf-navy);
+  color: #FFFFFF;
+  font-family: var(--nf-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.nf-header {
+  padding: 22px 30px;
+}
+
+.nf-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 24px 72px;
+  text-align: center;
+}
+
+.nf-page .nf-line {
+  justify-content: center;
+  margin-top: 36px;
+  max-width: 760px;
+  /* Two lines reserved, so the line arriving after hydration (and a longer
+     one after a click) does not push the buttons down. */
+  min-height: 2.3em;
+  font-size: clamp(28px, 4.4vw, 40px);
+  line-height: 1.15;
+  color: #FFFFFF;
+}
+
+.nf-page .nf-explain {
+  margin-top: 14px;
+  max-width: 520px;
+  text-wrap: balance;
+  font-size: 16px;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.nf-page .nf-explain h1 {
+  color: #FFFFFF;
+}
+
+.nf-page .nf-actions {
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.nf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.nf-btn-gold {
+  background-color: var(--nf-gold);
+  border-color: var(--nf-gold);
+  color: var(--nf-navy);
+}
+
+.nf-btn-gold:hover {
+  background-color: var(--nf-gold-light);
+  border-color: var(--nf-gold-light);
+}
+
+.nf-btn-line {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+}
+
+.nf-btn-line:hover {
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.nf-btn:focus-visible,
+.nf-links a:focus-visible {
+  outline: 2px solid var(--nf-gold-light);
+  outline-offset: 3px;
+}
+
+.nf-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 26px;
+  margin-top: 28px;
+  font-size: 14px;
+}
+
+.nf-links a {
+  padding: 8px 0;
+  border-radius: 2px;
+  color: rgba(255, 255, 255, 0.8);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.28);
+  text-underline-offset: 4px;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.nf-links a:hover {
+  color: var(--nf-gold-light);
+  text-decoration-color: var(--nf-gold-light);
+}
+
+@media (max-width: 640px) {
+  .nf-header {
+    padding: 18px 20px;
+  }
+
+  .nf-main {
+    padding: 8px 20px 56px;
+  }
+
+  .nf-page .nf-line {
+    margin-top: 28px;
+  }
+
+  .nf-page .nf-actions {
+    width: 100%;
+    max-width: 340px;
+    flex-direction: column;
+  }
+}
+
+/* ---------- Inside a console area (a .panel under .pui) ---------- */
+
+.pui .panel.nf-console {
+  --nf-fig: 92px;
+  --nf-digit: #0B1A2E;
+  --nf-socket: var(--nf-gold);
+  --nf-tooth-fill: #FFFFFF;
+  --nf-tooth-hover: #FEF9EC;
+  --nf-tooth-stroke: #0B1A2E;
+  --nf-focus: #0B1A2E;
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 40px;
+  padding: 30px 40px 36px;
+}
+
+.nf-console .nf-fig {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+
+/* At this size the default strokes thin out on a white panel. */
+.nf-console .nf-socket path {
+  stroke-width: 4.6;
+  stroke-dasharray: 2 11;
+}
+
+.nf-console .nf-tooth path {
+  stroke-width: 4;
+}
+
+.nf-console .nf-line,
+.nf-console .nf-explain,
+.nf-console .nf-actions {
+  grid-column: 2;
+}
+
+.nf-console .nf-line {
+  align-self: end;
+  /* Two lines reserved: the longest lines wrap beside the figure. */
+  min-height: 64px;
+  font-size: 26px;
+  line-height: 32px;
+  color: #0B1A2E;
+}
+
+.nf-console .nf-explain {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 21px;
+  color: #344E6E;
+}
+
+.nf-console .nf-explain h1 {
+  color: #0B1A2E;
+}
+
+.nf-console .nf-actions {
+  align-self: start;
+  margin-top: 18px;
+}
+
+/* The sidebar is still open down to 721px, so the two-column panel runs out
+   of room well before the phone layout does. */
+@media (max-width: 900px) {
+  .pui .panel.nf-console {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 22px 26px;
+  }
+
+  .nf-console .nf-fig {
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-bottom: 20px;
+  }
+
+  .nf-console .nf-line,
+  .nf-console .nf-explain,
+  .nf-console .nf-actions {
+    grid-column: 1;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes nfToothBob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(14deg);
+  }
+  50% {
+    transform: translateY(-0.045em) rotate(19deg);
+  }
+}
+
+@keyframes nfLineIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-tooth {
+    animation: none;
+    transform: rotate(14deg);
+  }
+
+  .nf-line-text {
+    animation: none;
+  }
+}

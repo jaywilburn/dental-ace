@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import Link from "next/link";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
@@ -52,6 +53,10 @@ export default async function ReviewerApplicationPage({
   const viewer = await requireStaff("REVIEWER");
   const { applicationId } = await params;
   const { error, ok } = await searchParams;
+
+  // The id is a UUID column; a malformed one (a typo, a truncated link) makes
+  // Prisma throw instead of reaching notFound(). Send it to the 404 instead.
+  if (!z.guid().safeParse(applicationId).success) notFound();
 
   const app = await prisma.courseApplication.findUnique({
     where: { id: applicationId },

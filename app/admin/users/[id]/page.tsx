@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { EntitlementBadges } from "@/components/admin/entitlement-badges";
 import { ConfirmSuspendUser } from "@/components/admin/confirm-suspend-user";
@@ -53,6 +54,10 @@ export default async function AdminUserDetailPage({
   const admin = await requireStaff("ADMIN");
   const { id } = await params;
   const { ok, error } = await searchParams;
+
+  // The id is a UUID column; a malformed one (a typo, a truncated link) makes
+  // Prisma throw instead of reaching notFound(). Send it to the 404 instead.
+  if (!z.guid().safeParse(id).success) notFound();
 
   const user = await prisma.user.findUnique({
     where: { id },

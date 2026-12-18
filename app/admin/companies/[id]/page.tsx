@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { loadCompanyRecord } from "@/lib/admin/company-record";
@@ -41,6 +42,10 @@ export default async function AdminCompanyDetailPage({
   await requireStaff("ADMIN");
   const { id } = await params;
   const { ok, error, feature, tab } = await searchParams;
+
+  // The id is a UUID column; a malformed one (a typo, a truncated link) makes
+  // Prisma throw instead of reaching notFound(). Send it to the 404 instead.
+  if (!z.guid().safeParse(id).success) notFound();
 
   const record = await loadCompanyRecord(id);
   if (!record) notFound();
