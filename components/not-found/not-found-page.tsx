@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SiteLogo } from "@/components/site-logo";
 import { NotFoundHero } from "@/components/not-found/not-found-hero";
 import { GoBackButton } from "@/components/not-found/go-back-button";
-import "@/app/not-found.css";
+import "@/app/status-pages.css";
 
 /*
   The full-page 404 (app/not-found.tsx): a mistyped or dead URL anywhere on

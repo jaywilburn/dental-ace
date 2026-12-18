@@ -1,21 +1,24 @@
 /*
-  The 404 pages: the full-page version (components/not-found/not-found-page.tsx,
-  rendered by app/not-found.tsx) and the compact panel inside a console area
-  (components/not-found/console-not-found.tsx). Layout A, "navy stage", chosen
-  by Jay on 2026-12-18 from three mockups.
+  The 404 and error pages. Each comes in two sizes: a full page on a navy
+  stage (components/not-found/not-found-page.tsx, components/error-page/
+  error-page.tsx) and a compact panel inside a console area (console-not-found.tsx,
+  console-error.tsx). Layout A, "navy stage", chosen by Jay on 2026-12-18 from
+  three mockups.
 
-  Everything is scoped under .nf. The figure is sized in em from --nf-fig, so
-  the two versions differ only in a few custom properties.
+  Everything is scoped under .nf ("not found", where this started). The figures
+  are sized in em or from a custom property, so the two sizes differ only in a
+  few variables. Error-only rules are in the last section.
 
-  Imported by components/not-found/*.
+  Imported by components/not-found/* and components/error-page/*.
 */
 
 .nf {
   --nf-navy: #0B1A2E;
   --nf-gold: #C8971A;
   --nf-gold-light: #E4C060;
-  --nf-serif: var(--font-dm-serif), Georgia, serif;
-  --nf-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --nf-serif: var(--font-dm-serif, Georgia), Georgia, serif;
+  --nf-sans: var(--font-dm-sans, system-ui), -apple-system, BlinkMacSystemFont, sans-serif;
+  --nf-mono: var(--font-jetbrains-mono, ui-monospace), ui-monospace, SFMono-Regular, monospace;
 }
 
 .nf-sr {
@@ -413,5 +416,199 @@
 
   .nf-line-text {
     animation: none;
+  }
+}
+
+/* ---------- Error pages ---------- */
+
+/* The cracked tooth. No number beside it: an error page is not told a status
+   code. */
+.nf-cracked {
+  flex: none;
+  width: var(--nf-cracked);
+}
+
+.nf-cracked svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 90%;
+  animation: nfTwinge 900ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 250ms 1 both;
+}
+
+.nf-cracked-tooth {
+  fill: var(--nf-tooth-fill);
+  stroke: var(--nf-tooth-stroke, none);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.nf-cracked-line,
+.nf-cracked-zing {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nf-cracked-line {
+  stroke: var(--nf-crack);
+}
+
+.nf-cracked-zing {
+  stroke: var(--nf-socket);
+}
+
+.nf-ref {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.nf-ref code {
+  font-family: var(--nf-mono);
+  font-size: 0.95em;
+  /* One click selects the whole code. */
+  user-select: all;
+}
+
+/* Full page */
+
+.nf-page.nf-error {
+  --nf-cracked: clamp(92px, 15vw, 148px);
+  --nf-crack: var(--nf-navy);
+}
+
+.nf-page.nf-error .nf-cracked {
+  /* The "ouch" marks sit above the tooth's box. */
+  margin-top: 20px;
+}
+
+/* A fixed headline: nothing arrives late, so no space is held for it. */
+.nf-page.nf-error .nf-line {
+  min-height: 0;
+  margin-top: 34px;
+}
+
+.nf-page .nf-ref {
+  margin-top: 22px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.nf-page .nf-ref code {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* Inside a console area */
+
+.pui .panel.nf-console.nf-error {
+  --nf-cracked: 70px;
+  --nf-crack: #0B1A2E;
+  padding-top: 38px;
+}
+
+.nf-console .nf-cracked {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+}
+
+.nf-console.nf-error .nf-line {
+  min-height: 0;
+}
+
+.nf-console .nf-ref {
+  grid-column: 2;
+  margin-top: 16px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: #56708A;
+}
+
+.nf-console .nf-ref code,
+.nf-console .nf-ref a {
+  color: #0B1A2E;
+}
+
+.nf-console .nf-ref a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nf-console .nf-ref a:focus-visible {
+  outline: 2px solid #0B1A2E;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .nf-console .nf-cracked {
+    grid-row: auto;
+    margin-bottom: 20px;
+  }
+
+  .nf-console .nf-ref {
+    grid-column: 1;
+  }
+}
+
+/* One small wince on arrival, then still. */
+@keyframes nfTwinge {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(-7deg);
+  }
+  40% {
+    transform: rotate(5deg);
+  }
+  60% {
+    transform: rotate(-3deg);
+  }
+  80% {
+    transform: rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-cracked svg {
+    animation: none;
+  }
+}
+
+/* Small pieces the error pages add */
+
+.nf-logo-link {
+  display: inline-flex;
+  border-radius: 2px;
+  text-decoration: none;
+}
+
+.nf-logo-link:focus-visible {
+  outline: 2px solid var(--nf-gold-light);
+  outline-offset: 4px;
+}
+
+/* The heading takes focus when the error arrives so the keyboard starts
+   here. It is not a control, so it shows no ring. */
+.nf .nf-explain h1:focus {
+  outline: none;
+}
+
+/* "Trying again..." keeps focus, so it is aria-disabled and not disabled. */
+.nf-btn[aria-disabled="true"],
+.nf-console .btn[aria-disabled="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.nf-ref code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .nf-page.nf-error .nf-line {
+    margin-top: 28px;
   }
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NotFoundHero } from "@/components/not-found/not-found-hero";
 import { GoBackButton } from "@/components/not-found/go-back-button";
-import "@/app/not-found.css";
+import "@/app/status-pages.css";
 
 /*
   The 404 inside a console area (admin, reviewer, company, Verify, ProTrack):

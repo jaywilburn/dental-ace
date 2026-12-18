@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import {
@@ -33,6 +34,10 @@ export async function getInlineSession(
 ): Promise<InlineSessionDraft | null> {
   const user = await getCurrentUser();
   if (!user || !user.companyId) redirect("/login");
+
+  // A malformed id (a truncated link) makes Prisma throw on the UUID column.
+  // Treat it as "no such session" so the caller redirects as it does for a miss.
+  if (!z.guid().safeParse(sessionId).success) return null;
 
   const row = await prisma.eventSession.findFirst({
     where: {
