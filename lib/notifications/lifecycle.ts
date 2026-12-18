@@ -18,13 +18,26 @@ export function dueCourseReminders(days: number): ("d60" | "d30")[] {
   return ["d60", "d30"];
 }
 
+export type BalanceAlert = "exhausted" | "low";
+
 /** Mutually-exclusive cert-balance alert classification. */
-export function balanceAlertKind(
-  certBalance: number,
-  threshold: number,
-): "exhausted" | "low" | null {
+export function balanceAlertKind(certBalance: number, threshold: number): BalanceAlert | null {
   if (certBalance <= 0) return "exhausted";
   if (certBalance <= threshold) return "low";
+  return null;
+}
+
+/**
+ * Which alert a certificate issue just triggered, given the balance it left
+ * behind. Issuing lowers the balance by exactly 1 under the company row lock,
+ * so on the way down the balance equals the threshold once and equals zero
+ * once: each run-down alerts once per line, with no cooldown to consult, and a
+ * top-up followed by a second run-down alerts again. A drop that skips the
+ * exact value (an admin removing certificates) is left to the daily reminder.
+ */
+export function balanceCrossing(balanceAfter: number, threshold: number): BalanceAlert | null {
+  if (balanceAfter <= 0) return "exhausted";
+  if (balanceAfter === threshold) return "low";
   return null;
 }
 

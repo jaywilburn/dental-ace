@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { CertBalanceExhaustedError } from "@/lib/attend/issue";
+import { balanceCrossing, type BalanceAlert } from "@/lib/notifications/lifecycle";
 import type { SurveyResponse } from "@/lib/events/survey-schemas";
 
 /*
@@ -9,6 +10,7 @@ import type { SurveyResponse } from "@/lib/events/survey-schemas";
   issueCertificateTx; the single-course path stays untouched. Exactly one
   IssuedCertificate per (event, attendee): courseId null, eventId set, hours
   stored on the row (total for full attendance, attended-sum for selective).
+  Reports the same `balanceAlert` crossing as issueCertificateTx.
 */
 
 export type IssueEventCertInput = {
@@ -33,10 +35,10 @@ export type IssueEventCertInput = {
 export async function issueEventCertificateTx(
   tx: Prisma.TransactionClient,
   input: IssueEventCertInput,
-): Promise<{ id: string }> {
+): Promise<{ id: string; balanceAlert: BalanceAlert | null }> {
   const company = await tx.company.findUniqueOrThrow({
     where: { id: input.companyId },
-    select: { certBalance: true },
+    select: { certBalance: true, certAlertThreshold: true },
   });
   if (company.certBalance <= 0) {
     throw new CertBalanceExhaustedError();
@@ -74,5 +76,5 @@ export async function issueEventCertificateTx(
     },
     select: { id: true },
   });
-  return cert;
+  return { id: cert.id, balanceAlert: balanceCrossing(company.certBalance - 1, company.certAlertThreshold) };
 }

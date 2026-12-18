@@ -12,6 +12,8 @@ import { decideAttempt } from "@/lib/attend/lockout";
 import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { isCourseClosed } from "@/lib/courses/course-open";
 import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } from "@/lib/attend/issue";
+import { queueBalanceCrossingAlert } from "@/lib/notifications/balance-alerts-live";
+import type { BalanceAlert } from "@/lib/notifications/lifecycle";
 import { rateLimit } from "@/lib/rate-limit";
 import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
 import { appBaseUrl } from "@/lib/app-url";
@@ -171,6 +173,8 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
 
   // PASS path — issue inside a FOR UPDATE transaction on the company row.
   let certificateId: string;
+  // Set when this certificate lands the balance on the alert threshold or on zero.
+  let balanceAlert: BalanceAlert | null = null;
   try {
     certificateId = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`select id from public.companies where id = ${course.companyId}::uuid for update`;
@@ -203,6 +207,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
         score: scored.score,
         completedAt,
       });
+      balanceAlert = cert.balanceAlert;
       return cert.id;
     });
   } catch (err) {
@@ -211,6 +216,10 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
     if (err instanceof CertBalanceExhaustedError) return { status: "balance_exhausted" };
     throw err;
   }
+
+  // Committed. Tell the provider now if that issue ran their balance low or
+  // out, instead of at the next morning's cron (lib/notifications/balance-alerts.ts).
+  if (balanceAlert) queueBalanceCrossingAlert(course.companyId, balanceAlert);
 
   // Post-commit delivery is staged, best-effort, and never throws: the cert
   // already exists and is downloadable from the company log. Each stage is

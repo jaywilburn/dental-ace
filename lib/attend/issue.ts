@@ -1,5 +1,6 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { balanceCrossing, type BalanceAlert } from "@/lib/notifications/lifecycle";
 
 /*
   Issue a certificate inside an open transaction that ALREADY holds a
@@ -46,14 +47,19 @@ export type IssueCertInput = {
  * `SELECT id FROM companies WHERE id = ... FOR UPDATE` on this company. The
  * balance re-check below is only race-safe while that row lock is held; calling
  * this without the lock lets concurrent attendees drive certBalance negative.
+ *
+ * `balanceAlert` says whether this certificate landed the balance on the alert
+ * threshold or on zero. It is derived from the balance read under the lock, so
+ * exactly one issue reports each crossing. The caller sends the email after
+ * the transaction commits (lib/notifications/balance-alerts-live.ts).
  */
 export async function issueCertificateTx(
   tx: Prisma.TransactionClient,
   input: IssueCertInput,
-): Promise<{ id: string }> {
+): Promise<{ id: string; balanceAlert: BalanceAlert | null }> {
   const company = await tx.company.findUniqueOrThrow({
     where: { id: input.companyId },
-    select: { certBalance: true },
+    select: { certBalance: true, certAlertThreshold: true },
   });
   if (company.certBalance <= 0) {
     throw new CertBalanceExhaustedError();
@@ -91,5 +97,5 @@ export async function issueCertificateTx(
     },
     select: { id: true },
   });
-  return cert;
+  return { id: cert.id, balanceAlert: balanceCrossing(company.certBalance - 1, company.certAlertThreshold) };
 }

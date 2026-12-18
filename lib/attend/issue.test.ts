@@ -4,7 +4,7 @@ import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } fro
 function fakeTx(certBalance: number, liveCourse = true) {
   return {
     company: {
-      findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance, certAlertThreshold: 25 }),
       update: vi.fn().mockResolvedValue({}),
     },
     accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: liveCourse ? 1 : 0 }) },
@@ -35,7 +35,7 @@ describe("issueCertificateTx", () => {
     // @ts-expect-error fake tx shape
     const result = await issueCertificateTx(tx, baseInput);
 
-    expect(result).toEqual({ id: "cert-1" });
+    expect(result).toEqual({ id: "cert-1", balanceAlert: null });
     expect(tx.company.update).toHaveBeenCalledWith({
       where: { id: "company-1" },
       data: { certBalance: { decrement: 1 }, totalCertsIssued: { increment: 1 } },
@@ -54,12 +54,26 @@ describe("issueCertificateTx", () => {
     const tx = fakeTx(1);
     // @ts-expect-error fake tx shape
     const result = await issueCertificateTx(tx, baseInput);
-    expect(result).toEqual({ id: "cert-1" });
+    expect(result).toEqual({ id: "cert-1", balanceAlert: "exhausted" });
     expect(tx.company.update).toHaveBeenCalledWith({
       where: { id: "company-1" },
       data: { certBalance: { decrement: 1 }, totalCertsIssued: { increment: 1 } },
     });
     expect(tx.issuedCertificate.create).toHaveBeenCalledOnce();
+  });
+
+  it("reports a low balance when this certificate lands on the alert threshold", async () => {
+    const tx = fakeTx(26);
+    // @ts-expect-error fake tx shape
+    const result = await issueCertificateTx(tx, baseInput);
+    expect(result).toEqual({ id: "cert-1", balanceAlert: "low" });
+  });
+
+  it("reports nothing while the balance is already under the threshold", async () => {
+    const tx = fakeTx(20);
+    // @ts-expect-error fake tx shape
+    const result = await issueCertificateTx(tx, baseInput);
+    expect(result.balanceAlert).toBe(null);
   });
 
   it("throws CertBalanceExhaustedError and never mutates when balance is 0", async () => {

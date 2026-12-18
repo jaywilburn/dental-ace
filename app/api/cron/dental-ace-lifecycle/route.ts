@@ -3,21 +3,18 @@ import { prisma } from "@/lib/prisma";
 import { appBaseUrl } from "@/lib/app-url";
 import { sendEmail } from "@/lib/email/send";
 import CourseExpiringEmail from "@/emails/course-expiring";
-import LowCertBalanceEmail from "@/emails/low-cert-balance";
-import CertBalanceExhaustedEmail from "@/emails/cert-balance-exhausted";
 import { sweepCertWaitlistsNow } from "@/lib/attend/cert-waitlist-live";
-import {
-  daysUntil,
-  dueCourseReminders,
-  balanceAlertKind,
-  isCooldownElapsed,
-} from "@/lib/notifications/lifecycle";
+import { sendBalanceReminderNow } from "@/lib/notifications/balance-alerts-live";
+import { daysUntil, dueCourseReminders } from "@/lib/notifications/lifecycle";
 
 /*
   Daily Dental ACE lifecycle cron (Vercel Cron -> vercel.json). One pass:
    - course-expiry reminders at 60 and 30 days (send-once per course+threshold)
-   - cert-balance alerts: exhausted (==0) or low (<=threshold), rolling 7-day
-     cooldown, mutually exclusive.
+   - cert-balance reminders: exhausted (==0) or low (<=threshold), mutually
+     exclusive, every 7 days while it lasts (lib/notifications/balance-alerts.ts).
+     The FIRST email of each run-down is not sent here: the attendee submit
+     paths send it the moment a certificate issue crosses the line. This pass
+     repeats it, and catches a drop that path cannot see.
    - certificate waitlist backstop: emails students waiting on a company whose
      balance went back above 0 by a path that does not notify (the reconcile
      script, SQL). Webhook and admin grants notify straight away.
@@ -25,12 +22,10 @@ import {
   Auth: Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`. Reject any
   mismatch; with no secret set, allow only outside production (dev convenience).
   Dedupe is enforced by inserting into notification_log first and only emailing
-  when the insert is new (send-once) or the cooldown has elapsed.
+  when the insert is new.
 */
 
 export const runtime = "nodejs";
-
-const COOLDOWN_DAYS = 7;
 
 function authorized(request: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
@@ -47,11 +42,11 @@ function fmtDate(d: Date): string {
   return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 }
 
-// Both helpers insert the notification_log row BEFORE sending the email, so a
-// transient sendEmail failure suppresses that notification permanently
-// (send-once) or until the cooldown elapses (balance alerts). This is an
+// The notification_log row is inserted BEFORE sending the email, so a transient
+// sendEmail failure suppresses that notification permanently. This is an
 // intentional at-most-once / never-duplicate tradeoff, matching
-// app/api/cron/protrack-reminders. Do not reorder without that tradeoff in mind.
+// app/api/cron/protrack-reminders (and the balance reminders, which wait out
+// their cooldown instead). Do not reorder without that tradeoff in mind.
 
 /** Send-once: insert the key; email only when the row is newly created. */
 async function sendOnce(
@@ -59,28 +54,6 @@ async function sendOnce(
   send: () => Promise<void>,
 ): Promise<boolean> {
   const inserted = await prisma.notificationLog.createMany({ data: [key], skipDuplicates: true });
-  if (inserted.count !== 1) return false;
-  await send();
-  return true;
-}
-
-/** Cooldown: send only if the last send for (company,kind) is >= COOLDOWN_DAYS old. */
-async function sendWithCooldown(
-  companyId: string,
-  kind: string,
-  now: Date,
-  send: () => Promise<void>,
-): Promise<boolean> {
-  const last = await prisma.notificationLog.findFirst({
-    where: { companyId, kind },
-    orderBy: { sentAt: "desc" },
-    select: { sentAt: true },
-  });
-  if (!isCooldownElapsed(last?.sentAt ?? null, now, COOLDOWN_DAYS)) return false;
-  const inserted = await prisma.notificationLog.createMany({
-    data: [{ companyId, kind, refId: companyId, periodKey: isoDate(now) }],
-    skipDuplicates: true,
-  });
   if (inserted.count !== 1) return false;
   await send();
   return true;
@@ -96,6 +69,7 @@ export async function GET(request: NextRequest) {
   let coursesReminded = 0;
   let lowBalance = 0;
   let exhausted = 0;
+  let balanceFailed = 0;
 
   // 1) Course-expiry reminders. Retired courses (lib/admin/course-retire.ts)
   // are not the company's offerings, so they never prompt a renewal.
@@ -134,7 +108,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 2) Per-company: balance alerts.
+  // 2) Per-company: balance reminders. sendBalanceReminderNow never throws,
+  // so one provider's failed send cannot stop the run for the rest.
   const companies = await prisma.company.findMany({
     select: {
       id: true,
@@ -144,36 +119,12 @@ export async function GET(request: NextRequest) {
       users: { select: { email: true } },
     },
   });
-  const adminEmail = process.env.AADB_ADMIN_EMAIL;
 
   for (const c of companies) {
-    const recipients = c.users.map((u) => u.email);
-
-    // Balance alerts (mutually exclusive).
-    const kind = balanceAlertKind(c.certBalance, c.certAlertThreshold);
-    if (kind === "exhausted") {
-      const to = adminEmail
-        ? Array.from(new Set([...recipients, adminEmail]))
-        : recipients;
-      if (to.length > 0) {
-        const props = { companyName: c.name, buyCertsUrl: `${origin}/company/buy/certs` };
-        const sent = await sendWithCooldown(c.id, "balance_exhausted", now, () =>
-          sendEmail({ to, subject: CertBalanceExhaustedEmail.subject(props), react: CertBalanceExhaustedEmail(props) }),
-        );
-        if (sent) exhausted++;
-      }
-    } else if (kind === "low" && recipients.length > 0) {
-      const props = {
-        companyName: c.name,
-        certBalance: c.certBalance,
-        threshold: c.certAlertThreshold,
-        buyCertsUrl: `${origin}/company/buy/certs`,
-      };
-      const sent = await sendWithCooldown(c.id, "low_balance", now, () =>
-        sendEmail({ to: recipients, subject: LowCertBalanceEmail.subject(props), react: LowCertBalanceEmail(props) }),
-      );
-      if (sent) lowBalance++;
-    }
+    const { kind, outcome } = await sendBalanceReminderNow(c);
+    if (outcome === "failed") balanceFailed++;
+    else if (outcome === "sent" && kind === "exhausted") exhausted++;
+    else if (outcome === "sent" && kind === "low") lowBalance++;
   }
 
   // 3) Certificate waitlist backstop (lib/attend/cert-waitlist.ts). A failure
@@ -186,5 +137,5 @@ export async function GET(request: NextRequest) {
     waitlist = { error: err instanceof Error ? err.message : String(err) };
   }
 
-  return NextResponse.json({ ok: true, coursesReminded, lowBalance, exhausted, waitlist });
+  return NextResponse.json({ ok: true, coursesReminded, lowBalance, exhausted, balanceFailed, waitlist });
 }
