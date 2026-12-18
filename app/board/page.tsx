@@ -1,208 +1,147 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
-import { PortalStatCard } from "@/components/portal-stat-card";
+import { ConsolePageHeader } from "@/components/console/console-shell";
+import { AttentionList } from "@/components/console/attention-list";
 import { requireBoard } from "@/lib/board/scope";
 import { prisma } from "@/lib/prisma";
+import { countOpenDeficiencies, loadBoardAttention } from "@/lib/board/attention";
+import { BatchStatusPill } from "@/components/board/status-pills";
 
 /*
-  Board overview dashboard: snapshot of state-wide licensee counts, active
-  audits, open deficiencies, and a CTA to run a new random audit.
+  Verify overview for one state board. Leads with "Needs attention"
+  (lib/board/attention.ts, ordered by lib/board/attention-rules.ts), then the
+  board's numbers (each opens the page behind it) and its recent audits.
 
-  Licensee + certificate counts come from ProTrack tables filtered by
-  board.state. Audit + deficiency counts come from Verify's own tables.
+  Licensee counts come from ProTrack licenses filtered by board.state; audit
+  and deficiency counts from Verify's own tables, scoped to this board.
+  Design: the Juice Verify direction, app/portal-ui.css (.pui-verify).
 */
+
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+
 export default async function BoardOverviewPage() {
   const { board } = await requireBoard();
 
-  const [licenseeCount, activeBatches, openDeficiencies, recentBatches] =
-    await Promise.all([
-      prisma.userLicense.count({
-        where: { state: board.state },
-      }),
-      prisma.auditBatch.count({
-        where: { boardId: board.id, status: "ACTIVE" },
-      }),
-      prisma.deficiency.count({
-        where: {
-          status: "PENDING",
-          batch: { boardId: board.id },
-        },
-      }),
-      prisma.auditBatch.findMany({
-        where: { boardId: board.id },
-        orderBy: { createdAt: "desc" },
-        take: 5,
-        select: {
-          id: true,
-          batchCode: true,
-          name: true,
-          createdAt: true,
-          selectedCount: true,
-          deficientCount: true,
-          status: true,
-        },
-      }),
-    ]);
+  const [attention, licenseeCount, activeBatches, openDeficiencies, recentBatches, selectionAgg] = await Promise.all([
+    loadBoardAttention(board.id),
+    prisma.userLicense.count({ where: { state: board.state } }),
+    prisma.auditBatch.count({ where: { boardId: board.id, status: "ACTIVE" } }),
+    countOpenDeficiencies(board.id),
+    prisma.auditBatch.findMany({
+      where: { boardId: board.id },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, batchCode: true, name: true, createdAt: true, selectedCount: true, deficientCount: true, status: true },
+    }),
+    // Compliance rate: selections that came up compliant across this board's audits.
+    prisma.auditSelection.groupBy({
+      by: ["complianceStatus"],
+      where: { batch: { boardId: board.id } },
+      _count: { _all: true },
+    }),
+  ]);
 
-  // Compliance rate is "selections that came up compliant" across this board's
-  // active batches. A board with no audits yet just shows "—".
-  const selectionAgg = await prisma.auditSelection.groupBy({
-    by: ["complianceStatus"],
-    where: { batch: { boardId: board.id } },
-    _count: { _all: true },
-  });
-  const total = selectionAgg.reduce((acc, row) => acc + row._count._all, 0);
-  const compliant =
-    selectionAgg.find((r) => r.complianceStatus === "COMPLIANT")?._count._all ??
-    0;
-  const complianceRate =
-    total === 0 ? null : Math.round((compliant / total) * 100);
+  const audited = selectionAgg.reduce((acc, row) => acc + row._count._all, 0);
+  const compliant = selectionAgg.find((r) => r.complianceStatus === "COMPLIANT")?._count._all ?? 0;
+  const complianceRate = audited === 0 ? null : Math.round((compliant / audited) * 100);
+
+  const kpis = [
+    { label: "Licensees in state", value: licenseeCount.toLocaleString("en-US"), href: "/board/licensees" },
+    { label: "Active audits", value: activeBatches.toLocaleString("en-US"), href: "/board/audits" },
+    { label: "Open deficiencies", value: openDeficiencies.toLocaleString("en-US"), href: "/board/deficiencies" },
+    { label: "Compliance rate", value: complianceRate === null ? "None yet" : `${complianceRate}%`, href: "/board/audits" },
+  ];
 
   return (
-    <>
-      <PageHeader
-        title={`${board.name} — Overview`}
-        subtitle={`Verify dashboard for ${board.state}. CE audits, deficiency tracking, and compliance reporting.`}
+    <div className="page-wide">
+      <ConsolePageHeader
+        title={board.name}
+        subtitle="Continuing-education audits and licensee compliance for your state."
         action={
-          <Link
-            href="/board/audits/new"
-            className="inline-flex items-center gap-2 rounded-md bg-ver px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-ver/90"
-          >
-            🎲 Run Audit
+          <Link href="/board/audits/new" className="primary-btn">
+            <PlusIcon />
+            <span>Run audit</span>
           </Link>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <PortalStatCard
-          label="Licensees in state"
-          value={licenseeCount.toLocaleString()}
-          meta="Across all license types"
-          tone="blue"
-        />
-        <PortalStatCard
-          label="Active audits"
-          value={activeBatches}
-          meta={activeBatches === 0 ? "No audits running" : "Open batches"}
-          tone="gold"
-        />
-        <PortalStatCard
-          label="Open deficiencies"
-          value={openDeficiencies}
-          meta="Pending licensee response"
-          tone={openDeficiencies > 0 ? "purple" : "muted"}
-        />
-        <PortalStatCard
-          label="Compliance rate"
-          value={complianceRate === null ? "—" : `${complianceRate}%`}
-          meta={
-            complianceRate === null
-              ? "Run an audit to see compliance"
-              : "Across audited licensees"
+      <section className="panel" aria-labelledby="needs-attention-heading">
+        <h2 className="panel-heading" id="needs-attention-heading">Needs attention</h2>
+        <AttentionList
+          items={attention}
+          empty={
+            <>
+              <strong>All clear.</strong> No overdue deficiencies, unsent notices or running audits.
+            </>
           }
-          tone="green"
         />
-      </div>
+      </section>
 
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-serif text-lg font-semibold text-navy">
-            Recent audits
-          </h2>
-          <Link
-            href="/board/audits"
-            className="text-[11px] font-semibold text-ver hover:underline"
-          >
-            View all →
+      <section className="kpi-row kpi-row-4" aria-label="Board totals" style={{ marginTop: 18 }}>
+        {kpis.map((k) => (
+          <Link key={k.label} href={k.href} className="kpi-tile">
+            <span className="kpi-label">{k.label}</span>
+            <span className="kpi-value">{k.value}</span>
+          </Link>
+        ))}
+      </section>
+
+      <section className="panel" aria-labelledby="recent-audits-heading" style={{ marginTop: 18 }}>
+        <div className="panel-heading-row">
+          <h2 className="panel-heading" id="recent-audits-heading">Recent audits</h2>
+          <Link href="/board/audits" className="panel-link">
+            View all audits
           </Link>
         </div>
         {recentBatches.length === 0 ? (
-          <EmptyAudits />
+          <p className="empty-state">
+            <strong>No audits yet.</strong> Run an audit to pick a random sample of licensees and check their CE
+            compliance.{" "}
+            <Link href="/board/audits/new" className="text-link">
+              Run your first audit
+            </Link>
+          </p>
         ) : (
-          <div className="overflow-hidden rounded-lg border border-border bg-white">
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12px]">
-                <thead className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <tr>
-                    <th className="px-4 py-2 font-semibold">Batch</th>
-                    <th className="px-4 py-2 font-semibold">Name</th>
-                    <th className="px-4 py-2 font-semibold">Run</th>
-                    <th className="px-4 py-2 text-right font-semibold">
-                      Selected
-                    </th>
-                    <th className="px-4 py-2 text-right font-semibold">
-                      Deficient
-                    </th>
-                    <th className="px-4 py-2 font-semibold">Status</th>
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Batch</th>
+                  <th>Name</th>
+                  <th>Run</th>
+                  <th className="num">Selected</th>
+                  <th className="num">Deficient</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentBatches.map((b) => (
+                  <tr key={b.id}>
+                    <td className="batch-code">
+                      <Link href={`/board/audits/${b.id}`}>{b.batchCode}</Link>
+                    </td>
+                    <td className="company-name">
+                      <Link href={`/board/audits/${b.id}`}>{b.name}</Link>
+                    </td>
+                    <td>{b.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
+                    <td className="num">{b.selectedCount}</td>
+                    <td className="num">{b.deficientCount}</td>
+                    <td>
+                      <BatchStatusPill status={b.status} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {recentBatches.map((b) => (
-                    <tr
-                      key={b.id}
-                      className="border-b border-border last:border-0"
-                    >
-                      <td className="px-4 py-2 font-mono text-[11px] text-navy">
-                        <Link
-                          href={`/board/audits/${b.id}`}
-                          className="hover:underline"
-                        >
-                          {b.batchCode}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2 text-text-mid">{b.name}</td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {b.createdAt.toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                        {b.selectedCount}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                        {b.deficientCount}
-                      </td>
-                      <td className="px-4 py-2">
-                        <span
-                          className={
-                            b.status === "ACTIVE"
-                              ? "rounded-full bg-ace-bg px-2 py-0.5 text-[10px] font-semibold text-ace-dark"
-                              : "rounded-full bg-surface px-2 py-0.5 text-[10px] font-semibold text-text-muted"
-                          }
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
-    </>
-  );
-}
-
-function EmptyAudits() {
-  return (
-    <div className="rounded-lg border border-dashed border-border bg-white p-8 text-center">
-      <p className="font-serif text-base font-semibold text-navy">
-        No audits yet
-      </p>
-      <p className="mt-1 text-[12px] text-text-muted">
-        Run an audit to pick a sample of licensees and snapshot their CE
-        compliance.
-      </p>
-      <Link
-        href="/board/audits/new"
-        className="mt-4 inline-flex items-center gap-2 rounded-md bg-ver px-4 py-2 text-[12px] font-semibold text-white hover:bg-ver/90"
-      >
-        🎲 Run your first audit
-      </Link>
     </div>
   );
 }

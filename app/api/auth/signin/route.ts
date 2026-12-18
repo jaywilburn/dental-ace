@@ -74,6 +74,12 @@ export async function POST(request: NextRequest) {
   // Block suspended accounts (admin-disabled; reversible).
   if (row.disabledAt) return redirectTo("/login?error=suspended");
 
+  // Recorded for the admin user page ("Last login"). Best-effort: a failed
+  // write must never turn a valid sign-in into an error.
+  await prisma.user
+    .update({ where: { id: row.id }, data: { lastLogin: new Date() } })
+    .catch((err) => console.error("[signin] could not record last login", err));
+
   const response = redirectTo(landingPathFor(row));
   response.cookies.set({
     name: SESSION_COOKIE_NAME,

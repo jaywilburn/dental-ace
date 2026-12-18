@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { reviseEvent } from "@/lib/company/resubmit-actions";
@@ -12,11 +12,11 @@ import type { ApplicationStatus, EventType } from "@prisma/client";
   Approved events expose their assets (Weeks 5-6 / milestone M3).
 */
 
-const STATUS_STYLE: Record<ApplicationStatus, string> = {
-  DRAFT: "bg-surface-2 text-text-mid",
-  PENDING: "bg-ace-bg text-ace-dark",
-  APPROVED: "bg-green-100 text-green-700",
-  REJECTED: "bg-red-100 text-red-700",
+const STATUS_TAG: Record<ApplicationStatus, { label: string; className: string }> = {
+  DRAFT: { label: "Draft", className: "tag" },
+  PENDING: { label: "In review", className: "tag-pending" },
+  APPROVED: { label: "Approved", className: "tag-approved" },
+  REJECTED: { label: "Not approved", className: "tag-rejected" },
 };
 
 const TYPE_SHORT: Record<EventType, string> = {
@@ -87,170 +87,152 @@ export default async function EventsIndexPage({
   );
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="Events"
         subtitle="Accredit a multi-session event. Attendees receive one certificate for the event."
         action={
-          <Link
-            href="/company/events/new"
-            className="rounded-md bg-navy px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-          >
-            + New Event
+          <Link href="/company/events/new" className="btn btn-primary">
+            New event
           </Link>
         }
       />
 
       {just === "submitted" ? (
-        <div className="mb-4 rounded-md border border-emerald-400 bg-emerald-50 px-4 py-2.5 text-[13px] text-emerald-700">
-          ✓ Event submitted for review.
-        </div>
+        <p className="banner banner-ok" role="status">
+          Event submitted for review.
+        </p>
       ) : null}
 
       {error ? (
-        <div
-          role="alert"
-          className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] text-red-700"
-        >
+        <p className="banner banner-error" role="alert">
           {EVENT_ERRORS[error] ?? "Something went wrong. Please try again."}
-        </div>
+        </p>
       ) : null}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
         {events.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <p className="text-[13px] font-semibold text-navy">No events yet</p>
-            <p className="mx-auto mt-1 max-w-md text-[12px] text-text-muted text-pretty">
-              Create an event to bundle multiple sessions into a single
-              accredited certificate for your attendees.
+          <div className="empty-state" style={{ padding: "32px 24px", textAlign: "center" }}>
+            <strong>No events yet</strong>
+            <p style={{ maxWidth: "46ch", margin: "4px auto 16px" }}>
+              Create an event to bundle multiple sessions into a single accredited certificate for your
+              attendees.
             </p>
-            <Link
-              href="/company/events/new"
-              className="mt-4 inline-block rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white hover:bg-navy/90"
-            >
+            <Link href="/company/events/new" className="btn btn-primary">
               Create your first event
             </Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Name</th>
-                  <th className="px-4 py-2 font-semibold">Date</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 text-right font-semibold">Sessions</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
-                  <th className="px-4 py-2 font-semibold">Action</th>
+                <tr>
+                  <th>Event</th>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th className="num">Sessions</th>
+                  <th>Status</th>
+                  <th>For attendees</th>
                 </tr>
               </thead>
               <tbody>
                 {events.map((event) => {
                   const asset = assets.get(event.id);
+                  const status = STATUS_TAG[event.status];
                   return (
-                  <tr key={event.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {event.status === "DRAFT" ? (
-                        event.name || "(untitled draft)"
-                      ) : (
-                        <Link
-                          href={`/company/events/${event.id}`}
-                          className="hover:underline"
-                        >
-                          {event.name || "(untitled)"}
-                        </Link>
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">{event.eventDate || "—"}</td>
-                    <td className="px-4 py-2 text-text-mid">
-                      {event.eventType ? TYPE_SHORT[event.eventType] : "—"}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                      {event.sessions.length}
-                    </td>
-                    <td className="px-4 py-2">
-                      <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLE[event.status]}`}>
-                        {event.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2">
-                      {event.status === "DRAFT" ? (
-                        <Link
-                          href={`/company/events/new?eventId=${event.id}`}
-                          className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-navy hover:bg-surface"
-                        >
-                          Continue
-                        </Link>
-                      ) : eventAssetsReady(event) ? (
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
-                          <Link href={`/attend/event/${event.attendeeLinkToken}`} className="text-ace-dark underline">
-                            Attendee Link
+                    <tr key={event.id}>
+                      <td>
+                        {event.status === "DRAFT" ? (
+                          <span className="cell-course">{event.name || "Untitled draft"}</span>
+                        ) : (
+                          <Link href={`/company/events/${event.id}`} className="cell-course text-link">
+                            {event.name || "Untitled event"}
                           </Link>
-                          {asset?.qrViewUrl && asset?.qrDownloadUrl ? (
-                            <span className="inline-flex flex-col items-center gap-1">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={asset.qrViewUrl}
-                                alt={`Attendee QR code for ${event.name || event.eventIdNumber}`}
-                                width={112}
-                                height={112}
-                                className="h-28 w-28 rounded-md border border-border bg-white p-1.5"
-                              />
-                              <a href={asset.qrDownloadUrl} className="text-ace-dark underline">
-                                Download QR
+                        )}
+                        {event.eventIdNumber ? <span className="cell-id">{event.eventIdNumber}</span> : null}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>{event.eventDate || "Not set"}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {event.eventType ? TYPE_SHORT[event.eventType] : "Not chosen"}
+                      </td>
+                      <td className="num">{event.sessions.length}</td>
+                      <td>
+                        <span className={status.className}>{status.label}</span>
+                      </td>
+                      <td>
+                        {event.status === "DRAFT" ? (
+                          <Link href={`/company/events/new?eventId=${event.id}`} className="open-btn">
+                            Continue
+                          </Link>
+                        ) : eventAssetsReady(event) ? (
+                          <div className="deliverable-cell">
+                            {asset?.qrViewUrl && asset?.qrDownloadUrl ? (
+                              <span className="qr-block">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={asset.qrViewUrl}
+                                  alt={`Attendee QR code for ${event.name || event.eventIdNumber}`}
+                                  width={88}
+                                  height={88}
+                                  className="qr-thumb"
+                                />
+                                <a href={asset.qrDownloadUrl} className="text-link">
+                                  Download QR
+                                </a>
+                              </span>
+                            ) : (
+                              <span className="row-meta">QR unavailable</span>
+                            )}
+                            <div className="deliverable-links">
+                              <Link href={`/attend/event/${event.attendeeLinkToken}`} className="text-link">
+                                Attendee link
+                              </Link>
+                              {asset?.letterDownloadUrl ? (
+                                <a
+                                  href={asset.letterDownloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-link"
+                                >
+                                  Approval letter
+                                </a>
+                              ) : null}
+                              <a
+                                href={`/api/events/${event.id}/badge`}
+                                className="text-link"
+                                title="Download marketing logo"
+                              >
+                                Marketing logo
                               </a>
-                            </span>
-                          ) : (
-                            <span className="text-text-muted">QR unavailable</span>
-                          )}
-                          {asset?.letterDownloadUrl ? (
-                            <a href={asset.letterDownloadUrl} target="_blank" rel="noopener noreferrer" className="text-ace-dark underline">
-                              Approval Letter
-                            </a>
-                          ) : null}
-                          <a
-                            href={`/api/events/${event.id}/badge`}
-                            className="text-ace-dark underline"
-                            title="Download marketing logo"
-                          >
-                            Marketing Logo
-                          </a>
-                        </div>
-                      ) : event.status === "REJECTED" ? (
-                        <div className="flex flex-col items-start gap-1">
-                          <form action={reviseEvent}>
-                            <input type="hidden" name="eventId" value={event.id} />
-                            <button
-                              type="submit"
-                              className="rounded-md bg-navy px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-navy/90"
-                            >
-                              Revise and resubmit
-                            </button>
-                          </form>
-                          <span className="text-[10px] text-text-muted">
-                            No credit required
+                            </div>
+                          </div>
+                        ) : event.status === "REJECTED" ? (
+                          <div className="deliverable-links">
+                            <form action={reviseEvent}>
+                              <input type="hidden" name="eventId" value={event.id} />
+                              <button type="submit" className="btn btn-primary">
+                                Revise and resubmit
+                              </button>
+                            </form>
+                            <span className="row-meta">No credit required</span>
+                            <Link href={`/company/events/${event.id}`} className="text-link">
+                              View feedback
+                            </Link>
+                          </div>
+                        ) : (
+                          <span className="row-meta">
+                            {event.status === "PENDING" ? "Available after approval" : "Not available yet"}
                           </span>
-                          <Link
-                            href={`/company/events/${event.id}`}
-                            className="text-[11px] text-ace-dark underline"
-                          >
-                            View feedback
-                          </Link>
-                        </div>
-                      ) : event.eventIdNumber ? (
-                        <span className="font-mono text-[11px] text-text-muted">{event.eventIdNumber}</span>
-                      ) : (
-                        <span className="text-text-muted">—</span>
-                      )}
-                    </td>
-                  </tr>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

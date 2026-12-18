@@ -4,12 +4,16 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { attendeeSubmissionSchema, flattenFieldErrors } from "@/lib/attend/schemas";
+import { redactEmails } from "@/lib/attend/email-typo";
 import { courseFormatLabel } from "@/lib/pdf/course-format-label";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
 import { decideAttempt } from "@/lib/attend/lockout";
-import { issueCertificateTx, CertBalanceExhaustedError } from "@/lib/attend/issue";
+import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
+import { isCourseClosed } from "@/lib/courses/course-open";
+import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } from "@/lib/attend/issue";
 import { rateLimit } from "@/lib/rate-limit";
+import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
 import { appBaseUrl } from "@/lib/app-url";
 import { renderCertificatePdf } from "@/lib/pdf/certificate";
 import { uploadToStorage } from "@/lib/storage";
@@ -20,7 +24,7 @@ import { quizQuestionSchema, type QuizQuestion } from "@/lib/forms/application/s
 
 /*
   Public attendee submission. Validates input, rate-limits per IP+token, scores
-  the quiz server-side, enforces one-retake lockout, and on a pass issues a
+  the quiz server-side, enforces the attempt limit (lib/attend/lockout.ts), and on a pass issues a
   certificate inside a FOR UPDATE transaction on the company row. PDF render +
   upload + email happen AFTER the tx commits and never roll back the issued
   cert (mirrors the reviewer approve flow).
@@ -37,9 +41,10 @@ class AlreadyCertifiedError extends Error {
   }
 }
 
+
 export type AttendResult =
   | { status: "passed"; certificateId: string }
-  | { status: "failed"; correct: boolean[]; canRetake: boolean; correctAnswers?: CorrectAnswer[] }
+  | { status: "failed"; correct: boolean[]; canRetake: boolean; retakesLeft: number; correctAnswers?: CorrectAnswer[] }
   | { status: "locked_out" }
   | { status: "already_certified" }
   | { status: "rate_limited"; retryAfterMs: number }
@@ -63,8 +68,9 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
   const parsed = attendeeSubmissionSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors = flattenFieldErrors(parsed.error);
-    // Field names + static schema messages only, never submitted values.
-    console.error("[submitAttendance] invalid submission", JSON.stringify(fieldErrors));
+    // Field names + schema messages only, never submitted values (an email
+    // typo suggestion is the one message carrying an address, so redact).
+    console.error("[submitAttendance] invalid submission", redactEmails(JSON.stringify(fieldErrors)));
     return { status: "invalid", fieldErrors };
   }
   const sub = parsed.data;
@@ -76,7 +82,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
 
   // Rate limit: 5 submissions / 10 min per IP+token.
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const ip = rateLimitKeyFromHeaders(h as unknown as Headers);
   const limit = rateLimit(`attend:${ip}:${sub.token}`, { limit: 5, windowMs: 10 * 60 * 1000 });
   if (!limit.ok) return { status: "rate_limited", retryAfterMs: limit.retryAfterMs };
 
@@ -85,15 +91,18 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
     select: {
       id: true,
       companyId: true,
+      company: { select: { name: true } },
       courseIdNumber: true,
       expiresAt: true,
+      retiredAt: true,
       quizQuestions: true,
       application: {
         select: { courseTitle: true, ceHours: true, courseType: true, deliveryMethod: true },
       },
     },
   });
-  if (!course || course.expiresAt < new Date()) return { status: "course_inactive" };
+  // A retired course closes exactly like an expired one (lib/courses/course-open.ts).
+  if (!course || isCourseClosed(course)) return { status: "course_inactive" };
 
   const quizParsed = quizArraySchema.safeParse(course.quizQuestions);
   if (!quizParsed.success) return { status: "course_inactive" };
@@ -105,9 +114,11 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
   const certFormat =
     sub.courseFormat ?? courseFormatLabel(course.application.deliveryMethod) ?? COURSE_FORMATS[0];
 
-  // Prior attempts for (course, lowercased email).
+  // Prior attempts for (course, lowercased email). Failed rows an admin reset
+  // (attemptResetAt set, lib/admin/attempt-reset.ts) no longer count; passed
+  // rows are never stamped.
   const prior = await prisma.issuedCertificate.findMany({
-    where: { courseId: course.id, attendeeEmail: { equals: email, mode: "insensitive" } },
+    where: { courseId: course.id, attendeeEmail: { equals: email, mode: "insensitive" }, attemptResetAt: null },
     select: { passed: true },
   });
   const decision = decideAttempt({
@@ -139,10 +150,21 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
       },
     });
     const canRetake = !decision.isFinalAttempt;
+    if (!canRetake) {
+      await notifyAttendeeLockedOut({
+        kind: "course",
+        title: course.application.courseTitle ?? "Accredited Course",
+        idNumber: course.courseIdNumber,
+        companyName: course.company.name,
+        attendeeName: sub.attendeeName,
+        attendeeEmail: email,
+      });
+    }
     return {
       status: "failed",
       correct: scored.correct,
       canRetake,
+      retakesLeft: decision.retakesLeftIfFailed,
       correctAnswers: canRetake ? undefined : correctAnswersFor(questions),
     };
   }
@@ -166,6 +188,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
         select: { id: true },
       });
       if (alreadyPassed) throw new AlreadyCertifiedError();
+      // issueCertificateTx re-checks retirement under this lock (CourseRetiredError).
       const cert = await issueCertificateTx(tx, {
         courseId: course.id,
         companyId: course.companyId,
@@ -184,6 +207,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
     });
   } catch (err) {
     if (err instanceof AlreadyCertifiedError) return { status: "already_certified" };
+    if (err instanceof CourseRetiredError) return { status: "course_inactive" };
     if (err instanceof CertBalanceExhaustedError) return { status: "balance_exhausted" };
     throw err;
   }
@@ -207,6 +231,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
       completedAt,
       deliveryMethod: certFormat,
       licenseNumber: sub.licenseNumber ?? null,
+      companyName: course.company.name,
     });
   } catch (err) {
     console.error("[submitAttendance] cert PDF render failed", err);

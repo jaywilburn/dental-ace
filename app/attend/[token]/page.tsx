@@ -3,19 +3,26 @@ import { z } from "zod";
 import { COURSE_FORMATS, quizQuestionSchema } from "@/lib/forms/application/schemas";
 import { courseFormatLabel } from "@/lib/pdf/course-format-label";
 import { AttendeeForm } from "@/components/attend/attendee-form";
+import { isCourseClosed } from "@/lib/courses/course-open";
+import { after } from "next/server";
+import { CertWaitlistForm } from "@/components/attend/cert-waitlist-form";
+import { recordBlockedVisitNow } from "@/lib/attend/cert-waitlist-live";
 
 /*
-  Public attendee entry. Fails closed: an invalid token, an expired course, or
-  a company with no remaining cert balance shows a friendly notice and no form.
+  Public attendee entry. Fails closed: an invalid token, an expired or retired
+  course, or a company with no remaining cert balance shows a friendly notice
+  and no form. A retired course reads exactly like an expired one. A zero
+  balance also alerts the provider and AADB (once a day, after the response)
+  and offers the certificate waitlist (lib/attend/cert-waitlist.ts).
 */
 
 export const dynamic = "force-dynamic";
 
 const quizArraySchema = z.array(quizQuestionSchema).length(5);
 
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-md px-4 py-16 text-center">
+    <main className="mx-auto w-full max-w-md px-4 py-16 text-center">
       <p className="text-2xl font-bold tracking-tight">
         <span className="text-navy">Dental</span>
         <span className="text-ace">ACE</span>
@@ -23,6 +30,7 @@ function Notice({ title, body }: { title: string; body: string }) {
       <div className="mt-6 rounded-lg border border-border bg-white px-6 py-8">
         <h1 className="text-lg font-semibold text-navy">{title}</h1>
         <p className="mt-2 text-sm text-text-mid">{body}</p>
+        {children}
       </div>
       <p className="mt-6 text-xs text-text-muted">
         Questions? Contact info@dentalace.org
@@ -49,7 +57,10 @@ export default async function AttendPage({
   const course = await prisma.accreditedCourse.findUnique({
     where: { attendeeLinkToken: token },
     select: {
+      companyId: true,
+      courseIdNumber: true,
       expiresAt: true,
+      retiredAt: true,
       quizQuestions: true,
       company: { select: { certBalance: true } },
       application: { select: { courseTitle: true, ceHours: true, deliveryMethod: true } },
@@ -59,15 +70,24 @@ export default async function AttendPage({
   if (!course) {
     return <Notice title="Course not found" body="This certificate link is not valid." />;
   }
-  if (course.expiresAt < new Date()) {
+  if (isCourseClosed(course)) {
     return <Notice title="Course expired" body="This course is no longer accepting certificate claims." />;
   }
   if (course.company.certBalance <= 0) {
+    const visit = {
+      companyId: course.companyId,
+      kind: "course" as const,
+      title: course.application.courseTitle ?? course.courseIdNumber,
+      idNumber: course.courseIdNumber,
+    };
+    after(() => recordBlockedVisitNow(visit));
     return (
       <Notice
         title="Certificates unavailable"
-        body="The course provider has run out of certificate credits. Please contact them to continue."
-      />
+        body="The course provider has no certificates available right now. We have let them know."
+      >
+        <CertWaitlistForm token={token} kind="course" />
+      </Notice>
     );
   }
 
@@ -93,7 +113,7 @@ export default async function AttendPage({
       : COURSE_FORMATS[0];
 
   return (
-    <main className="mx-auto max-w-md px-4 py-8">
+    <main className="mx-auto w-full max-w-md px-4 py-8">
       <h1 className="text-xl font-semibold text-slate-900">
         {course.application.courseTitle ?? "Claim your certificate"}
       </h1>

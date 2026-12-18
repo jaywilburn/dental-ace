@@ -1,207 +1,198 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
-import { PortalStatCard } from "@/components/portal-stat-card";
+import { z } from "zod";
+import { ComplianceStatus } from "@prisma/client";
+import { ConsolePageHeader } from "@/components/console/console-shell";
+import { BatchStatusPill, COMPLIANCE_LABEL, ComplianceStatusPill } from "@/components/board/status-pills";
 import { requireBoard } from "@/lib/board/scope";
 import { prisma } from "@/lib/prisma";
-import { ComplianceStatus } from "@prisma/client";
 import { licenseTypeShort } from "@/lib/protrack/reference";
 
 /*
-  /board/audits/[batchId] — audit results page.
-
-  Shows every selection in the batch with status pills and a summary header.
-  Bulk-send is a follow-up commit; for now this is read-only with a link to
-  the notice composer that will be wired next.
+  /board/audits/[batchId]: one audit's results. Summary tiles, then every
+  selected licensee with their hours and compliance, filterable by status
+  (?status=). "Send notices" counts only deficiencies still waiting for their
+  first notice, the same rule as /board/notices/send (lib/board/notices/send.ts).
 */
 
-type ComplianceMeta = {
-  label: string;
-  className: string;
-};
+const STATUS_ORDER: ComplianceStatus[] = ["DEFICIENT", "NO_UPLOAD", "IN_PROGRESS", "COMPLIANT"];
 
-const COMPLIANCE_META: Record<ComplianceStatus, ComplianceMeta> = {
-  COMPLIANT: {
-    label: "Compliant",
-    className: "bg-green-50 text-green-700",
-  },
-  IN_PROGRESS: {
-    label: "In progress",
-    className: "bg-ace-bg text-ace-dark",
-  },
-  DEFICIENT: {
-    label: "Deficient",
-    className: "bg-red-50 text-red-700",
-  },
-  NO_UPLOAD: {
-    label: "No upload",
-    className: "bg-surface text-text-muted",
-  },
-};
+function isStatus(v: string | undefined): v is ComplianceStatus {
+  return (STATUS_ORDER as string[]).includes(v ?? "");
+}
 
 export default async function AuditBatchPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ batchId: string }>;
+  searchParams: Promise<{ status?: string }>;
 }) {
   const { board } = await requireBoard();
   const { batchId } = await params;
+  const { status: raw } = await searchParams;
+  const filter = isStatus(raw?.toUpperCase()) ? (raw!.toUpperCase() as ComplianceStatus) : null;
+
+  // The id is a UUID column; a malformed one (a typo, a truncated link) makes
+  // Prisma throw instead of reaching notFound(). Send it to the 404 instead.
+  if (!z.guid().safeParse(batchId).success) notFound();
 
   const batch = await prisma.auditBatch.findFirst({
     where: { id: batchId, boardId: board.id },
     select: {
-      id: true,
-      batchCode: true,
-      name: true,
-      samplePercent: true,
-      licenseType: true,
-      renewalCycle: true,
-      selectedCount: true,
-      deficientCount: true,
-      status: true,
-      createdAt: true,
+      id: true, batchCode: true, name: true, samplePercent: true, licenseType: true, renewalCycle: true,
+      selectedCount: true, deficientCount: true, status: true, createdAt: true,
       initiatedBy: { select: { firstName: true, lastName: true, email: true } },
     },
   });
   if (!batch) notFound();
 
-  const selections = await prisma.auditSelection.findMany({
-    where: { batchId: batch.id },
-    orderBy: [{ complianceStatus: "asc" }, { createdAt: "asc" }],
-    select: {
-      id: true,
-      ceHoursCompleted: true,
-      ceHoursRequired: true,
-      complianceStatus: true,
-      userLicense: {
-        select: {
-          licenseNumber: true,
-          licenseType: true,
-          user: { select: { firstName: true, lastName: true, email: true } },
+  const [selections, needsNotice] = await Promise.all([
+    prisma.auditSelection.findMany({
+      where: { batchId: batch.id },
+      orderBy: [{ complianceStatus: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true, ceHoursCompleted: true, ceHoursRequired: true, complianceStatus: true,
+        userLicense: {
+          select: {
+            licenseNumber: true, licenseType: true,
+            user: { select: { firstName: true, lastName: true, email: true } },
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.deficiency.count({
+      where: { batchId: batch.id, status: "PENDING", notices: { none: { noticeType: "INITIAL" } } },
+    }),
+  ]);
 
-  const compliantCount = selections.filter(
-    (s) => s.complianceStatus === ComplianceStatus.COMPLIANT,
-  ).length;
-  const compliancePct =
-    selections.length === 0
-      ? 0
-      : Math.round((compliantCount / selections.length) * 100);
+  const byStatus = new Map<ComplianceStatus, number>();
+  for (const s of selections) byStatus.set(s.complianceStatus, (byStatus.get(s.complianceStatus) ?? 0) + 1);
+  const compliantCount = byStatus.get("COMPLIANT") ?? 0;
+  const compliancePct = selections.length === 0 ? 0 : Math.round((compliantCount / selections.length) * 100);
+  const shown = filter ? selections.filter((s) => s.complianceStatus === filter) : selections;
 
   const initiatedByLabel = batch.initiatedBy.firstName
     ? `${batch.initiatedBy.firstName} ${batch.initiatedBy.lastName ?? ""}`.trim()
     : batch.initiatedBy.email;
+  const runOn = batch.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
   return (
-    <>
-      <PageHeader
+    <div className="page-wide">
+      <ConsolePageHeader
         title={batch.name}
-        subtitle={`${batch.batchCode} · ${batch.samplePercent}% sample · ${
-          batch.licenseType ? licenseTypeShort(batch.licenseType) : "All license types"
-        } · ${batch.renewalCycle}`}
+        subtitle={
+          <span className="record-meta" style={{ marginTop: 0 }}>
+            <span className="mono">{batch.batchCode}</span>
+            <span>{batch.samplePercent}% sample</span>
+            <span>{batch.licenseType ? licenseTypeShort(batch.licenseType) : "All license types"}</span>
+            <span>Cycle {batch.renewalCycle}</span>
+            <span>
+              Run {runOn} by {initiatedByLabel}
+            </span>
+            <BatchStatusPill status={batch.status} />
+          </span>
+        }
         action={
-          <div className="flex items-center gap-2">
-            <a
-              href={`/board/audits/${batch.id}/export`}
-              className="inline-flex items-center gap-2 rounded-md border border-border bg-white px-3 py-2 text-[12px] font-semibold text-text-mid transition-colors hover:border-ver hover:text-navy"
-            >
-              📄 Download PDF
+          <span className="row-actions">
+            <a href={`/board/audits/${batch.id}/export`} className="btn">
+              Download PDF
             </a>
-            {batch.deficientCount > 0 ? (
-              <Link
-                href={`/board/notices/send?batch=${batch.id}`}
-                className="inline-flex items-center gap-2 rounded-md bg-ver px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-ver/90"
-              >
-                ✉️ Send notices ({batch.deficientCount})
+            {needsNotice > 0 ? (
+              <Link href={`/board/notices/send?batch=${batch.id}`} className="primary-btn">
+                Send notices ({needsNotice})
               </Link>
             ) : null}
-          </div>
+          </span>
         }
       />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-4">
-        <PortalStatCard
-          label="Selected"
-          value={batch.selectedCount}
-          meta={`Run ${batch.createdAt.toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}`}
-          tone="blue"
-        />
-        <PortalStatCard
-          label="Compliant"
-          value={compliantCount}
-          meta={`${compliancePct}% of sample`}
-          tone="green"
-        />
-        <PortalStatCard
-          label="Deficient"
-          value={batch.deficientCount}
-          meta="Notices not yet sent"
-          tone={batch.deficientCount > 0 ? "purple" : "muted"}
-        />
-        <PortalStatCard
-          label="Initiated by"
-          value={
-            <span className="text-[15px] font-semibold text-navy">
-              {initiatedByLabel}
-            </span>
-          }
-          meta={batch.status}
-          tone="gold"
-        />
+      <div className="stat-strip cols-4">
+        <div className="stat-tile">
+          <span className="kpi-label">Selected</span>
+          <span className="kpi-value">{batch.selectedCount}</span>
+          <span className="stat-note">Licensees in this sample</span>
+        </div>
+        <div className="stat-tile">
+          <span className="kpi-label">Compliant</span>
+          <span className="kpi-value">{compliantCount}</span>
+          <span className="stat-note">{compliancePct}% of the sample</span>
+        </div>
+        <div className={batch.deficientCount > 0 ? "stat-tile is-critical" : "stat-tile"}>
+          <span className="kpi-label">Deficient</span>
+          <span className="kpi-value">{batch.deficientCount}</span>
+          <span className="stat-note">
+            {batch.deficientCount === 0
+              ? "None"
+              : needsNotice > 0
+                ? `${needsNotice} still waiting for a notice`
+                : "All have been sent a notice"}
+          </span>
+        </div>
+        <div className="stat-tile">
+          <span className="kpi-label">Not yet complete</span>
+          <span className="kpi-value">{(byStatus.get("IN_PROGRESS") ?? 0) + (byStatus.get("NO_UPLOAD") ?? 0)}</span>
+          <span className="stat-note">
+            {byStatus.get("IN_PROGRESS") ?? 0} in progress · {byStatus.get("NO_UPLOAD") ?? 0} no upload
+          </span>
+        </div>
       </div>
 
-      {selections.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-white p-8 text-center text-[12px] text-text-muted">
-          No selections in this batch.
-        </p>
-      ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
-              <thead className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
+      <nav className="filter-chips" aria-label="Filter licensees in this audit">
+        <Link
+          href={`/board/audits/${batch.id}`}
+          className={filter === null ? "filter-chip active" : "filter-chip"}
+          aria-current={filter === null ? "page" : undefined}
+        >
+          All <span className="filter-chip-count">{selections.length}</span>
+        </Link>
+        {STATUS_ORDER.map((s) => (
+          <Link
+            key={s}
+            href={`/board/audits/${batch.id}?status=${s}`}
+            className={filter === s ? "filter-chip active" : "filter-chip"}
+            aria-current={filter === s ? "page" : undefined}
+          >
+            {COMPLIANCE_LABEL[s]} <span className="filter-chip-count">{byStatus.get(s) ?? 0}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
+        {shown.length === 0 ? (
+          <p className="empty-state" style={{ padding: 24 }}>
+            {selections.length === 0 ? "No licensees were selected in this audit." : "No licensees match this filter."}
+          </p>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2 font-semibold">License</th>
-                  <th className="px-4 py-2 font-semibold">Name</th>
-                  <th className="px-4 py-2 font-semibold">Type</th>
-                  <th className="px-4 py-2 text-right font-semibold">Completed</th>
-                  <th className="px-4 py-2 text-right font-semibold">Required</th>
-                  <th className="px-4 py-2 font-semibold">Status</th>
+                  <th>License</th>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th className="num">Hours completed</th>
+                  <th className="num">Hours required</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
-                {selections.map((s) => {
-                  const meta = COMPLIANCE_META[s.complianceStatus];
-                  const name = s.userLicense.user.firstName
-                    ? `${s.userLicense.user.firstName} ${s.userLicense.user.lastName ?? ""}`.trim()
-                    : s.userLicense.user.email;
+                {shown.map((s) => {
+                  const u = s.userLicense.user;
+                  const name = u.firstName ? `${u.firstName} ${u.lastName ?? ""}`.trim() : u.email;
                   return (
-                    <tr key={s.id} className="border-b border-border last:border-0">
-                      <td className="px-4 py-2 font-mono text-[11px] text-navy">
-                        {s.userLicense.licenseNumber}
+                    <tr key={s.id}>
+                      <td className="batch-code">
+                        <Link href={`/board/licensees/${encodeURIComponent(s.userLicense.licenseNumber)}`}>
+                          {s.userLicense.licenseNumber}
+                        </Link>
                       </td>
-                      <td className="px-4 py-2 text-text-mid">{name}</td>
-                      <td className="px-4 py-2 text-text-muted">
-                        {licenseTypeShort(s.userLicense.licenseType)}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-text-mid">
-                        {Number(s.ceHoursCompleted).toFixed(1)}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums text-text-muted">
-                        {Number(s.ceHoursRequired).toFixed(1)}
-                      </td>
-                      <td className="px-4 py-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.className}`}
-                        >
-                          {meta.label}
-                        </span>
+                      <td className="company-name">{name}</td>
+                      <td>{licenseTypeShort(s.userLicense.licenseType)}</td>
+                      <td className="num">{Number(s.ceHoursCompleted).toFixed(1)}</td>
+                      <td className="num">{Number(s.ceHoursRequired).toFixed(1)}</td>
+                      <td>
+                        <ComplianceStatusPill status={s.complianceStatus} />
                       </td>
                     </tr>
                   );
@@ -209,8 +200,8 @@ export default async function AuditBatchPage({
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-    </>
+        )}
+      </section>
+    </div>
   );
 }

@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
     "pdfkit",
     "@napi-rs/canvas",
   ],
+  // The password pages carry a secret signed token in ?token=. Tell browsers
+  // never to send that URL to anything the page loads or links to.
+  async headers() {
+    return ["/reset-password", "/set-password"].map((source) => ({
+      source,
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+    }));
+  },
 };
 
 export default nextConfig;

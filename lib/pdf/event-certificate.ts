@@ -27,6 +27,8 @@ export type EventCertificateInput = {
   sessionHours?: number[];
   deliveryMethod?: string | null;
   licenseNumber?: string | null;
+  /** The host company. Printed as "Provided by <name>" under the event name. */
+  companyName?: string | null;
 };
 
 export async function renderEventCertificatePdf(
@@ -93,22 +95,50 @@ export async function renderEventCertificatePdf(
         .fontSize(16)
         .text(input.eventName, 72, 266, { align: "center", width: W - 144 });
 
+      // "Provided by <Company>" directly under the event name (client request,
+      // December 2026). Slightly smaller than the course cert (11pt) because this
+      // layout is tighter. It flows from wherever the name ended and pushes the
+      // CE hours line down only as far as it needs to; the sessions list below
+      // already shrinks to fit the space left above the seal.
+      //
+      // Exception: when the event name wraps AND there is a sessions list, an
+      // extra line would take roughly half the sessions box, and many sessions
+      // would be cut off. Then the provider joins the CE hours line instead.
+      let hoursY = 304;
+      const companyName = input.companyName?.trim();
+      const nameWrapped = doc.y > 290;
+      const providerInline =
+        !!companyName && nameWrapped && !!input.sessions && input.sessions.length > 0;
+      if (companyName && !providerInline) {
+        doc
+          .fillColor(TEXT_MID)
+          .font("Helvetica-Oblique")
+          .fontSize(11)
+          .text(`Provided by ${companyName}`, 72, Math.max(doc.y + 2, 286), {
+            align: "center",
+            width: W - 144,
+          });
+        hoursY = Math.max(304, doc.y + 4);
+      }
+      // Never let the CE hours line touch a wrapped event name.
+      hoursY = Math.max(hoursY, doc.y + 2);
+
       doc
         .fillColor(TEXT_MID)
         .font("Helvetica")
         .fontSize(12)
         .text(
-          `${formatCeHours(input.ceHours)} · Completed ${formatDate(input.completedAt)}`,
-          0,
-          304,
-          { align: "center" },
+          `${providerInline ? `Provided by ${companyName} · ` : ""}${formatCeHours(input.ceHours)} · Completed ${formatDate(input.completedAt)}`,
+          72,
+          hoursY,
+          { align: "center", width: W - 144 },
         );
 
-      // Optional rows below the CE hours line stack downward from y=326 so the
+      // Optional rows below the CE hours line stack downward from hoursY + 22 so the
       // format / license / sessions lines never overlap, whichever are present.
       // The layout here is tighter than the course cert's, and everything must
       // stay above the seal (cy=430, r=38, top edge y=392).
-      let rowY = 326;
+      let rowY = hoursY + 22;
 
       // Course Format line, matching the standard cert (lib/pdf/certificate.ts):
       // centered, TEXT_MID, Helvetica 12, sitting just below the CE hours line.

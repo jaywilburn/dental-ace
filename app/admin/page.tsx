@@ -1,152 +1,156 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
-import { PortalStatCard } from "@/components/portal-stat-card";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
-import { prisma } from "@/lib/prisma";
-import { hasCertificateQuiz } from "@/lib/admin/course-quiz-status";
+import { loadAdminAttention } from "@/lib/admin/attention";
+import { loadDashboardStats } from "@/lib/admin/dashboard-stats";
+import { barHeights, relativeTime } from "@/lib/admin/dashboard-stats-rules";
+import { AttentionList } from "@/components/console/attention-list";
+import { certBalanceState } from "@/lib/admin/company-tabs";
 
 /*
-  AADB super-admin dashboard. Read-only platform stats. Company management and
-  overrides live under /admin/companies; staff provisioning under /admin/users.
-  Also surfaces active courses that cannot issue certificates for lack of a
-  quiz, linking each company to its Courses section (Add quiz lives there).
+  AADB admin dashboard. Leads with "Needs attention" (lib/admin/attention.ts,
+  ordered by lib/admin/attention-rules.ts): every row is one sentence and one
+  action, and rows that involve several companies expand to list them. Below
+  it: platform numbers (each opens the page behind it), certificates per
+  month, the busiest providers, and the latest admin actions from the audit
+  log. Design: app/portal-ui.css.
 */
+
+const BAR_MAX_PX = 150;
+
+function CertsLeft({ left, threshold }: { left: number; threshold: number }) {
+  const state = certBalanceState(left, threshold);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      {state === "empty" ? <span className="tag tag-critical">None left</span> : null}
+      {state === "low" ? <span className="tag tag-high">Low</span> : null}
+      {left.toLocaleString("en-US")}
+    </span>
+  );
+}
 
 export default async function AdminDashboard() {
   await requireStaff("ADMIN");
+  const now = new Date();
+  const [attention, stats] = await Promise.all([loadAdminAttention(), loadDashboardStats(now)]);
+  const { numbers, months, topCompanies, activity } = stats;
+  const heights = barHeights(months.map((m) => m.count), BAR_MAX_PX);
 
-  const [
-    companyCount, pendingApplications, certAgg, lowBalanceCount,
-    totalUsers, staffUsers, dentalAceUsers, proUsers, verifyUsers, suspendedUsers, unverifiedUsers,
-    activeCourses,
-  ] = await Promise.all([
-    prisma.company.count(),
-    prisma.courseApplication.count({ where: { status: "PENDING" } }),
-    prisma.company.aggregate({ _sum: { totalCertsIssued: true } }),
-    prisma.$queryRaw<{ count: bigint }[]>`
-      select count(*)::bigint as count from public.companies
-      where cert_balance <= cert_alert_threshold`,
-    prisma.user.count(),
-    prisma.user.count({ where: { staffRole: { in: ["REVIEWER", "ADMIN"] } } }),
-    prisma.user.count({ where: { companyId: { not: null } } }),
-    prisma.user.count({ where: { protrackTier: "PRO" } }),
-    prisma.user.count({ where: { verifyAccess: true } }),
-    prisma.user.count({ where: { disabledAt: { not: null } } }),
-    prisma.user.count({ where: { emailVerifiedAt: null } }),
-    // Active standalone courses, checked for a usable certificate quiz below.
-    prisma.accreditedCourse.findMany({
-      where: { eventId: null, supersededAt: null, expiresAt: { gt: new Date() } },
-      select: { quizQuestions: true, company: { select: { id: true, name: true, certBalance: true } } },
-    }),
-  ]);
-
-  const totalCerts = certAgg._sum.totalCertsIssued ?? 0;
-  const lowBalance = Number(lowBalanceCount[0]?.count ?? 0);
-
-  // Companies whose active courses cannot issue certificates (no 5-question
-  // quiz; mostly legacy-migrated courses). Companies holding certificates to
-  // give sort first: their attendees are the ones hitting the error.
-  const missingByCompany = new Map<string, { id: string; name: string; certBalance: number; count: number }>();
-  for (const c of activeCourses) {
-    if (hasCertificateQuiz(c.quizQuestions)) continue;
-    const entry = missingByCompany.get(c.company.id) ?? { ...c.company, count: 0 };
-    entry.count += 1;
-    missingByCompany.set(c.company.id, entry);
-  }
-  const missingQuiz = [...missingByCompany.values()].sort(
-    (a, b) => Number(b.certBalance > 0) - Number(a.certBalance > 0) || b.count - a.count || a.name.localeCompare(b.name),
-  );
-  const missingQuizCourses = missingQuiz.reduce((n, c) => n + c.count, 0);
-  const quizUrgent = missingQuiz.filter((c) => c.certBalance > 0);
-  const quizLater = missingQuiz.filter((c) => c.certBalance <= 0);
+  const kpis = [
+    { label: "Companies", value: numbers.companies, href: "/admin/companies" },
+    { label: "Certificates issued", value: numbers.certsIssued, href: "/admin/certificates" },
+    { label: "Pending review", value: numbers.pendingReview, href: "/reviewer" },
+    { label: "Low certificate balance", value: numbers.lowBalance, href: "/admin/companies?filter=low" },
+    { label: "ProTrack Pro subscribers", value: numbers.proSubscribers, href: "/admin/protrack-pro" },
+    { label: "Users", value: numbers.users, href: "/admin/users" },
+  ];
 
   return (
-    <>
-      <PageHeader title="Admin Dashboard" subtitle="AADB platform operations" />
-      {missingQuizCourses > 0 ? (
-        <section aria-labelledby="missing-quiz-heading" className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <h2 id="missing-quiz-heading" className="text-balance text-[13px] font-semibold text-amber-900 tabular-nums">
-            {missingQuizCourses} active course{missingQuizCourses === 1 ? " is" : "s are"} missing a certificate quiz
-          </h2>
-          <p className="mt-1 max-w-prose text-pretty text-[12px] text-amber-800">
-            Attendees see &ldquo;not configured for certificates&rdquo; on these courses, even when the provider has
-            certificates to give. Open a company and use Add quiz under Courses to enter the provider&apos;s 5
-            questions (2 true/false, 3 multiple choice). The attendee link works as soon as the quiz is saved.
-          </p>
+    <div className="page-wide">
+      <ConsolePageHeader
+        title="Dashboard"
+        subtitle={`DentalACE One platform operations for ${now.toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          timeZone: "America/Chicago",
+        })}.`}
+      />
 
-          {quizUrgent.length > 0 ? (
+      <section className="panel" aria-labelledby="needs-attention-heading">
+        <h2 className="panel-heading" id="needs-attention-heading">Needs attention</h2>
+        <AttentionList
+          items={attention}
+          empty={
             <>
-              <p className="mt-3 text-[11px] font-semibold text-amber-900">Providers with certificates to give</p>
-              <ul className="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {quizUrgent.map((c) => (
-                  <li key={c.id}>
-                    <Link
-                      href={`/admin/companies/${c.id}#courses`}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-amber-300 bg-white px-3 py-2 text-[12px] hover:bg-amber-100"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-navy">{c.name}</span>
-                        <span className="block text-[11px] text-text-muted tabular-nums">
-                          {c.count} course{c.count === 1 ? "" : "s"} · {c.certBalance} certs available
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-semibold text-ace-dark" aria-hidden="true">Add quiz &rarr;</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <strong>All clear.</strong> No blocked links, missing quizzes, locked attendees or waiting requests.
             </>
-          ) : null}
+          }
+        />
+      </section>
 
-          {quizLater.length > 0 ? (
-            <details className="group mt-3">
-              <summary className="cursor-pointer text-[12px] font-semibold text-amber-900 tabular-nums">
-                {quizLater.length} more compan{quizLater.length === 1 ? "y" : "ies"} with no certificates available
-              </summary>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {quizLater.map((c) => (
-                  <li key={c.id}>
-                    <Link
-                      href={`/admin/companies/${c.id}#courses`}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 text-[12px] text-navy hover:bg-amber-100"
-                    >
-                      <span className="font-medium">{c.name}</span>
-                      <span className="text-text-muted tabular-nums">{c.count}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </section>
-      ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PortalStatCard label="Companies" tone="blue" value={companyCount} meta="Provider accounts" />
-        <PortalStatCard label="Certs Issued" tone="purple" value={totalCerts.toLocaleString()} meta="All time" />
-        <PortalStatCard label="Pending Review" tone="gold" value={pendingApplications} meta="Applications" />
-        <PortalStatCard label="Low Balance" tone="green" value={lowBalance} meta="At or under threshold" />
-      </div>
+      <section className="kpi-row" aria-label="Platform totals" style={{ marginTop: 18 }}>
+        {kpis.map((k) => (
+          <Link key={k.label} href={k.href} className="kpi-tile">
+            <span className="kpi-label">{k.label}</span>
+            <span className="kpi-value">{k.value.toLocaleString("en-US")}</span>
+          </Link>
+        ))}
+      </section>
 
-      <h2 className="mt-6 mb-3 text-[13px] font-semibold text-navy">Users</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <PortalStatCard label="Total Users" tone="blue" value={totalUsers} meta="All accounts" />
-        <PortalStatCard label="Staff" tone="muted" value={staffUsers} meta="Reviewer / Admin" />
-        <PortalStatCard label="DentalACE" tone="gold" value={dentalAceUsers} meta="Company-linked" />
-        <PortalStatCard label="ProTrack Pro" tone="green" value={proUsers} meta="Paid tier" />
-        <PortalStatCard label="Verify" tone="blue" value={verifyUsers} meta="Board access" />
-        <PortalStatCard label="Suspended" tone="muted" value={suspendedUsers} meta="Disabled accounts" />
-        <PortalStatCard label="Unverified" tone="gold" value={unverifiedUsers} meta="Email not confirmed" />
-      </div>
+      <section className="panel" aria-label="Certificates and top companies" style={{ marginTop: 18 }}>
+        <div className="wide-grid">
+          <div className="chart-wrap">
+            <h2 className="panel-heading">Certificates issued</h2>
+            <div className="chart-plot" role="img" aria-label={months.map((m) => `${m.label}: ${m.count}`).join(", ")}>
+              {months.map((m, i) => (
+                <div key={m.month} className="bar-col">
+                  <span className="bar-val">{m.count.toLocaleString("en-US")}</span>
+                  <div className="bar-rect" style={{ height: heights[i], animationDelay: `${i * 60}ms` }} />
+                </div>
+              ))}
+            </div>
+            <div className="chart-months" aria-hidden="true">
+              {months.map((m) => (
+                <span key={m.month} className="chart-month">{m.label}</span>
+              ))}
+            </div>
+          </div>
 
-      <div className="mt-5 rounded-lg border border-border bg-white p-4">
-        <p className="text-[13px] text-text-mid">
-          Manage providers under{" "}
-          <Link href="/admin/companies" className="text-ace-dark underline">Companies</Link>, all accounts under{" "}
-          <Link href="/admin/users" className="text-ace-dark underline">Users</Link>, review the{" "}
-          <Link href="/admin/audit" className="text-ace-dark underline">Audit Log</Link>, and see marketing{" "}
-          <Link href="/admin/leads" className="text-ace-dark underline">Leads</Link>.
-        </p>
-      </div>
-    </>
+          <div>
+            <h2 className="panel-heading">Top companies by certificates</h2>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th className="num">Certificates</th>
+                    <th className="num">Users</th>
+                    <th className="num">Certificates left</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topCompanies.map((c) => (
+                    <tr key={c.id}>
+                      <td className="company-name">
+                        <Link href={`/admin/companies/${c.id}`}>{c.name}</Link>
+                      </td>
+                      <td className="num">{c.certs.toLocaleString("en-US")}</td>
+                      <td className="num">{c.users.toLocaleString("en-US")}</td>
+                      <td className="num">
+                        <CertsLeft left={c.certsLeft} threshold={c.certAlertThreshold} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="recent-activity-heading">
+        <div className="panel-heading-row">
+          <h2 className="panel-heading" id="recent-activity-heading">Recent activity</h2>
+          <Link href="/admin/audit" className="panel-link">Full audit log</Link>
+        </div>
+        {activity.length === 0 ? (
+          <p className="empty-state">No admin actions recorded yet.</p>
+        ) : (
+          <div className="activity-list">
+            {activity.map((a) => (
+              <div key={a.id} className="activity-row">
+                <span className="activity-text">
+                  <span className="activity-actor">{a.actor}</span> {a.summary}
+                </span>
+                <time className="activity-time" dateTime={a.createdAt.toISOString()}>
+                  {relativeTime(a.createdAt, now)}
+                </time>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

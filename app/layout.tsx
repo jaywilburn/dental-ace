@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Serif_Display, DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import "./forms.css";
 
 // DM Serif Display ships a single weight (400) only. Headings that use
 // font-bold/font-semibold are faux-bolded by the browser, which reads fine

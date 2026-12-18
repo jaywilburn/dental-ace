@@ -42,6 +42,10 @@ vi.mock("@/lib/attend/event-quiz", async (importOriginal) => ({
   assembleForSubmit,
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+// Many tests submit from the same IP + token; the limiter is not under test here.
+vi.mock("@/lib/rate-limit", () => ({ rateLimit: () => ({ ok: true }) }));
+const notifyAttendeeLockedOut = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/attend/lockout-notify", () => ({ notifyAttendeeLockedOut }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => "127.0.0.1" })),
 }));
@@ -116,7 +120,7 @@ function mockEvent() {
     eventIdNumber: "ACE-EVT-1",
     status: "APPROVED",
     expiresAt: new Date(Date.now() + 864e5),
-    company: { certBalance: 10 },
+    company: { name: "UpLevel Partners", certBalance: 10 },
   });
   assembleForSubmit.mockReturnValue(ASSEMBLED);
 }
@@ -182,6 +186,26 @@ describe("submitEventAttendance — certificate email recipient + hardening", ()
     expect(prismaMock.issuedCertificate.create.mock.calls[0][0].data.deliveryMethod).toBe(
       CHOSEN_FORMAT,
     );
+  });
+
+  it("prints the host company on the event certificate", async () => {
+    await submitEventAttendance(buildInput());
+    expect(renderEventCertificatePdf.mock.calls[0][0].companyName).toBe("UpLevel Partners");
+  });
+
+  it("reports retakes left and does not notify AADB before the final attempt", async () => {
+    prismaMock.issuedCertificate.findMany.mockResolvedValueOnce([{ passed: false }]);
+    const result = await submitEventAttendance(buildInput({ answers: [{ type: "MC", answer: 1 }] }));
+    expect(result).toMatchObject({ status: "failed", canRetake: true, retakesLeft: 1 });
+    expect(notifyAttendeeLockedOut).not.toHaveBeenCalled();
+  });
+
+  it("notifies AADB when the third attempt fails and locks the attendee out", async () => {
+    prismaMock.issuedCertificate.findMany.mockResolvedValueOnce([{ passed: false }, { passed: false }]);
+    const result = await submitEventAttendance(buildInput({ answers: [{ type: "MC", answer: 1 }] }));
+    expect(result).toMatchObject({ status: "failed", canRetake: false, retakesLeft: 0 });
+    expect(notifyAttendeeLockedOut).toHaveBeenCalledTimes(1);
+    expect(notifyAttendeeLockedOut.mock.calls[0][0]).toMatchObject({ kind: "event", idNumber: "ACE-EVT-1" });
   });
 
   it("still sends the email (no attachment) when the PDF render fails", async () => {
@@ -492,10 +516,17 @@ describe("submitEventAttendance — host survey", () => {
 
   it("a locked out attendee gets their status, not a stale survey error", async () => {
     mockSurveyEvent(true);
-    prismaMock.issuedCertificate.findMany.mockResolvedValue([{ passed: false }, { passed: false }]);
+    prismaMock.issuedCertificate.findMany.mockResolvedValue([{ passed: false }, { passed: false }, { passed: false }]);
     const result = await submitEventAttendance(surveyInput({}, { surveyVersion: "stale" }));
     expect(result).toEqual({ status: "locked_out" });
     expect(prismaMock.issuedCertificate.create).not.toHaveBeenCalled();
+  });
+
+  it("counts prior attempts without the failed rows an admin reset", async () => {
+    mockSurveyEvent(true);
+    prismaMock.issuedCertificate.findMany.mockResolvedValue([{ passed: false }, { passed: false }, { passed: false }]);
+    await submitEventAttendance(surveyInput({}));
+    expect(prismaMock.issuedCertificate.findMany.mock.calls[0][0].where).toMatchObject({ attemptResetAt: null });
   });
 
   it("a survey edited after the page loaded asks for a reload before checking answers", async () => {
@@ -561,6 +592,7 @@ describe("submitEventAttendance — host survey", () => {
         findUniqueOrThrow: vi.fn(async () => ({ certBalance: 10 })),
         update: vi.fn(async () => ({})),
       },
+      eventSession: { count: vi.fn(async () => 0) },
       event: { update: vi.fn(async () => ({})) },
     };
     prismaMock.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
@@ -574,6 +606,26 @@ describe("submitEventAttendance — host survey", () => {
       { questionId: Q_SINGLE, type: "SINGLE_CHOICE", prompt: "Satisfied?", value: "Yes" },
       { questionId: Q_LONG, type: "LONG_TEXT", prompt: "Comments?", value: "Loved it" },
     ]);
+  });
+
+  it("re-checks attached-course retirement under the company lock and issues nothing", async () => {
+    mockSurveyEvent(true);
+    const tx = {
+      $executeRaw: vi.fn(async () => 1),
+      issuedCertificate: { findFirst: vi.fn(async () => null), create: vi.fn() },
+      company: { findUniqueOrThrow: vi.fn(async () => ({ certBalance: 10 })), update: vi.fn() },
+      eventSession: { count: vi.fn(async () => 1) },
+      event: { update: vi.fn() },
+    };
+    prismaMock.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) => fn(tx));
+
+    const result = await submitEventAttendance(
+      surveyInput({ [Q_SINGLE]: "Yes", [Q_LONG]: "Fine" }),
+    );
+
+    expect(result).toEqual({ status: "event_inactive" });
+    expect(tx.company.update).not.toHaveBeenCalled();
+    expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
   });
 
   it("ignores posted answers when the company has surveys switched off", async () => {

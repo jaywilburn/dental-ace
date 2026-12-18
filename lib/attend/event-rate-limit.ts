@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
+import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
 
 /*
   The public event attendee link's throttles: 5 submissions per IP per event
@@ -25,6 +26,8 @@ export async function eventAttendRateLimit(
   bucket: EventAttendBucket = "certificate",
 ): Promise<RateLimitResult> {
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  // The platform-set client IP, never the first X-Forwarded-For token (the
+  // client writes that one); see the trust model in lib/verify/rate-limit.ts.
+  const ip = rateLimitKeyFromHeaders(h as unknown as Headers);
   return rateLimit(eventAttendRateLimitKey(ip, token, bucket), EVENT_ATTEND_LIMIT);
 }

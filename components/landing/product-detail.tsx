@@ -76,7 +76,7 @@ export function ProductDetail({
         <div className={cn(reverse && "md:order-2")}>
           <p
             className={cn(
-              "mb-2.5 text-[10px] font-bold uppercase tracking-[2px]",
+              "mb-2.5 text-[10px] font-bold uppercase tracking-[0.6px]",
               labelColor[color],
             )}
           >
@@ -108,7 +108,7 @@ export function ProductDetail({
           <Link
             href={ctaHref}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-[13px] font-semibold transition-opacity",
+              "inline-flex items-center gap-2 rounded-[4px] px-6 py-2.5 text-[13px] font-semibold transition-opacity",
               buttonStyles[color],
               focusRing,
             )}

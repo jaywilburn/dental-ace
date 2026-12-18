@@ -14,7 +14,14 @@ import { cn } from "@/lib/utils";
 
 const VIDEO_ID = "YvYhQBV3gzI";
 
-export function TrainingVideoCta({ className }: { className?: string }) {
+export function TrainingVideoCta({
+  className,
+  look = "default",
+}: {
+  className?: string;
+  /** "console": the console shell's .btn (app/portal-ui.css) instead of the gold pill. */
+  look?: "default" | "console";
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -32,10 +39,14 @@ export function TrainingVideoCta({ className }: { className?: string }) {
       <button
         type="button"
         onClick={openModal}
-        className={cn(
-          "inline-flex items-center gap-2 rounded-md border border-ace bg-ace-bg px-3.5 py-2 text-[12px] font-semibold text-ace-dark transition-colors hover:bg-ace-light hover:text-navy",
-          className,
-        )}
+        className={
+          look === "console"
+            ? cn("btn", className)
+            : cn(
+                "inline-flex items-center gap-2 rounded-md border border-ace bg-ace-bg px-3.5 py-2 text-[12px] font-semibold text-ace-dark transition-colors hover:bg-ace-light hover:text-navy",
+                className,
+              )
+        }
       >
         <PlayIcon />
         Watch the training video

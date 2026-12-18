@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -38,57 +38,52 @@ export default async function ReviewerRejectedPage() {
     }),
   ]);
 
+  const fmtDay = (d: Date | null) =>
+    d?.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) ?? "Not recorded";
+
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
-        title="Rejected Applications"
+        title="Rejected"
         subtitle={`${apps.length} application${apps.length === 1 ? "" : "s"} and ${events.length} event${events.length === 1 ? "" : "s"} on record`}
       />
-      <h2 className="mb-2 text-[13px] font-semibold text-navy">
-        Rejected Applications ({apps.length})
-      </h2>
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+
+      <section className="panel">
+        <div className="panel-heading-row">
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading">Rejected applications</h2>
+            <span className="section-count">{apps.length}</span>
+          </div>
+          <span className="panel-note">The reason was emailed to the provider</span>
+        </div>
         {apps.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            No rejections on record.
-          </p>
+          <p className="empty-state">No rejections on record.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Date</th>
-                  <th className="px-4 py-2 font-semibold">Company</th>
-                  <th className="px-4 py-2 font-semibold">Course</th>
-                  <th className="px-4 py-2 font-semibold">Reason</th>
-                  <th className="px-4 py-2 font-semibold">Reviewer</th>
-                  <th className="px-4 py-2 font-semibold" />
+                <tr>
+                  <th>Date</th>
+                  <th>Company</th>
+                  <th>Course</th>
+                  <th>Reason</th>
+                  <th>Reviewer</th>
+                  <th className="action-col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {apps.map((app) => (
-                  <tr key={app.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-muted">
-                      {app.reviewedAt?.toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      }) ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">{app.company.name}</td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {app.courseTitle ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-red-700">{app.reviewerNotes ?? "—"}</td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {app.reviewedBy?.email ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <Link
-                        href={`/reviewer/${app.id}`}
-                        className="whitespace-nowrap text-ace-dark underline"
-                      >
-                        View
+                  <tr key={app.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDay(app.reviewedAt)}</td>
+                    <td>{app.company.name}</td>
+                    <td className="cell-strong">{app.courseTitle ?? "Untitled course"}</td>
+                    <td className="reason-cell">{app.reviewerNotes ?? <span className="panel-note">No reason recorded</span>}</td>
+                    <td>{app.reviewedBy?.email ?? <span className="panel-note">Not recorded</span>}</td>
+                    <td className="action-col">
+                      <Link href={`/reviewer/${app.id}`} className="open-btn">
+                        Open
                       </Link>
                     </td>
                   </tr>
@@ -97,57 +92,48 @@ export default async function ReviewerRejectedPage() {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      <h2 className="mb-2 mt-6 text-[13px] font-semibold text-navy">
-        Rejected Events ({events.length})
-      </h2>
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel">
+        <div className="panel-heading-row">
+          <div className="panel-heading-wrap">
+            <h2 className="panel-heading">Rejected events</h2>
+            <span className="section-count">{events.length}</span>
+          </div>
+        </div>
         {events.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
-            No rejected events on record.
-          </p>
+          <p className="empty-state">No rejected events on record.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Date</th>
-                  <th className="px-4 py-2 font-semibold">Company</th>
-                  <th className="px-4 py-2 font-semibold">Event</th>
-                  <th className="px-4 py-2 font-semibold">Reason</th>
-                  <th className="px-4 py-2 font-semibold">Reviewer</th>
-                  <th className="px-4 py-2 font-semibold" />
+                <tr>
+                  <th>Date</th>
+                  <th>Company</th>
+                  <th>Event</th>
+                  <th>Reason</th>
+                  <th>Reviewer</th>
+                  <th className="action-col">
+                    <span className="sr-only">Open</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {events.map((ev) => (
-                  <tr key={ev.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-muted">
-                      {ev.reviewedAt?.toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      }) ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">{ev.company.name}</td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {ev.name || "—"}
-                      <span className="ml-1 font-normal text-text-muted">
-                        · {ev._count.sessions} session
-                        {ev._count.sessions === 1 ? "" : "s"}
+                  <tr key={ev.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{fmtDay(ev.reviewedAt)}</td>
+                    <td>{ev.company.name}</td>
+                    <td>
+                      <span className="cell-course">{ev.name || "Untitled event"}</span>
+                      <span className="cell-id">
+                        {ev._count.sessions} session{ev._count.sessions === 1 ? "" : "s"}
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-red-700">{ev.reviewerNotes ?? "—"}</td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {ev.reviewedBy?.email ?? "—"}
-                    </td>
-                    <td className="px-4 py-2 text-right">
-                      <Link
-                        href={`/reviewer/events/${ev.id}`}
-                        className="whitespace-nowrap text-ace-dark underline"
-                      >
-                        View
+                    <td className="reason-cell">{ev.reviewerNotes ?? <span className="panel-note">No reason recorded</span>}</td>
+                    <td>{ev.reviewedBy?.email ?? <span className="panel-note">Not recorded</span>}</td>
+                    <td className="action-col">
+                      <Link href={`/reviewer/events/${ev.id}`} className="open-btn">
+                        Open
                       </Link>
                     </td>
                   </tr>
@@ -156,7 +142,7 @@ export default async function ReviewerRejectedPage() {
             </table>
           </div>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

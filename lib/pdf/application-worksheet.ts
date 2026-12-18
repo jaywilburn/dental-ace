@@ -164,7 +164,7 @@ export const WORKSHEET_SECTIONS: readonly WorksheetSection[] = [
   {
     title: "Presenter(s)",
     description:
-      "Provide details for each presenter. The online form ships with one primary presenter and supports up to eight.",
+      "Provide details for each presenter: the primary presenter first, then each co-presenter or moderator (up to eight in total).",
     fields: [
       { label: "Presenter Name" },
       { label: "Role", options: ["Primary Presenter", "Co-Presenter", "Moderator"] },
@@ -190,7 +190,7 @@ export const WORKSHEET_SECTIONS: readonly WorksheetSection[] = [
   {
     title: "Quiz Questions",
     description:
-      "Five questions are required. Questions 1 and 2 are True/False; questions 3, 4, and 5 are 4-answer multiple choice with exactly one correct answer. Passing is 3 of 5 correct, with 1 retake allowed.",
+      "Five questions are required. Questions 1 and 2 are True/False; questions 3, 4, and 5 are 4-answer multiple choice with exactly one correct answer. Passing is 3 of 5 correct, with 2 retakes allowed (3 attempts in total).",
     fields: [
       {
         label: "Quiz Question 1 (True/False)",

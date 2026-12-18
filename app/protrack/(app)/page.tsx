@@ -1,36 +1,76 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
-import { ProgressBar } from "@/components/protrack/progress-bar";
+import { ConsolePageHeader } from "@/components/console/console-shell";
+import { NextStepsList } from "@/components/protrack/next-steps-list";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { licenseTypeLong, stateName } from "@/lib/protrack/reference";
 import {
-  licenseTypeLong,
-  stateName,
-} from "@/lib/protrack/reference";
-import {
-  categoryIcon,
   computeRequirementProgress,
   formatHours,
-  formatLabel,
   monthsUntil,
   parseCategories,
   recentCertificates,
-  type CategoryProgress,
 } from "@/lib/protrack/progress";
-
-const dateFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
+import { categoryTag, nextSteps } from "@/lib/protrack/next-steps-rules";
+import { PRO_PLANS } from "@/lib/billing/pro-plans";
 
 /*
-  ProTrack CE Dashboard. Computes progress toward the licensee's primary-state CE
-  requirement from their certificates. Mirrors logic/protrack-dev-mockup-suite.html
-  #dashboard (free variant).
+  ProTrack CE Dashboard. Progress toward the licensee's primary-state CE
+  requirement from their certificates, then "Your next steps"
+  (lib/protrack/next-steps-rules.ts), category cards and recent certificates.
+  Design: the Juice ProTrack direction, app/portal-ui.css (.pui-protrack).
 */
+
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+/** "$7/mo or $67/yr" from the plan catalog, whole dollars without ".00". */
+function proPriceLabel(): string {
+  const dollars = (cents: number) => `$${Number.isInteger(cents / 100) ? cents / 100 : (cents / 100).toFixed(2)}`;
+  return `${dollars(PRO_PLANS.pro_monthly.amountCents)}/mo or ${dollars(PRO_PLANS.pro_annual.amountCents)}/yr`;
+}
+
+function UploadIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="17 8 12 3 7 8" />
+      <line x1="12" y1="3" x2="12" y2="15" />
+    </svg>
+  );
+}
+
+function HeaderActions({ isFree }: { isFree: boolean }) {
+  return (
+    <div className="header-actions">
+      {isFree ? (
+        <Link href="/protrack/upgrade?gate=pro" className="secondary-btn">
+          Upgrade to Pro
+        </Link>
+      ) : null}
+      <Link href="/protrack/upload" className="primary-btn">
+        <UploadIcon />
+        <span>Upload certificate</span>
+      </Link>
+    </div>
+  );
+}
+
+function EmptyPanel({ title, body, href, label }: { title: string; body: string; href: string; label: string }) {
+  return (
+    <section className="panel">
+      <p className="empty-state">
+        <strong>{title}</strong> {body}{" "}
+        <Link href={href} className="text-link">
+          {label}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 export default async function ProtrackDashboard() {
   const user = await requireUser();
+  const isFree = user.protrackTier !== "PRO";
 
   const account = await prisma.user.findUnique({
     where: { id: user.id },
@@ -38,379 +78,241 @@ export default async function ProtrackDashboard() {
       licenses: {
         where: { isPrimary: true },
         take: 1,
-        select: {
-          state: true,
-          licenseType: true,
-          licenseNumber: true,
-          renewalDate: true,
-        },
+        select: { state: true, licenseType: true, licenseNumber: true, renewalDate: true },
       },
       certificates: {
         orderBy: { completedAt: "desc" },
-        // Cap the result set so a long-lived account with thousands of
-        // certificates can't force an unbounded fetch/deserialize just to render
-        // the 5 most-recent. The progress math below sums every returned cert, so
-        // the cap is set well above any realistic per-account total.
+        // Cap the result set so a long-lived account can't force an unbounded
+        // fetch; the progress math sums every returned cert, so the cap sits
+        // well above any realistic per-account total.
         take: 1000,
         select: {
-          id: true,
-          courseTitle: true,
-          provider: true,
-          source: true,
-          category: true,
-          hours: true,
-          deliveryFormat: true,
-          completedAt: true,
+          id: true, courseTitle: true, provider: true, source: true, category: true,
+          hours: true, deliveryFormat: true, completedAt: true, verificationStatus: true,
         },
       },
     },
   });
 
   const primary = account?.licenses[0];
-
   if (!account || !primary) {
     return (
-      <>
-        <PageHeader title="CE Dashboard" />
-        <EmptyState
-          title="No license on file"
+      <div className="page-wide">
+        <ConsolePageHeader title="CE Dashboard" action={<HeaderActions isFree={isFree} />} />
+        <EmptyPanel
+          title="No license on file."
           body="Add your license to start tracking continuing education against your state's requirements."
-          ctaHref="/protrack/states"
-          ctaLabel="Browse state requirements"
+          href="/protrack/states"
+          label="Browse state requirements"
         />
-      </>
+      </div>
     );
   }
 
   const requirement = await prisma.stateRequirement.findUnique({
-    where: {
-      state_licenseType: {
-        state: primary.state,
-        licenseType: primary.licenseType,
-      },
-    },
+    where: { state_licenseType: { state: primary.state, licenseType: primary.licenseType } },
   });
 
-  const uploadAction = (
-    <Link
-      href="/protrack/upload"
-      className="rounded-md bg-navy px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-    >
-      ↑ Upload Certificate
-    </Link>
-  );
-
-  const isFree = user.protrackTier !== "PRO";
-
-  // Free users get a gold Upgrade CTA in the header alongside Upload, so the Pro
-  // upsell is visible at the top of the dashboard, not just in the banner below.
-  const headerAction = isFree ? (
-    <div className="flex items-center gap-2">
-      <Link
-        href="/protrack/upgrade?gate=pro"
-        className="rounded-md bg-ace px-3.5 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-ace/90"
-      >
-        ★ Upgrade to Pro
-      </Link>
-      {uploadAction}
-    </div>
-  ) : (
-    uploadAction
-  );
-
-  const cycleYears = requirement
-    ? `${primary.renewalDate.getFullYear() - Math.round(requirement.cycleMonths / 12)}-${primary.renewalDate.getFullYear()}`
-    : null;
-
-  const subtitle = `${stateName(primary.state)} · ${licenseTypeLong(primary.licenseType)}${
-    cycleYears ? ` · ${cycleYears} renewal cycle` : ""
-  } · Renews ${dateFmt.format(primary.renewalDate)}`;
-
-  const aceCert = account.certificates.find((c) => c.source === "ACE");
+  const subtitle = `${stateName(primary.state)} · ${licenseTypeLong(primary.licenseType)} · Renews ${dateFmt.format(primary.renewalDate)}`;
 
   if (!requirement) {
     return (
-      <>
-        <PageHeader title="CE Dashboard" subtitle={subtitle} action={uploadAction} />
-        <EmptyState
-          title={`No CE requirements on file for ${stateName(primary.state)} yet`}
-          body="We have not loaded continuing-education requirements for this license type and state. Your uploaded certificates are still saved."
-          ctaHref="/protrack/certificates"
-          ctaLabel="View my certificates"
+      <div className="page-wide">
+        <ConsolePageHeader title="CE Dashboard" subtitle={subtitle} action={<HeaderActions isFree={isFree} />} />
+        <EmptyPanel
+          title={`No CE requirements on file for ${stateName(primary.state)} yet.`}
+          body="We have not loaded the requirements for this license type and state. Your uploaded certificates are still saved."
+          href="/protrack/certificates"
+          label="View my certificates"
         />
-      </>
+      </div>
     );
   }
 
-  const certs = account.certificates.map((c) => ({
-    category: c.category,
-    hours: Number(c.hours),
-    deliveryFormat: c.deliveryFormat,
-  }));
   const progress = computeRequirementProgress(
     { totalHours: Number(requirement.totalHours), categories: parseCategories(requirement.categories) },
-    certs,
+    account.certificates.map((c) => ({ category: c.category, hours: Number(c.hours), deliveryFormat: c.deliveryFormat })),
   );
   const monthsLeft = monthsUntil(new Date(), primary.renewalDate);
   const isComplete = progress.status === "complete";
+  const cycleStart = primary.renewalDate.getFullYear() - Math.round(requirement.cycleMonths / 12);
+  const pending = account.certificates.filter((c) => c.verificationStatus === "PENDING");
+  const steps = nextSteps({
+    progress,
+    stateName: stateName(primary.state),
+    renewalDate: primary.renewalDate,
+    pending: {
+      count: pending.length,
+      first: pending[0]
+        ? { courseTitle: pending[0].courseTitle, hours: Number(pending[0].hours), completedAt: pending[0].completedAt }
+        : undefined,
+    },
+    isFree,
+    proPriceLabel: proPriceLabel(),
+  });
+  const recent = recentCertificates(account.certificates);
 
   return (
-    <>
-      <PageHeader title="CE Dashboard" subtitle={subtitle} action={headerAction} />
+    <div className="page-wide">
+      <ConsolePageHeader title="CE Dashboard" subtitle={subtitle} action={<HeaderActions isFree={isFree} />} />
 
       {requirement.status === "PROVISIONAL" ? (
-        <p className="mb-4 rounded-md border border-ace/40 bg-ace-bg px-3 py-2 text-[11px] text-ace-dark text-pretty">
-          Requirements shown are provisional and pending confirmation from the{" "}
-          {stateName(primary.state)} board. ProTrack tracks your hours; it does not
-          certify compliance.
+        <p className="banner banner-warn">
+          These requirements are provisional and pending confirmation from the {stateName(primary.state)} board.
+          ProTrack tracks your hours; it does not certify compliance.
         </p>
       ) : null}
 
-      {aceCert ? (
-        <div className="mb-4 flex items-center justify-between gap-4 rounded-lg bg-navy px-4 py-3 text-white">
-          <div className="flex items-center gap-3">
-            <span aria-hidden className="text-lg">
-              ⭐
+      <section className="panel hero-panel" aria-labelledby="progress-heading">
+        <div className="hero-top">
+          <div className="hero-summary">
+            <span className="hero-kicker" id="progress-heading">
+              {cycleStart} to {primary.renewalDate.getFullYear()} renewal cycle
             </span>
-            <div>
-              <p className="text-[12px] font-semibold">
-                ACE certificate synced from DentalACE
-              </p>
-              <p className="text-[11px] text-white/60 text-pretty">
-                {aceCert.courseTitle} · {aceCert.provider} ·{" "}
-                {formatHours(Number(aceCert.hours))} hrs · added automatically
-              </p>
+            <div className="hero-headline">
+              <span className="hero-big-num">{formatHours(progress.totalCompleted)}</span>
+              <span className="hero-big-unit">of {formatHours(progress.totalRequired)} required hours completed</span>
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-green-600/90 px-2.5 py-1 text-[10px] font-semibold">
-            ✓ Auto-synced
-          </span>
-        </div>
-      ) : null}
-
-      {/* Active requirement hero */}
-      <section className="rounded-lg bg-navy px-5 py-4 text-white">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[2px] text-white/40">
-              Active Requirement
-            </p>
-            <h2 className="mt-1 font-serif text-2xl font-bold text-balance">
-              {stateName(primary.state)}, {licenseTypeLong(primary.licenseType)}
-            </h2>
-            <p className="mt-0.5 text-[11px] text-white/55">
-              {requirement.cycleMonths}-month renewal cycle · {monthsLeft} month
-              {monthsLeft === 1 ? "" : "s"} remaining
-            </p>
-          </div>
-          <dl className="flex gap-6 tabular-nums">
-            <HeroStat label="Completed" value={formatHours(progress.totalCompleted)} />
-            <HeroStat label="Remaining" value={formatHours(progress.remaining)} />
-            <HeroStat label="Required" value={formatHours(progress.totalRequired)} />
+          <dl className="hero-stats">
+            <div className="hero-stat">
+              <dt className="hero-stat-label">Completed</dt>
+              <dd className="hero-stat-value">{formatHours(progress.totalCompleted)} hrs</dd>
+            </div>
+            <div className="hero-stat">
+              <dt className="hero-stat-label">Remaining</dt>
+              <dd className="hero-stat-value">{formatHours(progress.remaining)} hrs</dd>
+            </div>
+            <div className="hero-stat">
+              <dt className="hero-stat-label">Time left</dt>
+              <dd className="hero-stat-value">
+                {monthsLeft} {monthsLeft === 1 ? "mo" : "mos"}
+              </dd>
+            </div>
           </dl>
         </div>
-      </section>
-
-      {/* Pro upsell — prominent card directly under the requirement hero */}
-      {isFree ? (
-        <Link
-          href="/protrack/upgrade?gate=pro"
-          className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-ace bg-ace-bg px-5 py-4 text-pretty transition-colors hover:bg-ace-bg/70"
-        >
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="text-xl text-ace-dark">
-              ★
-            </span>
-            <div>
-              <p className="text-[13px] font-semibold text-navy">
-                Upgrade to ProTrack Pro
-              </p>
-              <p className="mt-0.5 text-[12px] text-ace-dark">
-                Never miss a renewal. Get deadline reminders and a downloadable,
-                board-ready PDF of your CE history.
-              </p>
-            </div>
-          </div>
-          <span className="shrink-0 rounded-md bg-ace px-3.5 py-2 text-[12px] font-semibold text-navy">
-            Upgrade for $7/mo →
-          </span>
-        </Link>
-      ) : null}
-
-      {/* Overall progress */}
-      <section className="mt-4 rounded-lg border border-border bg-white p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[12px] font-semibold text-navy">
-            Overall Progress · {formatHours(progress.totalRequired)} hours required
-          </p>
-          <span
-            className={
-              isComplete
-                ? "rounded-full bg-green-100 px-2.5 py-0.5 text-[10px] font-semibold text-green-700"
-                : "rounded-full bg-ace-bg px-2.5 py-0.5 text-[10px] font-semibold text-ace-dark"
-            }
+        <div className="progress-block">
+          <div
+            className="hero-track"
+            role="progressbar"
+            aria-valuenow={progress.pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Overall CE progress"
           >
-            {isComplete ? "Complete" : "In Progress"}
-          </span>
-        </div>
-        <ProgressBar
-          className="mt-3"
-          value={progress.pct}
-          tone={isComplete ? "green" : "ace"}
-          label="Overall CE progress"
-        />
-        <div className="mt-2 flex items-center justify-between text-[11px] text-text-muted tabular-nums">
-          <span>
-            {formatHours(progress.totalCompleted)} of{" "}
-            {formatHours(progress.totalRequired)} hours completed ({progress.pct}%)
-          </span>
-          <span>
-            {progress.remaining > 0
-              ? `${formatHours(progress.remaining)} hours needed · ${monthsLeft} months left`
-              : "Requirement met"}
-          </span>
+            <div className={isComplete ? "hero-fill is-done" : "hero-fill"} style={{ width: `${progress.pct}%` }} />
+          </div>
+          <div className="progress-meta">
+            <span>
+              {isComplete
+                ? `You have met your ${stateName(primary.state)} requirement for this cycle.`
+                : `${formatHours(progress.remaining)} more hours needed by ${dateFmt.format(primary.renewalDate)}.`}
+            </span>
+            <span className="hero-pct">{progress.pct}% complete</span>
+          </div>
         </div>
       </section>
 
-      {/* Category grid */}
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {progress.categories.map((cat) => (
-          <CategoryCard key={cat.name} cat={cat} />
-        ))}
-        <Link
-          href="/protrack/upload"
-          className="flex min-h-[140px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-white text-text-muted transition-colors hover:border-ace hover:text-ace-dark"
-        >
-          <span aria-hidden className="text-xl">
-            +
-          </span>
-          <span className="text-[12px] font-semibold">
-            Upload another certificate
-          </span>
-        </Link>
-      </div>
+      <section className="panel" aria-labelledby="next-steps-heading">
+        <h2 className="panel-heading" id="next-steps-heading">Your next steps</h2>
+        {steps.length === 0 ? (
+          <p className="empty-state">
+            <strong>You are all set.</strong> Your requirement is met and every certificate is verified.
+          </p>
+        ) : (
+          <NextStepsList steps={steps} />
+        )}
+      </section>
 
-      {/* My Certificates */}
-      {account.certificates.length > 0 ? (
-        <section className="mt-4 rounded-lg border border-border bg-white p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[12px] font-semibold text-navy">
-              My Certificates · {account.certificates.length}
-            </p>
-            <Link
-              href="/protrack/certificates"
-              className="shrink-0 text-[12px] font-semibold text-ace-dark transition-colors hover:text-navy"
-            >
-              View all →
+      {progress.categories.length > 0 ? (
+        <section className="panel" aria-labelledby="categories-heading">
+          <div className="panel-heading-row">
+            <h2 className="panel-heading" id="categories-heading">Category requirements</h2>
+            <Link href="/protrack/states" className="panel-link">
+              View {stateName(primary.state)} rules
             </Link>
           </div>
-          <ul className="mt-3 divide-y divide-border">
-            {recentCertificates(account.certificates).map((c) => (
-              <li
-                key={c.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-medium text-navy">
-                    {c.courseTitle}
-                  </p>
-                  <p className="text-[11px] text-text-muted">{c.category}</p>
+          <div className="category-grid">
+            {progress.categories.map((c) => {
+              const tag = categoryTag(c);
+              const pct = c.required > 0 ? Math.min(100, Math.round((c.earned / c.required) * 100)) : 100;
+              return (
+                <div key={c.name} className="category-card">
+                  <div className="category-top">
+                    <span className="category-name">{c.name}</span>
+                    <span className={`status-pill ${tag.cls}`}>{tag.label}</span>
+                  </div>
+                  <div>
+                    <div className="category-hours-row">
+                      <span className="category-hours">
+                        {formatHours(c.earned)}{" "}
+                        <span className="category-hours-req">
+                          / {formatHours(c.required)} {c.required === 1 ? "hr" : "hrs"}
+                        </span>
+                      </span>
+                      <span className="category-pct">{pct}%</span>
+                    </div>
+                    <div className="mini-track" aria-hidden="true">
+                      <span
+                        className={`mini-fill ${tag.cls === "status-complete" ? "is-done" : tag.cls === "status-short" ? "is-warn" : ""}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div className="shrink-0 text-right tabular-nums">
-                  <p className="text-[12px] font-semibold text-navy">
-                    {formatHours(Number(c.hours))} hrs
-                  </p>
-                  <p className="text-[11px] text-text-muted">
-                    {dateFmt.format(c.completedAt)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+              );
+            })}
+          </div>
         </section>
       ) : null}
 
-    </>
-  );
-}
-
-function HeroStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="text-right">
-      <dd className="font-serif text-3xl font-bold leading-none">{value}</dd>
-      <dt className="mt-1 text-[10px] uppercase tracking-wide text-white/45">
-        {label}
-      </dt>
-    </div>
-  );
-}
-
-function CategoryCard({ cat }: { cat: CategoryProgress }) {
-  const pct = cat.required > 0 ? (cat.completed / cat.required) * 100 : 0;
-  const tone =
-    cat.status === "complete" ? "green" : cat.status === "in_progress" ? "ace" : "red";
-
-  const statusLine =
-    cat.status === "complete"
-      ? `✓ ${formatHours(cat.completed)}/${formatHours(cat.required)} hrs · Complete`
-      : cat.status === "in_progress"
-        ? `⚠ ${formatHours(cat.earned)}/${formatHours(cat.required)} hrs · ${formatHours(cat.needed)} needed`
-        : `✗ 0/${formatHours(cat.required)} hrs · Not started`;
-
-  const statusColor =
-    cat.status === "complete"
-      ? "text-green-700"
-      : cat.status === "in_progress"
-        ? "text-ace-dark"
-        : "text-red-600";
-
-  return (
-    <div className="flex flex-col rounded-lg border border-border bg-white p-4">
-      <span aria-hidden className="text-xl">
-        {categoryIcon(cat.name)}
-      </span>
-      <p className="mt-2 text-[13px] font-semibold text-navy">{cat.name}</p>
-      <p className="text-[11px] text-text-muted">
-        {formatHours(cat.required)} hrs · {formatLabel(cat.format)}
-      </p>
-      <ProgressBar
-        className="mt-3"
-        value={pct}
-        tone={tone}
-        label={`${cat.name} progress`}
-      />
-      <p className={`mt-2 text-[11px] font-medium tabular-nums ${statusColor}`}>
-        {statusLine}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({
-  title,
-  body,
-  ctaHref,
-  ctaLabel,
-}: {
-  title: string;
-  body: string;
-  ctaHref: string;
-  ctaLabel: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-white p-8 text-center">
-      <p className="font-serif text-lg font-semibold text-navy text-balance">
-        {title}
-      </p>
-      <p className="mx-auto mt-1 max-w-md text-[12px] text-text-muted text-pretty">
-        {body}
-      </p>
-      <Link
-        href={ctaHref}
-        className="mt-4 inline-block rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-      >
-        {ctaLabel}
-      </Link>
+      <section className="panel" aria-labelledby="recent-heading">
+        <div className="panel-heading-row">
+          <h2 className="panel-heading" id="recent-heading">Recent certificates</h2>
+          {account.certificates.length > 0 ? (
+            <Link href="/protrack/certificates" className="panel-link">
+              View all {account.certificates.length}
+            </Link>
+          ) : null}
+        </div>
+        {recent.length === 0 ? (
+          <p className="empty-state">
+            No certificates yet. Upload one to start tracking, and certificates from DentalACE courses appear here
+            automatically.
+          </p>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Provider</th>
+                  <th className="num">Hours</th>
+                  <th>Completed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recent.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <span className="course-name">{c.courseTitle}</span>
+                      {c.source === "ACE" ? (
+                        <span className="auto-note">
+                          <span className="auto-dot" aria-hidden="true" />
+                          Added automatically from DentalACE
+                        </span>
+                      ) : null}
+                    </td>
+                    <td>{c.provider}</td>
+                    <td className="num">{formatHours(Number(c.hours))}</td>
+                    <td>{dateFmt.format(c.completedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

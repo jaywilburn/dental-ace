@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireCertificateLogAccess } from "@/lib/company/credit-guards";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
 import { buildCertWhere } from "@/lib/certificates/query";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Certificate Log — real listing of issued (passed) certificates for the
@@ -26,9 +27,10 @@ export default async function CertificateLogPage({
   const pageNum = Math.max(1, Number(page ?? "1") || 1);
   const query = (q ?? "").trim();
 
-  // Course filter options (this company's accredited courses).
+  // Course filter options (this company's accredited courses). Retired courses
+  // are left out, matching buildCertWhere, which hides their certificates.
   const companyCourses = await prisma.accreditedCourse.findMany({
-    where: { companyId: user.companyId ?? "" },
+    where: { companyId: user.companyId ?? "", retiredAt: null },
     orderBy: { approvedAt: "desc" },
     select: {
       id: true,
@@ -72,142 +74,150 @@ export default async function CertificateLogPage({
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const filterParams = {
+    ...(query ? { q: query } : {}),
+    ...(courseFilter ? { course: courseFilter } : {}),
+  };
+  const pageHref = (n: number) =>
+    `/company/certificates?${new URLSearchParams({ ...filterParams, page: String(n) })}`;
+
   return (
-    <>
+    <div className="page-wide">
       <PageHeader
         title="Certificate Log"
         subtitle={`${total} certificate${total === 1 ? "" : "s"} issued`}
+        action={
+          total > 0 ? (
+            <a
+              href={`/api/company/certificates/export${
+                query || courseFilter ? `?${new URLSearchParams(filterParams)}` : ""
+              }`}
+              className="btn"
+            >
+              Export CSV
+            </a>
+          ) : undefined
+        }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <form
-          action="/company/certificates"
-          method="get"
-          className="flex flex-1 flex-wrap items-center gap-2"
-        >
-          <input
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Search attendee name or email"
-            className="min-w-[200px] max-w-sm flex-1 rounded-md border border-border px-3 py-2 text-[13px]"
-          />
-          <select
-            name="course"
-            defaultValue={courseFilter}
-            className="rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy"
-          >
-            <option value="">All courses</option>
-            {companyCourses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.application.courseTitle ?? c.courseIdNumber}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-md bg-navy px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-navy/90"
-          >
-            Apply
-          </button>
-        </form>
-        {total > 0 ? (
-          <a
-            href={`/api/company/certificates/export${
-              query || courseFilter
-                ? `?${new URLSearchParams({
-                    ...(query ? { q: query } : {}),
-                    ...(courseFilter ? { course: courseFilter } : {}),
-                  })}`
-                : ""
-            }`}
-            className="rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-          >
-            Export CSV
-          </a>
+      <form action="/company/certificates" method="get" className="filter-bar">
+        <label className="filter-input-wrap">
+          <SearchIcon />
+          <span className="sr-only">Search attendee name or email</span>
+          <input type="search" name="q" defaultValue={query} placeholder="Search attendee name or email" />
+        </label>
+        <SelectField
+          name="course"
+          defaultValue={courseFilter}
+          size="sm"
+          aria-label="Course"
+          options={[
+            { value: "", label: "All courses" },
+            ...companyCourses.map((c) => ({
+              value: c.id,
+              label: c.application.courseTitle ?? c.courseIdNumber,
+            })),
+          ]}
+        />
+        <button type="submit" className="btn btn-primary">
+          Apply
+        </button>
+        {query || courseFilter ? (
+          <Link href="/company/certificates" className="filter-reset-btn">
+            Reset
+          </Link>
         ) : null}
-      </div>
+      </form>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" style={{ padding: 0, overflow: "hidden" }}>
         {rows.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">
+          <p className="empty-state" style={{ padding: 24 }}>
             {query ? "No certificates match your search." : "No certificates issued yet."}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">Issued</th>
-                  <th className="px-4 py-2 font-semibold">Attendee</th>
-                  <th className="px-4 py-2 font-semibold">Course</th>
-                  <th className="px-4 py-2 text-right font-semibold">CE Hours</th>
-                  <th className="px-4 py-2 font-semibold">License</th>
-                  <th className="px-4 py-2 font-semibold">Certificate</th>
+                <tr>
+                  <th>Issued</th>
+                  <th>Attendee</th>
+                  <th>Course</th>
+                  <th className="num">CE hours</th>
+                  <th>License</th>
+                  <th className="action-col">Certificate</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ cert, downloadUrl }) => (
-                  <tr key={cert.id} className="border-b border-border last:border-b-0">
-                    <td className="px-4 py-2 text-text-muted">
-                      {cert.issuedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                    </td>
-                    <td className="px-4 py-2 font-medium text-navy">
-                      {cert.attendeeName}
-                      <span className="block text-[11px] font-normal text-text-muted">
-                        {cert.attendeeEmail}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2 text-text-mid">
-                      {cert.course?.application.courseTitle ??
-                        cert.course?.courseIdNumber ??
-                        cert.event?.name ??
-                        "—"}
-                    </td>
-                    <td className="px-4 py-2 text-right text-text-mid tabular-nums">
-                      {cert.ceHours
-                        ? Number(cert.ceHours).toFixed(1)
-                        : cert.course?.application.ceHours
-                          ? Number(cert.course.application.ceHours).toFixed(1)
-                          : "—"}
-                    </td>
-                    <td className="px-4 py-2 text-text-muted">
-                      {cert.licenseType ?? ""} {cert.licenseNumber ?? ""}
-                    </td>
-                    <td className="px-4 py-2">
-                      {downloadUrl ? (
-                        <a href={downloadUrl} className="text-ace-dark underline" target="_blank" rel="noopener noreferrer">
-                          Download PDF
-                        </a>
-                      ) : (
-                        <span className="text-text-muted">Processing</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map(({ cert, downloadUrl }) => {
+                  const hours = cert.ceHours
+                    ? Number(cert.ceHours).toFixed(1)
+                    : cert.course?.application.ceHours
+                      ? Number(cert.course.application.ceHours).toFixed(1)
+                      : null;
+                  const license = [cert.licenseType, cert.licenseNumber].filter(Boolean).join(" ");
+                  return (
+                    <tr key={cert.id}>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {cert.issuedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      </td>
+                      <td>
+                        <span className="cell-course">{cert.attendeeName}</span>
+                        <span className="row-meta">{cert.attendeeEmail}</span>
+                      </td>
+                      <td>
+                        {cert.course?.application.courseTitle ??
+                          cert.course?.courseIdNumber ??
+                          cert.event?.name ??
+                          "Not recorded"}
+                      </td>
+                      <td className="num">{hours ?? "Not set"}</td>
+                      <td>{license || <span className="row-meta">None given</span>}</td>
+                      <td className="action-col">
+                        {downloadUrl ? (
+                          <a href={downloadUrl} className="open-btn" target="_blank" rel="noopener noreferrer">
+                            Download PDF
+                          </a>
+                        ) : (
+                          <span className="row-meta">Processing</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-[12px] text-text-muted">
-          <span>Page {pageNum} of {totalPages}</span>
-          <div className="flex gap-2">
-            {pageNum > 1 && (
-              <Link className="rounded-md border border-border px-3 py-1" href={`/company/certificates?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(courseFilter ? { course: courseFilter } : {}), page: String(pageNum - 1) })}`}>
+      {totalPages > 1 ? (
+        <div className="pager">
+          <span>
+            Page {pageNum} of {totalPages}
+          </span>
+          <div className="row-actions">
+            {pageNum > 1 ? (
+              <Link className="btn" href={pageHref(pageNum - 1)}>
                 Previous
               </Link>
-            )}
-            {pageNum < totalPages && (
-              <Link className="rounded-md border border-border px-3 py-1" href={`/company/certificates?${new URLSearchParams({ ...(query ? { q: query } : {}), ...(courseFilter ? { course: courseFilter } : {}), page: String(pageNum + 1) })}`}>
+            ) : null}
+            {pageNum < totalPages ? (
+              <Link className="btn" href={pageHref(pageNum + 1)}>
                 Next
               </Link>
-            )}
+            ) : null}
           </div>
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
   );
 }

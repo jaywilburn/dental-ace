@@ -29,6 +29,10 @@ vi.mock("@/lib/pdf/certificate", () => ({ renderCertificatePdf }));
 vi.mock("@/lib/storage", () => ({ uploadToStorage }));
 vi.mock("@/lib/protrack/cert-claim-token", () => ({ signCertClaimToken }));
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+// Many tests submit from the same IP + token; the limiter is not under test here.
+vi.mock("@/lib/rate-limit", () => ({ rateLimit: () => ({ ok: true }) }));
+const notifyAttendeeLockedOut = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/attend/lockout-notify", () => ({ notifyAttendeeLockedOut }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({ get: () => "127.0.0.1" })),
 }));
@@ -94,6 +98,7 @@ function mockCourse() {
   prismaMock.accreditedCourse.findUnique.mockResolvedValue({
     id: "course-1",
     companyId: "company-1",
+    company: { name: "Bright Smile CE" },
     courseIdNumber: "ACE-1001",
     expiresAt: new Date(Date.now() + 864e5),
     quizQuestions: QUESTIONS,
@@ -132,6 +137,11 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     expect(arg.attachments).toHaveLength(1);
     expect(arg.attachments[0].content).toEqual(Buffer.from("PDF-BYTES"));
     expect(arg.attachments[0].filename).toBe("ACE-1001-certificate.pdf");
+  });
+
+  it("prints the provider company on the certificate", async () => {
+    await submitAttendance(buildInput());
+    expect(renderCertificatePdf.mock.calls[0][0].companyName).toBe("Bright Smile CE");
   });
 
   it("renders the certificate PDF with the attendee's chosen course format", async () => {
@@ -190,6 +200,24 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     }
   });
 
+  it("rejects a .con email with a did-you-mean on the email field, redacted in the log", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await submitAttendance(buildInput({ attendeeEmail: "typo.person@gmail.con" }));
+
+      expect(result.status).toBe("invalid");
+      if (result.status !== "invalid") return;
+      expect(result.fieldErrors.attendeeEmail).toEqual([
+        "Check your email address. Did you mean typo.person@gmail.com?",
+      ]);
+      // The suggestion carries the attendee's address; the log must not.
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("typo.person");
+      expect(prismaMock.accreditedCourse.findUnique).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("rejects an attendance-code answer on the single-course flow without touching the DB", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
@@ -217,6 +245,26 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     expect(renderCertificatePdf.mock.calls[0][0].deliveryMethod).toBe("Online (self-study)");
   });
 
+  it("reports retakes left and does not notify AADB before the final attempt", async () => {
+    prismaMock.issuedCertificate.findMany.mockResolvedValueOnce([{ passed: false }]);
+    const result = await submitAttendance(buildInput({ answers: FAILING_ANSWERS }));
+    expect(result).toMatchObject({ status: "failed", canRetake: true, retakesLeft: 1 });
+    expect(notifyAttendeeLockedOut).not.toHaveBeenCalled();
+  });
+
+  it("notifies AADB when the third attempt fails and locks the attendee out", async () => {
+    prismaMock.issuedCertificate.findMany.mockResolvedValueOnce([{ passed: false }, { passed: false }]);
+    const result = await submitAttendance(buildInput({ answers: FAILING_ANSWERS }));
+    expect(result).toMatchObject({ status: "failed", canRetake: false, retakesLeft: 0 });
+    expect(notifyAttendeeLockedOut).toHaveBeenCalledTimes(1);
+    expect(notifyAttendeeLockedOut.mock.calls[0][0]).toMatchObject({ kind: "course" });
+  });
+
+  it("counts prior attempts without the failed rows an admin reset", async () => {
+    await submitAttendance(buildInput({ answers: FAILING_ANSWERS }));
+    expect(prismaMock.issuedCertificate.findMany.mock.calls[0][0].where).toMatchObject({ attemptResetAt: null });
+  });
+
   it("stores completedAt at noon UTC of the entered date", async () => {
     const input = buildInput({
       answers: FAILING_ANSWERS,
@@ -228,5 +276,41 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     expect(prismaMock.issuedCertificate.create.mock.calls[0][0].data.completedAt).toEqual(
       new Date(`${input.completionDate}T12:00:00Z`),
     );
+  });
+  it("treats a retired course exactly like an expired one: no row, no balance touch", async () => {
+    prismaMock.accreditedCourse.findUnique.mockResolvedValueOnce({
+      id: "course-1",
+      companyId: "company-1",
+      courseIdNumber: "ACE-LEG-00023",
+      expiresAt: new Date(Date.now() + 864e5),
+      retiredAt: new Date(),
+      quizQuestions: QUESTIONS,
+      application: { courseTitle: "Retired", ceHours: 7, courseType: null, deliveryMethod: null },
+    });
+    const result = await submitAttendance(buildInput({ token: "55555555-5555-5555-5555-555555555555" }));
+
+    expect(result).toEqual({ status: "course_inactive" });
+    expect(prismaMock.issuedCertificate.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.issuedCertificate.create).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("re-checks retirement under the company lock and issues nothing if it was retired mid-submit", async () => {
+    const tx = {
+      $executeRaw: vi.fn(),
+      issuedCertificate: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
+      accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      company: { findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance: 10 }), update: vi.fn() },
+    };
+    prismaMock.$transaction.mockImplementationOnce(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx));
+
+    const result = await submitAttendance(buildInput({ token: "66666666-6666-6666-6666-666666666666" }));
+
+    expect(result).toEqual({ status: "course_inactive" });
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.company.update).not.toHaveBeenCalled();
+    expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

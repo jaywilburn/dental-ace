@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   FIELD_RULES,
   validateUpload,
@@ -11,7 +12,8 @@ import {
   Client uploader for a single application attachment. Posts the file straight
   to /api/uploads/draft-attachment, which persists the fileRef into the draft's
   applicationData. Because the upload is saved server-side immediately, the
-  surrounding step form needs no hidden field — it just advances on Next.
+  surrounding step form needs no hidden field; it just advances on Next.
+  Styled as the shared dropzone (app/forms.css).
 */
 
 type Status = "idle" | "uploading" | "done" | "error";
@@ -30,6 +32,7 @@ export function FileUploadField({
   existingFilename?: string;
 }) {
   const rule = FIELD_RULES[field];
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>(existingFilename ? "done" : "idle");
   const [filename, setFilename] = useState<string | undefined>(existingFilename);
@@ -76,47 +79,67 @@ export function FileUploadField({
     }
   }
 
+  const browseLabel =
+    status === "uploading" ? "Uploading…" : filename ? "Replace file" : "Choose file";
+
   return (
-    <div>
-      <label className="mb-1.5 block text-[11px] font-semibold text-text-mid">
+    <Field>
+      <FieldLabel htmlFor={inputId} required={required}>
         {label}
-        {required ? <span className="ml-1 text-red-500">*</span> : null}
-        <span className="ml-2 text-[10px] font-normal text-text-muted">{rule.allowed}</span>
+      </FieldLabel>
+
+      {/* The dropzone look from app/forms.css (same data-slots as
+          components/ui/file-dropzone.tsx); the input sits inside the label so
+          keyboard focus highlights the strip. */}
+      <label
+        htmlFor={inputId}
+        data-slot="dropzone"
+        aria-invalid={status === "error" || undefined}
+        aria-disabled={status === "uploading" || undefined}
+      >
+        <span data-slot="dropzone-left">
+          <span data-slot="dropzone-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+          <span data-slot="dropzone-copy">
+            <span data-slot="dropzone-action">
+              {status === "done" && filename
+                ? `✓ ${filename}`
+                : status === "uploading"
+                  ? "Uploading…"
+                  : "No file selected"}
+            </span>
+            <span data-slot="dropzone-meta">{rule.allowed}</span>
+          </span>
+        </span>
+        <span data-slot="dropzone-browse" aria-hidden="true">
+          {browseLabel}
+        </span>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="file"
+          data-slot="dropzone-input"
+          accept={rule.accept}
+          onChange={handleChange}
+          disabled={status === "uploading"}
+          aria-invalid={status === "error" || undefined}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+        />
       </label>
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={status === "uploading"}
-          className="rounded-md border border-border bg-white px-3 py-1.5 text-[12px] font-semibold text-navy transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {status === "uploading"
-            ? "Uploading…"
-            : filename
-              ? "Replace file"
-              : "Choose file"}
-        </button>
-        {status === "done" && filename ? (
-          <span className="truncate text-[12px] text-emerald-700">✓ {filename}</span>
-        ) : status === "uploading" ? (
-          <span className="text-[12px] text-text-muted">Uploading…</span>
-        ) : (
-          <span className="text-[12px] text-text-muted">No file selected</span>
-        )}
-      </div>
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept={rule.accept}
-        onChange={handleChange}
-        className="hidden"
-      />
-
-      {error ? (
-        <p className="mt-1.5 text-[11px] text-red-600">{error}</p>
-      ) : null}
-    </div>
+      <FieldError id={`${inputId}-error`}>{error}</FieldError>
+    </Field>
   );
 }

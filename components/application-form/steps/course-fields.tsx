@@ -7,7 +7,7 @@ import {
 } from "@/components/application-form/form-controls";
 import { CountedTextarea } from "@/components/application-form/counted-fields";
 import { FieldError } from "@/components/application-form/field-errors";
-import { inputBase } from "@/components/application-form/form-styles";
+import { SelectField } from "@/components/ui/select-field";
 import {
   COURSE_FORMATS,
   DELIVERY_FORMATS,
@@ -91,18 +91,13 @@ export function CourseFields({
       </FormField>
       <FormField>
         <FormLabel required>Course Subject Matter</FormLabel>
-        <select
+        <SelectField
           id="subjectMatter"
           name="subjectMatter"
           defaultValue={pickOption(draft.subjectMatter, CATEGORIES, CATEGORIES[0])}
-          className={inputBase}
-        >
-          {CATEGORIES.map((opt) => (
-            <option key={opt} value={opt}>
-              {CATEGORY_LABELS[opt] ?? opt}
-            </option>
-          ))}
-        </select>
+          aria-invalid={errors.subjectMatter ? true : undefined}
+          options={CATEGORIES.map((opt) => ({ value: opt, label: CATEGORY_LABELS[opt] ?? opt }))}
+        />
         <FieldError messages={errors.subjectMatter} />
       </FormField>
       <FormField>

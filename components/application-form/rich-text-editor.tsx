@@ -90,14 +90,16 @@ export function RichTextEditor({
 
   return (
     <div
+      // Same frame as a Textarea (app/forms.css): border, radius, navy focus
+      // ring, and the red invalid state.
       className={cn(
-        "rounded-md border bg-white focus-within:ring-2",
+        "overflow-hidden rounded-[var(--f-radius)] border transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
         invalid || overPlain
-          ? "border-red-400 focus-within:border-red-500 focus-within:ring-red-300/40"
-          : "border-border focus-within:border-ace focus-within:ring-ace/30",
+          ? "border-[var(--f-error-border)] bg-[var(--f-error-bg)] focus-within:border-[var(--f-error)] focus-within:shadow-[0_0_0_2px_rgba(224,60,49,0.12)]"
+          : "border-[var(--f-border)] bg-[var(--f-white)] hover:border-[var(--f-border-strong)] focus-within:border-[var(--f-navy)] focus-within:shadow-[0_0_0_2px_rgba(11,26,46,0.09)]",
       )}
     >
-      <div className="flex flex-wrap gap-1 border-b border-border bg-surface p-1.5">
+      <div className="flex flex-wrap gap-1 border-b border-[var(--f-rule)] bg-[var(--f-surface)] p-1.5">
         {COMMANDS.map((c) => (
           <button
             key={c.cmd}
@@ -109,7 +111,7 @@ export function RichTextEditor({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => exec(c.cmd)}
             className={cn(
-              "min-h-10 min-w-10 rounded px-2.5 text-[13px] text-navy transition-colors hover:bg-white",
+              "min-h-10 min-w-10 rounded-[var(--f-radius)] px-2.5 text-[13px] text-[var(--f-navy)] transition-colors hover:bg-[var(--f-white)]",
               c.className,
             )}
           >
@@ -121,7 +123,7 @@ export function RichTextEditor({
         {isEmpty && placeholder ? (
           <p
             aria-hidden
-            className="pointer-events-none absolute left-3 top-3 text-[14px] text-text-muted"
+            className="pointer-events-none absolute left-3 top-3 text-[14px] text-[var(--f-placeholder)]"
           >
             {placeholder}
           </p>
@@ -145,28 +147,28 @@ export function RichTextEditor({
             document.execCommand("insertText", false, text);
             sync();
           }}
-          className="min-h-40 px-3 py-3 text-[16px] leading-relaxed text-navy outline-none [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
+          className="min-h-40 px-3 py-3 text-[16px] leading-relaxed text-[var(--f-ink)] outline-none [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc"
           dangerouslySetInnerHTML={{ __html: defaultHtml }}
         />
       </div>
       <div
         id={`${name}-count`}
         aria-live="polite"
-        className="border-t border-border px-3 py-1.5 text-right text-[10px] tabular-nums"
+        className="border-t border-[var(--f-rule)] px-3 py-1.5 text-right font-[family-name:var(--f-mono)] text-[11.5px] tabular-nums"
       >
         <span
           className={
             overPlain
-              ? "text-red-600"
+              ? "text-[var(--f-error)]"
               : nearPlain
-                ? "text-orange-600"
-                : "text-text-muted"
+                ? "text-[var(--f-gold)]"
+                : "text-[var(--f-hint)]"
           }
         >
           {plainLength.toLocaleString()} / {maxPlainLength.toLocaleString()} characters
         </span>
         {heavyMarkup ? (
-          <span className="ml-2 block text-orange-600">
+          <span className="ml-2 block font-[family-name:var(--f-sans)] text-[var(--f-gold)]">
             Formatting is using a lot of space. Paste as plain text to keep the
             bio under the limit.
           </span>

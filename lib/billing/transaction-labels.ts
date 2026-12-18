@@ -48,8 +48,11 @@ export function txnUnit(type: string): string {
  * Negative quantities only ever come from an admin adjustment.
  */
 export function txnQuantityText(type: string, quantity: number): string {
-  const unit = txnUnit(type);
   const n = Math.abs(quantity);
+  // A legacy ADMIN_OVERRIDE never recorded which balance it moved, so there is
+  // no honest noun for it: "250 adjustments" read as 250 separate events.
+  if (type === "ADMIN_OVERRIDE") return quantity < 0 ? `${n} removed` : `${n} added`;
+  const unit = txnUnit(type);
   const noun = `${unit}${n === 1 ? "" : "s"}`;
   return quantity < 0 ? `${n} ${noun} removed` : `${n} ${noun}`;
 }

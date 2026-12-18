@@ -2,9 +2,10 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { FormLabel, FormTextarea } from "@/components/application-form/form-controls";
-import { FieldError } from "@/components/application-form/field-errors";
-import { inputBase, inputInvalid } from "@/components/application-form/form-styles";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldRow, FieldSet } from "@/components/ui/field";
+import { CheckboxRow, Input, Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 import {
   SURVEY_FORM_KEY,
   SURVEY_MAX_QUESTIONS,
@@ -26,7 +27,6 @@ import {
   type CopiedSurveyQuestion,
   type SurveyCopySource,
 } from "@/lib/events/survey-copy";
-import { cn } from "@/lib/utils";
 
 /*
   Shared editor for an event's attendee survey, mounted on the company event
@@ -49,6 +49,11 @@ import { cn } from "@/lib/utils";
   "Copy questions from another event" (copySources, same company only, loaded
   by the page) appends that event's questions as new unsaved drafts. It is all
   or nothing against SURVEY_MAX_QUESTIONS, and nothing persists until Save.
+
+  Controls use components/ui (the Juice form design, app/forms.css); the card
+  and list chrome around them uses the console classes (app/portal-ui.css,
+  scoped .pui), since both pages that mount it render inside the console shell,
+  in a .panel. A rejected control turns red from its aria-invalid.
 */
 
 type Draft = {
@@ -279,39 +284,37 @@ export function SurveyEditor({
     <form
       action={formAction}
       onSubmit={() => setSubmittedKeys(drafts.map((d) => d.key))}
-      className="space-y-4"
+      style={{ display: "flex", flexDirection: "column", gap: 16 }}
       noValidate
     >
       <input type="hidden" name="eventId" value={eventId} />
       <input type="hidden" name="questions" value={JSON.stringify(drafts.map(toPayload))} />
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="panel-heading-row" style={{ marginBottom: 0 }}>
         <h2
           id="survey-editor-heading"
           ref={headingRef}
           tabIndex={-1}
-          className="text-balance text-[13px] font-semibold text-navy outline-none"
+          className="panel-heading"
+          style={{ marginBottom: 0, outline: "none" }}
         >
           Survey questions
         </h2>
-        <p className="text-[11px] text-text-muted tabular-nums">
+        <p className="panel-note tabular-nums">
           {drafts.length} of {SURVEY_MAX_QUESTIONS} questions
         </p>
       </div>
 
       {errorCount > 0 ? (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700"
-        >
-          <p className="font-semibold">
+        <div role="alert" className="banner banner-error" style={{ marginBottom: 0 }}>
+          <p style={{ fontWeight: 600 }}>
             The survey could not be saved.
             {errorCount > errors.form.length
               ? " Fix the questions marked below, then save again."
               : null}
           </p>
           {errors.form.length > 0 ? (
-            <ul className="mt-1.5 space-y-1">
+            <ul style={{ marginTop: 6, paddingLeft: 18, listStyle: "disc" }}>
               {errors.form.map((m) => (
                 <li key={m}>{m}</li>
               ))}
@@ -323,74 +326,67 @@ export function SurveyEditor({
       {/* Locked while a save is in flight: the save adopts the server's list
           when it returns, so anything typed meanwhile would be discarded. The
           posted JSON is captured at submit, before this disables. */}
-      <fieldset disabled={pending} aria-busy={pending} className="min-w-0 space-y-3 disabled:opacity-60">
+      <fieldset
+        disabled={pending}
+        aria-busy={pending}
+        style={{ minWidth: 0, opacity: pending ? 0.6 : undefined }}
+      >
         {copySources.length > 0 ? (
-          <div className="rounded-lg border border-border bg-surface p-3">
-            <FormLabel htmlFor="survey-copy-source">
-              Copy questions from another event
-            </FormLabel>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {/* No name: the choice is client state, never posted with the survey. */}
-              <select
-                id="survey-copy-source"
-                value={copySource?.eventId ?? ""}
-                onChange={(e) => {
-                  setCopyFrom(e.target.value);
-                  setCopyNotice(null);
-                }}
-                aria-invalid={copyNotice && !copyNotice.ok ? true : undefined}
-                aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
-                className={cn(
-                  inputBase,
-                  "min-w-0 bg-white sm:flex-1",
-                  copyNotice && !copyNotice.ok && inputInvalid,
-                )}
+          <div className="inset" style={{ marginTop: 0, marginBottom: 12 }}>
+            <Field>
+              <FieldLabel htmlFor="survey-copy-source">Copy questions from another event</FieldLabel>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                  {/* No name: the choice is client state, never posted with the survey. */}
+                  <SelectField
+                    id="survey-copy-source"
+                    value={copySource?.eventId ?? ""}
+                    onValueChange={(value) => {
+                      setCopyFrom(value);
+                      setCopyNotice(null);
+                    }}
+                    options={copySources.map((s) => ({
+                      value: s.eventId,
+                      label: `${s.label} (${plural(s.questions.length, "question", "questions")})`,
+                    }))}
+                    aria-invalid={copyNotice && !copyNotice.ok ? true : undefined}
+                    aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={copyQuestions}
+                  aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
+                >
+                  Add questions
+                </Button>
+              </div>
+              {/* Always mounted so screen readers announce the result. */}
+              <p
+                id="survey-copy-notice"
+                role="status"
+                aria-live="polite"
+                className="field-hint"
+                style={copyNotice && !copyNotice.ok ? { color: "var(--crit-text)" } : undefined}
               >
-                {copySources.map((s) => (
-                  <option key={s.eventId} value={s.eventId}>
-                    {s.label} ({plural(s.questions.length, "question", "questions")})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={copyQuestions}
-                aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
-                className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-md border border-border bg-white px-4 text-[12px] font-semibold text-navy hover:bg-surface"
-              >
-                Add questions
-              </button>
-            </div>
-            {/* Always mounted so screen readers announce the result. */}
-            <p
-              id="survey-copy-notice"
-              role="status"
-              aria-live="polite"
-              className={cn(
-                "text-pretty text-[11px] tabular-nums empty:hidden",
-                copyNotice?.ok ? "mt-1.5 text-text-mid" : "mt-1 text-red-600",
-              )}
-            >
-              {copyNotice?.text}
-            </p>
+                {copyNotice?.text}
+              </p>
+            </Field>
           </div>
         ) : null}
 
         {drafts.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border bg-surface px-4 py-8 text-center">
-            <p className="text-pretty text-[12px] text-text-muted">
+          <div
+            className="inset"
+            style={{ marginTop: 0, alignItems: "center", textAlign: "center", borderStyle: "dashed", padding: "28px 16px" }}
+          >
+            <p className="field-hint">
               This event has no survey yet, so attendees go straight from the quiz to their certificate.
             </p>
-            <button
-              type="button"
-              onClick={addQuestion}
-              className="mt-3 inline-flex min-h-9 items-center rounded-md bg-navy px-4 text-[12px] font-semibold text-white hover:bg-navy/90"
-            >
-              Add first question
-            </button>
+            <Button onClick={addQuestion}>Add first question</Button>
           </div>
         ) : (
-          <ol className="space-y-3">
+          <ol style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>
             {drafts.map((d, i) => (
               <QuestionCard
                 key={d.key}
@@ -407,21 +403,16 @@ export function SurveyEditor({
         )}
       </fieldset>
 
-      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <FormActions align="between">
         {drafts.length > 0 ? (
-          <button
-            type="button"
-            onClick={addQuestion}
-            disabled={atMax || pending}
-            className="inline-flex min-h-9 items-center justify-center rounded-md border border-border bg-white px-4 text-[12px] font-semibold text-navy hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
-          >
+          <Button variant="secondary" onClick={addQuestion} disabled={atMax || pending}>
             {atMax ? `Limit of ${SURVEY_MAX_QUESTIONS} questions reached` : "+ Add question"}
-          </button>
+          </Button>
         ) : (
           <span />
         )}
-        <div className="flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center">
-          <p role="status" aria-live="polite" className="text-[11px] text-text-muted">
+        <div className="row-actions">
+          <p role="status" aria-live="polite" className="field-hint">
             {pending
               ? "Saving..."
               : dirty
@@ -431,16 +422,12 @@ export function SurveyEditor({
                   : null}
           </p>
           {drafts.length > 0 || dirty ? (
-            <button
-              type="submit"
-              disabled={pending}
-              className="inline-flex min-h-9 items-center justify-center rounded-md bg-navy px-5 text-[13px] font-semibold text-white hover:bg-navy/90 disabled:cursor-wait disabled:opacity-70"
-            >
+            <Button type="submit" disabled={pending}>
               {pending ? "Saving..." : "Save survey"}
-            </button>
+            </Button>
           ) : null}
         </div>
-      </div>
+      </FormActions>
 
       <ConfirmDialog
         open={deleteTarget !== null}
@@ -453,7 +440,7 @@ export function SurveyEditor({
                 : "This question will be removed from the survey when you save."}
             </p>
             {deleteTarget?.id ? (
-              <p className="mt-2">Answers already collected stay in the responses download.</p>
+              <p style={{ marginTop: 8 }}>Answers already collected stay in the responses download.</p>
             ) : null}
           </>
         }
@@ -492,63 +479,45 @@ function QuestionCard({
 
   const errId = (field: string) => `${d.key}-${field.replace(/\./g, "-")}-error`;
   const describe = (field: string) => (errors[field]?.length ? errId(field) : undefined);
-  const fieldError = (field: string) =>
-    errors[field]?.length ? (
-      <div id={errId(field)}>
-        <FieldError messages={errors[field]} />
-      </div>
-    ) : null;
-
-  const smallButton =
-    "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-border bg-white px-2 text-[12px] font-semibold text-navy hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40";
+  const fieldError = (field: string) => <FieldError id={errId(field)} errors={errors[field]} />;
 
   return (
-    <li
-      className={cn(
-        "rounded-lg border bg-white p-4",
-        Object.keys(errors).length > 0 ? "border-red-300" : "border-border",
-      )}
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <h3 className="text-[12px] font-semibold text-navy tabular-nums">Question {n}</h3>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
+    <li className="inset" style={{ marginTop: 0, gap: 14 }}>
+      <div className="row-main" style={{ paddingBottom: 10, borderBottom: "1px solid var(--border)" }}>
+        <h3 className="row-title tabular-nums">Question {n}</h3>
+        <div className="row-actions" style={{ gap: 6 }}>
+          <Button
+            variant="secondary"
+            size="sm"
             id={`${d.key}-move-up`}
             onClick={() => onMove(-1)}
             disabled={index === 0}
             aria-label={`Move question ${n} up`}
-            className={smallButton}
           >
             <span aria-hidden>↑</span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             id={`${d.key}-move-down`}
             onClick={() => onMove(1)}
             disabled={index === total - 1}
             aria-label={`Move question ${n} down`}
-            className={smallButton}
           >
             <span aria-hidden>↓</span>
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Delete question ${n}`}
-            className={cn(smallButton, "text-red-700")}
-          >
+          </Button>
+          <Button variant="critical" size="sm" onClick={onDelete} aria-label={`Delete question ${n}`}>
             Delete
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <FormLabel htmlFor={promptId} required>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <Field>
+          <FieldLabel htmlFor={promptId} required>
             Question text
-          </FormLabel>
-          <FormTextarea
+          </FieldLabel>
+          <Textarea
             id={promptId}
             value={d.prompt}
             maxLength={SURVEY_PROMPT_MAX}
@@ -557,24 +526,24 @@ function QuestionCard({
               const prompt = e.target.value;
               onEdit("prompt", (x) => ({ ...x, prompt }));
             }}
+            aria-required="true"
             aria-invalid={errors.prompt?.length ? true : undefined}
             aria-describedby={describe("prompt")}
-            className={cn("min-h-[64px]", errors.prompt?.length && inputInvalid)}
           />
-          <p className="mt-1 text-right text-[10px] text-text-muted tabular-nums">
+          <FieldDescription className="tabular-nums" style={{ textAlign: "right" }}>
             {d.prompt.length} / {SURVEY_PROMPT_MAX}
-          </p>
+          </FieldDescription>
           {fieldError("prompt")}
-        </div>
+        </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-          <div>
-            <FormLabel htmlFor={typeId}>Answer type</FormLabel>
-            <select
+        <FieldRow style={{ alignItems: "start" }}>
+          <Field>
+            <FieldLabel htmlFor={typeId}>Answer type</FieldLabel>
+            <SelectField
               id={typeId}
               value={d.type}
-              onChange={(e) => {
-                const type = e.target.value as SurveyQuestionType;
+              onValueChange={(v) => {
+                const type = v as SurveyQuestionType;
                 onEdit("type", (x) => ({
                   ...x,
                   type,
@@ -587,45 +556,32 @@ function QuestionCard({
               }}
               aria-invalid={errors.type?.length ? true : undefined}
               aria-describedby={describe("type")}
-              className={cn(inputBase, "bg-white", errors.type?.length && inputInvalid)}
-            >
-              {SURVEY_QUESTION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {SURVEY_TYPE_LABEL[t]}
-                </option>
-              ))}
-            </select>
+              options={SURVEY_QUESTION_TYPES.map((t) => ({ value: t, label: SURVEY_TYPE_LABEL[t] }))}
+            />
             {fieldError("type")}
             {typeChanged ? (
-              <p className="mt-1 text-pretty text-[11px] text-text-muted">
+              <FieldDescription>
                 Changing the type saves this as a new question. Answers already collected stay in the
                 download under the old question.
-              </p>
+              </FieldDescription>
             ) : null}
-          </div>
+          </Field>
 
-          <div className="sm:pt-6">
-            <label htmlFor={requiredId} className="flex items-start gap-2 text-[12px] text-navy">
-              <input
-                id={requiredId}
-                type="checkbox"
-                checked={d.required}
-                onChange={(e) => {
-                  const required = e.target.checked;
-                  onEdit("required", (x) => ({ ...x, required }));
-                }}
-                className="mt-0.5 h-4 w-4 accent-navy"
-              />
-              <span>
-                <span className="font-semibold">Required</span>
-                <span className="block text-pretty text-[11px] text-text-muted">
-                  Attendees must answer before they can continue.
-                </span>
-              </span>
-            </label>
+          <Field style={{ paddingTop: 22 }}>
+            <CheckboxRow
+              id={requiredId}
+              checked={d.required}
+              onChange={(e) => {
+                const required = e.target.checked;
+                onEdit("required", (x) => ({ ...x, required }));
+              }}
+              description="Attendees must answer before they can continue."
+            >
+              Required
+            </CheckboxRow>
             {fieldError("required")}
-          </div>
-        </div>
+          </Field>
+        </FieldRow>
 
         {choice ? (
           <OptionsEditor draft={d} n={n} errors={errors} onEdit={onEdit} />
@@ -651,14 +607,14 @@ function OptionsEditor({
   const listErrors = errors.options;
 
   return (
-    <fieldset aria-describedby={listErrors?.length ? `${d.key}-options-error` : undefined}>
-      <legend className="mb-1.5 text-[11px] font-semibold text-text-mid">
+    <FieldSet aria-describedby={listErrors?.length ? `${d.key}-options-error` : undefined}>
+      <FieldLegend>
         Options
-        <span className="ml-2 text-[10px] font-normal text-text-muted tabular-nums">
+        <span className="field-hint tabular-nums" style={{ marginLeft: 8, fontWeight: 400, fontSize: 11 }}>
           {SURVEY_OPTIONS_MIN} to {SURVEY_OPTIONS_MAX}
         </span>
-      </legend>
-      <ul className="space-y-2">
+      </FieldLegend>
+      <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
         {d.options.map((opt, k) => {
           const field = `options.${k}`;
           const msgs = errors[field];
@@ -666,11 +622,15 @@ function OptionsEditor({
           const errorId = `${d.key}-options-${k}-error`;
           return (
             <li key={k}>
-              <div className="flex items-center gap-2">
-                <span aria-hidden className="w-5 shrink-0 text-right text-[11px] text-text-muted tabular-nums">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span
+                  aria-hidden
+                  className="field-hint tabular-nums"
+                  style={{ width: 20, flexShrink: 0, textAlign: "right", fontSize: 11 }}
+                >
                   {k + 1}.
                 </span>
-                <input
+                <Input
                   id={inputId}
                   type="text"
                   value={opt}
@@ -685,10 +645,10 @@ function OptionsEditor({
                       options: x.options.map((o, idx) => (idx === k ? value : o)),
                     }));
                   }}
-                  className={cn(inputBase, msgs?.length && inputInvalid)}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() =>
                     onEdit("options", (x) => ({
                       ...x,
@@ -697,33 +657,27 @@ function OptionsEditor({
                   }
                   disabled={atMin}
                   aria-label={`Remove option ${k + 1} from question ${n}`}
-                  className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-md border border-border bg-white text-[14px] text-text-mid hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+                  style={{ flexShrink: 0 }}
                 >
                   <span aria-hidden>×</span>
-                </button>
+                </Button>
               </div>
-              {msgs?.length ? (
-                <div id={errorId} className="pl-7">
-                  <FieldError messages={msgs} />
-                </div>
-              ) : null}
+              <FieldError id={errorId} errors={msgs} style={{ paddingLeft: 28 }} />
             </li>
           );
         })}
       </ul>
-      {listErrors?.length ? (
-        <div id={`${d.key}-options-error`}>
-          <FieldError messages={listErrors} />
-        </div>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => onEdit("options", (x) => ({ ...x, options: [...x.options, ""] }))}
-        disabled={atMax}
-        className="mt-2 inline-flex min-h-8 items-center rounded-md border border-border bg-white px-3 text-[12px] font-semibold text-navy hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {atMax ? `Limit of ${SURVEY_OPTIONS_MAX} options reached` : "+ Add option"}
-      </button>
-    </fieldset>
+      <FieldError id={`${d.key}-options-error`} errors={listErrors} />
+      <div style={{ marginTop: 8 }}>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => onEdit("options", (x) => ({ ...x, options: [...x.options, ""] }))}
+          disabled={atMax}
+        >
+          {atMax ? `Limit of ${SURVEY_OPTIONS_MAX} options reached` : "+ Add option"}
+        </Button>
+      </div>
+    </FieldSet>
   );
 }

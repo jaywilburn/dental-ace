@@ -14,7 +14,34 @@ export type NavItem = {
   // External/static assets (e.g. a downloadable PDF) open in a new tab via a
   // plain anchor instead of client-side <Link> navigation.
   external?: boolean;
+  /** Which count the console shell shows as a badge beside this item. */
+  badgeKey?: NavBadgeKey;
+  /**
+   * Let a portal's first item also claim the pages below it. The first item
+   * normally matches only its own URL so an unlisted page does not light up the
+   * dashboard; the review queue opts in because /reviewer/{id} and
+   * /reviewer/events/{id} are its detail pages.
+   */
+  matchChildren?: boolean;
+  /**
+   * Other path prefixes this item owns, for detail pages that live outside its
+   * own URL: /admin/courses/{id}/quiz belongs to Companies, and
+   * /company/applications/{id} to My Courses. The longest matching prefix wins,
+   * so /company/applications/new still lights up New Application.
+   */
+  alsoOwns?: string[];
 };
+
+/** Counts the console shell can show beside a nav item (loadNavCounts / loadBoardNavCounts). */
+export type NavBadgeKey =
+  | "lockedAttendees"
+  | "accessRequests"
+  | "blockedLinks"
+  | "newLeads"
+  | "openDeficiencies"
+  | "noticesToSend"
+  | "reviewWaiting";
+export type NavCounts = Partial<Record<NavBadgeKey, number>>;
 
 export type NavSection = {
   label?: string;
@@ -22,61 +49,87 @@ export type NavSection = {
 };
 
 export const portalNav: Record<PortalArea, NavSection[]> = {
+  // DentalACE provider and reviewer areas: console shell, gold admin look
+  // (components/console/console-shell.tsx, products "company" / "reviewer").
+  // Every group is labeled and every label is Title Case and short enough to fit
+  // on one line, matching the admin sidebar. The worksheet PDF sits in its own
+  // Resources group so the one link that leaves the app is set apart.
   company: [
     {
-      label: "My Account",
+      label: "Accreditation",
       items: [
-        { label: "Dashboard", href: "/company", icon: "📊" },
-        { label: "New Application", href: "/company/applications/new", icon: "📝" },
-        {
-          label: "Downloadable Application Worksheet",
-          href: "/application-overview.pdf",
-          icon: "📄",
-          external: true,
-        },
-        { label: "My Courses", href: "/company/courses", icon: "🎓" },
-        { label: "Certificate Log", href: "/company/certificates", icon: "📜" },
-        { label: "Events", href: "/company/events", icon: "⭐" },
+        { label: "Dashboard", href: "/company", icon: "" },
+        { label: "New Application", href: "/company/applications/new", icon: "" },
+        { label: "My Courses", href: "/company/courses", icon: "", alsoOwns: ["/company/applications"] },
+        { label: "Events", href: "/company/events", icon: "" },
+        { label: "Certificate Log", href: "/company/certificates", icon: "" },
       ],
     },
     {
       label: "Billing",
       items: [
-        { label: "Buy App Credits", href: "/company/buy/credits", icon: "🪙" },
-        { label: "Buy Cert Bundles", href: "/company/buy/certs", icon: "🛒" },
-        { label: "Billing History", href: "/company/billing", icon: "💳" },
+        { label: "Buy Credits", href: "/company/buy/credits", icon: "" },
+        { label: "Buy Certificates", href: "/company/buy/certs", icon: "" },
+        { label: "Billing History", href: "/company/billing", icon: "" },
+      ],
+    },
+    {
+      label: "Resources",
+      items: [
+        {
+          label: "Application Worksheet",
+          href: "/application-overview.pdf",
+          icon: "",
+          external: true,
+        },
       ],
     },
   ],
   reviewer: [
     {
+      label: "Accreditation",
       items: [
-        { label: "Review Queue", href: "/reviewer", icon: "📋" },
-        { label: "Approved", href: "/reviewer/approved", icon: "✅" },
-        { label: "Rejected", href: "/reviewer/rejected", icon: "❌" },
+        { label: "Review Queue", href: "/reviewer", icon: "", badgeKey: "reviewWaiting", matchChildren: true },
+        { label: "Approved", href: "/reviewer/approved", icon: "" },
+        { label: "Rejected", href: "/reviewer/rejected", icon: "" },
       ],
     },
   ],
+  // Admin. Rendered by components/console/console-shell.tsx;
+  // icons are unused there. badgeKey names a count from loadNavCounts
+  // (lib/admin/attention.ts) shown beside the item when it is above zero.
   admin: [
     {
-      label: "Operations",
+      label: "Today",
+      items: [{ label: "Dashboard", href: "/admin", icon: "📊" }],
+    },
+    {
+      label: "Support",
       items: [
-        { label: "Dashboard", href: "/admin", icon: "📊" },
-        { label: "Companies", href: "/admin/companies", icon: "🏢" },
         { label: "Users", href: "/admin/users", icon: "👥" },
+        { label: "Certificates", href: "/admin/certificates", icon: "📜" },
+        { label: "Locked Attendees", href: "/admin/attempts", icon: "🔁", badgeKey: "lockedAttendees" },
+      ],
+    },
+    {
+      label: "Providers",
+      items: [
+        { label: "Companies", href: "/admin/companies", icon: "🏢", badgeKey: "blockedLinks", alsoOwns: ["/admin/courses"] },
+        { label: "ProTrack Pro", href: "/admin/protrack-pro", icon: "💳" },
       ],
     },
     {
       label: "Governance",
       items: [
-        { label: "Access Requests", href: "/admin/access-requests", icon: "🔑" },
-        { label: "Leads", href: "/admin/leads", icon: "📨" },
+        { label: "Access Requests", href: "/admin/access-requests", icon: "🔑", badgeKey: "accessRequests" },
+        { label: "Leads", href: "/admin/leads", icon: "📨", badgeKey: "newLeads" },
         { label: "Audit Log", href: "/admin/audit", icon: "🧾" },
         { label: "Settings", href: "/admin/settings", icon: "⚙️" },
       ],
     },
   ],
-  // Verify (Phase 3 — state-board portal). Marketing/branding says "Verify"; the
+  // Verify (Phase 3, state-board portal), rendered by the console shell like
+  // admin. Marketing/branding says "Verify"; the
   // URL segment is /board to match the role-named convention of the other
   // portals (/admin, /reviewer, /company).
   board: [
@@ -92,8 +145,8 @@ export const portalNav: Record<PortalArea, NavSection[]> = {
     {
       label: "Compliance",
       items: [
-        { label: "Deficiencies", href: "/board/deficiencies", icon: "⚠️" },
-        { label: "Notices", href: "/board/notices", icon: "✉️" },
+        { label: "Deficiencies", href: "/board/deficiencies", icon: "⚠️", badgeKey: "openDeficiencies" },
+        { label: "Notices", href: "/board/notices", icon: "✉️", badgeKey: "noticesToSend" },
       ],
     },
     {

@@ -1,4 +1,6 @@
 import { FORM_LEVEL_KEY, type FieldErrors } from "@/lib/forms/field-errors";
+import { MAX_PRESENTERS } from "@/lib/forms/application/schemas";
+import { FieldError as UiFieldError } from "@/components/ui/field";
 
 /*
   Field-level error display for the course-application and event wizards.
@@ -58,14 +60,21 @@ export const APPLICATION_FIELD_LABELS: Record<string, string> = {
   educationPart4: "Education 4",
   creatorExperience: "Creator experience",
 
-  // Presenters (Phase 1 ships one primary presenter)
+  // Presenters (card 1 is the Primary Presenter, then Presenter 2..8)
   presenters: "Presenters",
-  presenter_0_name: "Presenter name",
-  presenter_0_role: "Presenter role",
-  presenter_0_commercialDisclosure: "Commercial disclosure",
-  presenter_0_experience: "Presenter experience",
-  presenter_0_training: "Presenter training",
-  presenter_0_bio: "Presenter bio",
+  ...Object.fromEntries(
+    Array.from({ length: MAX_PRESENTERS }, (_, i) => i).flatMap((i) => {
+      const who = i === 0 ? "Primary presenter" : `Presenter ${i + 1}`;
+      return [
+        [`presenter_${i}_name`, `${who} name`],
+        [`presenter_${i}_role`, `${who} role`],
+        [`presenter_${i}_commercialDisclosure`, `${who} commercial disclosure`],
+        [`presenter_${i}_experience`, `${who} experience`],
+        [`presenter_${i}_training`, `${who} training`],
+        [`presenter_${i}_bio`, `${who} bio`],
+      ];
+    }),
+  ),
 
   // Single MC question (per-session steps)
   question: "Question",
@@ -120,7 +129,7 @@ export function StepErrors({
     return (
       <div
         role="alert"
-        className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700"
+        className="mb-5 rounded-[4px] border border-[var(--f-error-border)] bg-[var(--f-error-bg)] px-4 py-3 text-[13px] text-[var(--f-error)]"
       >
         <p className="font-semibold">This is not ready to submit yet.</p>
         <p>
@@ -135,7 +144,7 @@ export function StepErrors({
     return (
       <div
         role="alert"
-        className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700"
+        className="mb-5 rounded-[4px] border border-[var(--f-error-border)] bg-[var(--f-error-bg)] px-4 py-3 text-[13px] text-[var(--f-error)]"
       >
         <p className="font-semibold">That was too long to save.</p>
         <p>
@@ -148,10 +157,9 @@ export function StepErrors({
   return <ErrorSummary errors={errors} />;
 }
 
-/** Inline message under a single control. */
+/** Inline message under a single control (the shared design's FieldError). */
 export function FieldError({ messages }: { messages?: string[] }) {
-  if (!messages?.length) return null;
-  return <p className="mt-1 text-[11px] text-red-600">{messages.join(" ")}</p>;
+  return <UiFieldError errors={messages} />;
 }
 
 /**
@@ -167,7 +175,7 @@ export function ErrorSummary({ errors }: { errors: FieldErrors }) {
   return (
     <div
       role="alert"
-      className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-[12px] text-red-700"
+      className="mb-5 rounded-[4px] border border-[var(--f-error-border)] bg-[var(--f-error-bg)] px-4 py-3 text-[13px] text-[var(--f-error)]"
     >
       <p className="font-semibold">
         {entries.length === 1
@@ -193,7 +201,7 @@ export function ErrorSummary({ errors }: { errors: FieldErrors }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-[11px] text-red-600/90">
+      <p className="mt-2 text-[12px] text-[var(--f-hint)]">
         Everything you typed has been kept on this page.
       </p>
     </div>

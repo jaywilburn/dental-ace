@@ -1,0 +1,1031 @@
+/*
+  Form system for the whole app. Every value comes from the Juice "Add approved
+  course" design (approved by Jay 2026-12-16); do not restyle it by eye.
+
+  The React side is components/ui (Field, Input, Textarea, NativeSelect,
+  Choice, CheckboxRow, FileDropzone, Button, FormActions), which follows
+  shadcn's Field API. Each part carries a data-slot attribute and the styles
+  below key off those, so they work on every page (console, wizards, public
+  pages) without a wrapper class, and on plain server-rendered forms with no
+  client JavaScript.
+
+  Imported once from app/layout.tsx.
+*/
+
+:root {
+  --f-ink: #080B10;
+  --f-body: #333B47;
+  --f-muted: #5E6877;
+  --f-label: #4A5568;
+  --f-hint: #6E7785;
+  --f-placeholder: #97A3B5;
+
+  --f-border: #CDD9EE;
+  --f-border-strong: #A7BBD9;
+  --f-rule: #E4ECF7;
+
+  --f-white: #FFFFFF;
+  --f-surface: #F7F9FC;
+  --f-surface-hover: #F2F6FC;
+  --f-disabled: #F2F5FA;
+
+  --f-navy: #0B1A2E;
+  --f-navy-hover: #142844;
+  --f-gold: #C8971A;
+
+  --f-required: #8C4760;
+  --f-error: #E03C31;
+  --f-error-border: #E29A9A;
+  --f-error-bg: #FDF6F6;
+
+  /* Approve (the console's "ok" greens, kept for the reviewer decision) */
+  --f-ok: #1E6049;
+  --f-ok-bg: #E9F7F1;
+  --f-ok-border: #9AD4BC;
+
+  --f-radius: 4px;
+  --f-radius-choice: 3px;
+  --f-radius-check: 2px;
+
+  --f-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --f-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ---------- Layout ---------- */
+
+[data-slot="field-group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+[data-slot="field-row"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+[data-slot="field-row"][data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+[data-slot="field"] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-slot="field-set"] {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---------- Text ---------- */
+
+[data-slot="field-label"],
+[data-slot="field-legend"] {
+  font-family: var(--f-sans);
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  color: var(--f-label);
+  padding: 0;
+}
+
+[data-slot="field-required"] {
+  color: var(--f-required);
+  font-weight: 600;
+  margin-left: 2px;
+}
+
+[data-slot="field-description"] {
+  font-family: var(--f-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--f-hint);
+}
+
+[data-slot="field-error"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-family: var(--f-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--f-error);
+}
+
+[data-slot="field-error"] svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Counter sits at the right end of the label row, as in the design, when it
+   is a direct child of a Field; anywhere else it is a right-aligned line. */
+[data-slot="char-counter"] {
+  text-align: right;
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  line-height: 17.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--f-hint);
+}
+
+[data-slot="field"] > [data-slot="char-counter"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+[data-slot="char-counter"][data-state="near"] {
+  color: var(--f-gold);
+}
+
+[data-slot="char-counter"][data-state="full"] {
+  color: var(--f-error);
+}
+
+/* ---------- Text controls ---------- */
+
+[data-slot="input"],
+[data-slot="select"],
+[data-slot="textarea"] {
+  width: 100%;
+  font-family: var(--f-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--f-ink);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+[data-slot="input"],
+[data-slot="select"] {
+  height: 38px;
+}
+
+/* Compact field for dense rows (a reason box beside small buttons). */
+[data-slot="input"][data-size="sm"],
+[data-slot="select"][data-size="sm"] {
+  height: 32px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+
+[data-slot="input"][type="file"] {
+  height: auto;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+[data-slot="input"]::placeholder,
+[data-slot="textarea"]::placeholder {
+  color: var(--f-placeholder);
+}
+
+[data-slot="input"]:hover:not(:disabled),
+[data-slot="select"]:hover:not(:disabled),
+[data-slot="textarea"]:hover:not(:disabled) {
+  border-color: var(--f-border-strong);
+}
+
+[data-slot="input"]:focus:not(:disabled),
+[data-slot="select"]:focus:not(:disabled),
+[data-slot="textarea"]:focus:not(:disabled) {
+  border-color: var(--f-navy);
+  box-shadow: 0 0 0 2px rgba(11, 26, 46, 0.09);
+}
+
+[data-slot="input"][data-mono] {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+[data-slot="input"]:disabled,
+[data-slot="input"][readonly],
+[data-slot="select"]:disabled,
+[data-slot="textarea"]:disabled,
+[data-slot="textarea"][readonly] {
+  background-color: var(--f-disabled);
+  color: var(--f-muted);
+  border-color: var(--f-rule);
+}
+
+[data-slot="input"]:disabled,
+[data-slot="select"]:disabled,
+[data-slot="textarea"]:disabled {
+  cursor: not-allowed;
+}
+
+[data-slot="input"][aria-invalid="true"],
+[data-slot="select"][aria-invalid="true"],
+[data-slot="textarea"][aria-invalid="true"] {
+  border-color: var(--f-error-border);
+  background-color: var(--f-error-bg);
+  color: var(--f-ink);
+}
+
+[data-slot="input"][aria-invalid="true"]:focus,
+[data-slot="select"][aria-invalid="true"]:focus,
+[data-slot="textarea"][aria-invalid="true"]:focus {
+  border-color: var(--f-error);
+  box-shadow: 0 0 0 2px rgba(224, 60, 49, 0.12);
+}
+
+[data-slot="select-wrap"] {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+[data-slot="select"] {
+  appearance: none;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+[data-slot="select"][multiple] {
+  height: auto;
+  padding-right: 12px;
+}
+
+[data-slot="select-wrap"] > [data-slot="select-chevron"] {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--f-muted);
+  pointer-events: none;
+}
+
+[data-slot="textarea"] {
+  min-height: 104px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+/* ---------- Radio and checkbox controls ---------- */
+
+input[data-slot="radio"],
+input[data-slot="checkbox"] {
+  appearance: none;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  background-color: var(--f-white);
+  border: 1.5px solid var(--f-border-strong);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+input[data-slot="radio"] {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+}
+
+input[data-slot="radio"]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--f-navy);
+  transform: scale(0);
+  transition: transform 150ms ease;
+}
+
+input[data-slot="radio"]:checked {
+  border-color: var(--f-navy);
+}
+
+input[data-slot="radio"]:checked::after {
+  transform: scale(1);
+}
+
+input[data-slot="checkbox"] {
+  border-radius: var(--f-radius-check);
+}
+
+input[data-slot="checkbox"]:checked {
+  background-color: var(--f-navy);
+  border-color: var(--f-navy);
+}
+
+input[data-slot="checkbox"]:checked::after {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border-left: 1.75px solid var(--f-white);
+  border-bottom: 1.75px solid var(--f-white);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+input[data-slot="radio"]:focus-visible,
+input[data-slot="checkbox"]:focus-visible {
+  outline: 2px solid var(--f-navy);
+  outline-offset: 2px;
+}
+
+input[data-slot="radio"]:disabled,
+input[data-slot="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Option boxes (a radio or checkbox group laid out as a grid). */
+[data-slot="choice-grid"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+[data-slot="choice-grid"][data-columns="1"] {
+  grid-template-columns: 1fr;
+}
+
+[data-slot="choice-grid"][data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+[data-slot="choice"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background-color: var(--f-surface);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius-choice);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+[data-slot="choice"]:hover {
+  border-color: var(--f-border-strong);
+}
+
+[data-slot="choice"]:has(input:checked) {
+  background-color: var(--f-white);
+  border-color: var(--f-navy);
+}
+
+[data-slot="choice"]:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+[data-slot="choice-text"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--f-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--f-body);
+}
+
+[data-slot="choice"]:has(input:checked) > [data-slot="choice-text"] {
+  color: var(--f-ink);
+  font-weight: 500;
+}
+
+[data-slot="choice"]:has(input:checked) > [data-slot="choice-text"] [data-slot="field-description"] {
+  font-weight: 400;
+}
+
+/* A single checkbox on its own light row. */
+[data-slot="checkbox-row"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--f-surface);
+  border: 1px solid var(--f-rule);
+  border-radius: var(--f-radius);
+  cursor: pointer;
+  user-select: none;
+}
+
+[data-slot="checkbox-row"]:has([data-slot="field-description"]) {
+  align-items: flex-start;
+}
+
+[data-slot="checkbox-row"]:has([data-slot="field-description"]) > input {
+  margin-top: 2px;
+}
+
+[data-slot="checkbox-text"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-family: var(--f-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--f-ink);
+}
+
+/* ---------- File upload ---------- */
+
+[data-slot="dropzone"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  background-color: var(--f-surface);
+  border: 1px dashed var(--f-border-strong);
+  border-radius: var(--f-radius);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+[data-slot="dropzone"]:hover,
+[data-slot="dropzone"]:focus-within,
+[data-slot="dropzone"][data-dragging] {
+  border-color: var(--f-navy);
+  background-color: var(--f-surface-hover);
+}
+
+[data-slot="dropzone"][aria-invalid="true"] {
+  border-color: var(--f-error-border);
+  background-color: var(--f-error-bg);
+}
+
+[data-slot="dropzone-left"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+[data-slot="dropzone-icon"] {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--f-radius);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  display: grid;
+  place-items: center;
+  color: var(--f-navy);
+  flex-shrink: 0;
+}
+
+[data-slot="dropzone-icon"] svg {
+  width: 17px;
+  height: 17px;
+}
+
+[data-slot="dropzone-copy"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-slot="dropzone-action"] {
+  font-family: var(--f-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--f-navy);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="dropzone-meta"] {
+  font-family: var(--f-sans);
+  font-size: 12px;
+  color: var(--f-hint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-slot="dropzone-browse"] {
+  font-family: var(--f-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--f-navy);
+  padding: 6px 12px;
+  border-radius: var(--f-radius);
+  border: 1px solid var(--f-border);
+  background-color: var(--f-white);
+  flex-shrink: 0;
+}
+
+[data-slot="dropzone-input"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Buttons and the submit row ---------- */
+
+[data-slot="form-actions"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 22px;
+  border-top: 1px solid var(--f-rule);
+}
+
+[data-slot="form-actions"][data-divider="false"] {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-slot="form-actions"][data-align="end"] {
+  justify-content: flex-end;
+}
+
+[data-slot="form-actions"][data-align="between"] {
+  justify-content: space-between;
+}
+
+[data-slot="button"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 20px;
+  font-family: var(--f-sans);
+  font-size: 13.5px;
+  line-height: 1;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: var(--f-radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+}
+
+[data-slot="button"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+[data-slot="button"]:focus-visible {
+  outline: 2px solid var(--f-navy);
+  outline-offset: 2px;
+}
+
+[data-slot="button"][data-size="sm"] {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+[data-slot="button"][data-variant="primary"] {
+  background-color: var(--f-navy);
+  border-color: var(--f-navy);
+  color: var(--f-white);
+}
+
+[data-slot="button"][data-variant="primary"]:hover:not(:disabled) {
+  background-color: var(--f-navy-hover);
+  border-color: var(--f-navy-hover);
+}
+
+[data-slot="button"][data-variant="secondary"] {
+  background-color: var(--f-white);
+  border-color: var(--f-border-strong);
+  color: var(--f-ink);
+}
+
+[data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  background-color: var(--f-surface);
+  border-color: var(--f-navy);
+}
+
+[data-slot="button"][data-variant="critical"] {
+  background-color: var(--f-white);
+  border-color: var(--f-error-border);
+  color: var(--f-error);
+}
+
+[data-slot="button"][data-variant="critical"]:hover:not(:disabled) {
+  background-color: var(--f-error-bg);
+  border-color: var(--f-error);
+}
+
+[data-slot="button"][data-variant="approve"] {
+  background-color: var(--f-ok-bg);
+  border-color: var(--f-ok-border);
+  color: var(--f-ok);
+}
+
+[data-slot="button"][data-variant="approve"]:hover:not(:disabled) {
+  background-color: #DCF1E7;
+  border-color: var(--f-ok);
+}
+
+[data-slot="button"]:disabled,
+[data-slot="button"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Dark pages (sign-in, Verify contact) ----------
+   Same shapes and sizes on navy: translucent fields, light text, gold focus. */
+
+[data-tone="dark"] [data-slot="field-label"],
+[data-tone="dark"] [data-slot="field-legend"] {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+[data-tone="dark"] [data-slot="field-description"] {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+[data-tone="dark"] [data-slot="input"],
+[data-tone="dark"] [data-slot="select"],
+[data-tone="dark"] [data-slot="textarea"] {
+  color: var(--f-white);
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-tone="dark"] [data-slot="input"]::placeholder,
+[data-tone="dark"] [data-slot="textarea"]::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+[data-tone="dark"] [data-slot="input"]:hover:not(:disabled),
+[data-tone="dark"] [data-slot="select"]:hover:not(:disabled),
+[data-tone="dark"] [data-slot="textarea"]:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+[data-tone="dark"] [data-slot="input"]:focus:not(:disabled),
+[data-tone="dark"] [data-slot="select"]:focus:not(:disabled),
+[data-tone="dark"] [data-slot="textarea"]:focus:not(:disabled) {
+  border-color: rgba(200, 151, 26, 0.7);
+  background-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 2px rgba(200, 151, 26, 0.16);
+}
+
+[data-tone="dark"] [data-slot="select-wrap"] > [data-slot="select-chevron"] {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+[data-tone="dark"] [data-slot="select"] option {
+  color: var(--f-ink);
+}
+
+[data-tone="dark"] [data-slot="button"][data-variant="primary"] {
+  background-color: var(--f-gold);
+  border-color: var(--f-gold);
+  color: var(--f-navy);
+  font-weight: 600;
+}
+
+[data-tone="dark"] [data-slot="button"][data-variant="primary"]:hover:not(:disabled) {
+  background-color: #E4C060;
+  border-color: #E4C060;
+}
+
+[data-tone="dark"] [data-slot="button"][data-variant="secondary"] {
+  background-color: transparent;
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--f-white);
+}
+
+[data-tone="dark"] [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+[data-tone="dark"] [data-slot="checkbox-row"],
+[data-tone="dark"] [data-slot="choice"] {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-tone="dark"] [data-slot="checkbox-text"],
+[data-tone="dark"] [data-slot="choice-text"] {
+  color: var(--f-white);
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 720px) {
+  [data-slot="field-row"],
+  [data-slot="field-row"][data-columns="3"],
+  [data-slot="choice-grid"],
+  [data-slot="choice-grid"][data-columns="3"] {
+    grid-template-columns: 1fr;
+  }
+
+  [data-slot="dropzone"] {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="input"],
+  [data-slot="select"],
+  [data-slot="textarea"],
+  [data-slot="button"],
+  [data-slot="choice"],
+  [data-slot="dropzone"],
+  input[data-slot="radio"],
+  input[data-slot="radio"]::after,
+  input[data-slot="checkbox"] {
+    transition: none;
+  }
+}
+
+/* An option box whose text is itself an input (quiz answers): the input
+   drops its own box and fills the option. */
+[data-slot="choice"][data-has-input] {
+  padding: 4px 4px 4px 12px;
+}
+
+[data-slot="choice"][data-has-input] > [data-slot="input"] {
+  height: 30px;
+  padding: 4px 8px;
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+[data-slot="choice"][data-has-input] > [data-slot="input"]:focus {
+  border-color: var(--f-navy);
+  background-color: var(--f-white);
+}
+
+[data-slot="choice"][data-has-input] > [data-slot="input"][aria-invalid="true"] {
+  border-color: var(--f-error-border);
+  background-color: var(--f-error-bg);
+}
+
+/* A quiz or survey question: the thing being answered, so it reads as body
+   text (the design's 13.5px ink, as on its checkbox label), not a label. */
+[data-slot="field-legend"][data-variant="question"] {
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--f-ink);
+  margin-bottom: 4px;
+}
+
+/* Dark pages: the chosen option stays dark, outlined in the dark pages'
+   gold focus colour, instead of the light pages' white box. */
+[data-tone="dark"] [data-slot="choice"]:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+[data-tone="dark"] [data-slot="choice"]:has(input:checked) {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(200, 151, 26, 0.7);
+}
+
+[data-tone="dark"] [data-slot="choice"]:has(input:checked) > [data-slot="choice-text"] {
+  color: var(--f-white);
+}
+
+/* ---------- Select (shadcn, components/ui/select.tsx) ----------
+   The closed trigger is the design's field; the open list takes its border,
+   radius and type, with the option boxes' pale surface for the highlighted
+   row and a navy check for the chosen one. */
+
+[data-slot="select-trigger"] {
+  width: 100%;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 11px 0 12px;
+  font-family: var(--f-sans);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--f-ink);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+[data-slot="select-trigger"][data-size="sm"] {
+  height: 34px;
+  padding: 0 9px 0 10px;
+  font-size: 12.5px;
+}
+
+[data-slot="select-trigger"] [data-slot="select-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-slot="select-trigger"][data-placeholder] {
+  color: var(--f-placeholder);
+}
+
+[data-slot="select-trigger"]:hover:not(:disabled) {
+  border-color: var(--f-border-strong);
+}
+
+[data-slot="select-trigger"]:focus-visible:not(:disabled),
+[data-slot="select-trigger"][data-state="open"] {
+  border-color: var(--f-navy);
+  box-shadow: 0 0 0 2px rgba(11, 26, 46, 0.09);
+}
+
+[data-slot="select-trigger"]:disabled {
+  background-color: var(--f-disabled);
+  color: var(--f-muted);
+  border-color: var(--f-rule);
+  cursor: not-allowed;
+}
+
+[data-slot="select-trigger"][aria-invalid="true"] {
+  border-color: var(--f-error-border);
+  background-color: var(--f-error-bg);
+}
+
+[data-slot="select-trigger"][aria-invalid="true"]:focus-visible {
+  border-color: var(--f-error);
+  box-shadow: 0 0 0 2px rgba(224, 60, 49, 0.12);
+}
+
+[data-slot="select-trigger"] [data-slot="select-icon"] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--f-muted);
+  transition: transform 150ms ease;
+}
+
+[data-slot="select-trigger"][data-state="open"] [data-slot="select-icon"] {
+  transform: rotate(180deg);
+}
+
+[data-slot="select-content"] {
+  position: relative;
+  z-index: 50;
+  min-width: var(--radix-select-trigger-width);
+  max-height: min(320px, var(--radix-select-content-available-height));
+  overflow: hidden;
+  font-family: var(--f-sans);
+  background-color: var(--f-white);
+  border: 1px solid var(--f-border);
+  border-radius: var(--f-radius);
+  box-shadow: 0 10px 28px rgba(11, 26, 46, 0.12), 0 2px 6px rgba(11, 26, 46, 0.06);
+  transform-origin: var(--radix-select-content-transform-origin);
+}
+
+[data-slot="select-content"][data-state="open"] {
+  animation: fSelectIn 120ms ease-out;
+}
+
+[data-slot="select-viewport"] {
+  padding: 4px;
+}
+
+[data-slot="select-viewport"][data-position="popper"] {
+  width: 100%;
+  min-width: var(--radix-select-trigger-width);
+}
+
+[data-slot="select-item"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 32px 7px 10px;
+  border-radius: var(--f-radius-choice);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--f-body);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+[data-slot="select-item"][data-highlighted] {
+  background-color: var(--f-surface-hover);
+  color: var(--f-ink);
+}
+
+[data-slot="select-item"][data-state="checked"] {
+  color: var(--f-ink);
+  font-weight: 500;
+}
+
+[data-slot="select-item"][data-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+[data-slot="select-item-indicator"] {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--f-navy);
+}
+
+[data-slot="select-item-indicator"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-slot="select-label"] {
+  padding: 8px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--f-hint);
+}
+
+[data-slot="select-separator"] {
+  height: 1px;
+  margin: 4px -4px;
+  background-color: var(--f-rule);
+}
+
+[data-slot="select-scroll-button"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  color: var(--f-muted);
+  cursor: default;
+}
+
+[data-slot="select-scroll-button"] svg {
+  width: 14px;
+  height: 14px;
+}
+
+@keyframes fSelectIn {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="select-content"][data-state="open"],
+  [data-slot="select-trigger"],
+  [data-slot="select-trigger"] [data-slot="select-icon"] {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The compact size lives in list filter bars (a wrapping flex row next to a
+   search box): size to the content like the native filter select it
+   replaced, and share the row on small screens. */
+[data-slot="select-trigger"][data-size="sm"] {
+  width: auto;
+  min-width: 150px;
+  max-width: 280px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  [data-slot="select-trigger"][data-size="sm"] {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+}

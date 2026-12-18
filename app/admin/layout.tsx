@@ -1,9 +1,19 @@
 import { redirect } from "next/navigation";
-import { PortalShell } from "@/components/portal-shell";
+import { ConsoleShell, consoleInitials } from "@/components/console/console-shell";
 import { navFor } from "@/lib/nav/portal-nav";
 import { requireUser } from "@/lib/auth/session";
 import { AccessPendingGate } from "@/components/access/access-pending-gate";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
+import { loadNavCounts } from "@/lib/admin/attention";
+import { memberDisplayName } from "@/lib/admin/company-members";
+import "../portal-ui.css";
+
+const ADMIN_SEARCH = {
+  endpoint: "/api/admin/search",
+  placeholder: "Search people, companies, certificates, courses",
+  hint: "Search by name, email, company, legacy certificate number or course ID.",
+  noMatchHint: "Attendees sometimes use a different email; try a last name.",
+};
 
 export default async function AdminLayout({
   children,
@@ -20,20 +30,15 @@ export default async function AdminLayout({
   }
 
   return (
-    <PortalShell
+    <ConsoleShell
+      product="admin"
       nav={navFor("admin")}
-      userInitials={initialsFromEmail(user.email)}
-      userName={user.email}
-      userRole="AADB Admin"
+      counts={await loadNavCounts()}
+      userName={memberDisplayName(user)}
+      initials={consoleInitials(user)}
+      search={ADMIN_SEARCH}
     >
       {children}
-    </PortalShell>
+    </ConsoleShell>
   );
-}
-
-function initialsFromEmail(email: string): string {
-  const local = email.split("@")[0] ?? email;
-  const parts = local.split(/[._-]/).filter(Boolean).slice(0, 2);
-  if (parts.length === 0) return "?";
-  return parts.map((p) => p[0]?.toUpperCase() ?? "").join("");
 }

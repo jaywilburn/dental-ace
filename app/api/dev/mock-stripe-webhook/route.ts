@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { isMockMode } from "@/lib/billing/checkout-mode";
 import { handleCheckoutCompleted } from "@/lib/billing/webhook-core";
+import { notifyCertWaitlistNow } from "@/lib/attend/cert-waitlist-live";
 import { getCurrentUser } from "@/lib/auth/session";
 
 /*
@@ -81,6 +82,9 @@ export async function POST(request: Request) {
 
   if (!outcome.ok) {
     return NextResponse.json(outcome, { status: 400 });
+  }
+  if (outcome.status === "applied" && outcome.sku.kind === "CERT_BUNDLE") {
+    after(() => notifyCertWaitlistNow(companyId));
   }
   return NextResponse.json(outcome);
 }

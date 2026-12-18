@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormNav } from "@/components/application-form/form-controls";
 import { StepErrors } from "@/components/application-form/field-errors";
 import { deriveStepErrors } from "@/lib/forms/field-errors";
@@ -33,7 +33,7 @@ export default async function InlineSessionCoursePage({
   const errors = error === "validation" ? deriveStepErrors(sessionCourseInfoSchema, session.data) : {};
   return (
     <>
-      <PageHeader title="Event Session" subtitle="Step 1 of 4 — Course Information" />
+      <PageHeader title="Event Session" subtitle="Step 1 of 4: Course Information" />
       <StepErrors error={error} errors={errors} />
       <form action={saveInlineSessionCourse} className="space-y-5">
         <input type="hidden" name="sessionId" value={session.id} />

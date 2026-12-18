@@ -66,7 +66,7 @@ export function ProductCard({
     <Link
       href={href}
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-white text-left transition-transform duration-200 motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-2xl",
+        "group flex h-full flex-col overflow-hidden rounded-[18px] border border-white/[0.08] bg-white text-left transition-transform duration-200 motion-safe:hover:-translate-y-1 motion-safe:hover:shadow-2xl",
         focusRing,
       )}
     >
@@ -74,7 +74,7 @@ export function ProductCard({
       <div className="flex flex-1 flex-col p-6 pb-6">
         <span
           className={cn(
-            "mb-3.5 inline-block rounded-[10px] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[1.5px]",
+            "mb-3.5 inline-block rounded-[3px] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.6px]",
             tagStyles[color],
           )}
         >
@@ -102,7 +102,7 @@ export function ProductCard({
         </ul>
         <span
           className={cn(
-            "mt-auto flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold transition-opacity",
+            "mt-auto flex w-full items-center justify-center gap-2 rounded-[4px] py-3 text-sm font-semibold transition-opacity",
             buttonStyles[color],
           )}
         >

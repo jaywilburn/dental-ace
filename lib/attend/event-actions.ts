@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { eventAttendeeSubmissionSchema } from "@/lib/attend/event-schemas";
 import { flattenFieldErrors } from "@/lib/attend/schemas";
+import { redactEmails } from "@/lib/attend/email-typo";
 import { loadEventByToken, assembleForSubmit, activeSurvey } from "@/lib/attend/event-quiz";
 import {
   SURVEY_FORM_KEY,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/events/survey-schemas";
 import { scoreEventQuiz, creditSessions } from "@/lib/attend/event-scoring";
 import { decideAttempt } from "@/lib/attend/lockout";
+import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { issueEventCertificateTx } from "@/lib/attend/event-issue";
 import { CertBalanceExhaustedError } from "@/lib/attend/issue";
 import { eventAttendRateLimit } from "@/lib/attend/event-rate-limit";
@@ -38,13 +40,22 @@ class AlreadyCertifiedError extends Error {
   }
 }
 
+/** Thrown inside the issue tx when an attached course was retired after the
+ *  pre-tx snapshot. Maps to event_inactive. */
+class EventCourseRetiredError extends Error {
+  constructor() {
+    super("attached course retired");
+    this.name = "EventCourseRetiredError";
+  }
+}
+
 export type EventAttendResult =
   // creditedSessionIds: the sessions on the certificate. On the per-session
   // path (SELECTIVE_INLINE) this can be a subset of those attended, which the
   // result screen lists so a mistyped attendance code is visible. Empty for
   // full-attendance types.
   | { status: "passed"; certificateId: string; creditedSessionIds: string[] }
-  | { status: "failed"; correct: boolean[]; canRetake: boolean }
+  | { status: "failed"; correct: boolean[]; canRetake: boolean; retakesLeft: number }
   | { status: "locked_out" }
   | { status: "already_certified" }
   | { status: "rate_limited"; retryAfterMs: number }
@@ -56,8 +67,9 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
   const parsed = eventAttendeeSubmissionSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors = flattenFieldErrors(parsed.error);
-    // Field names + static schema messages only, never submitted values.
-    console.error("[submitEventAttendance] invalid submission", JSON.stringify(fieldErrors));
+    // Field names + schema messages only, never submitted values (an email
+    // typo suggestion is the one message carrying an address, so redact).
+    console.error("[submitEventAttendance] invalid submission", redactEmails(JSON.stringify(fieldErrors)));
     return { status: "invalid", fieldErrors };
   }
   const sub = parsed.data;
@@ -89,9 +101,11 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
     };
   }
 
-  // Prior attempts for (event, email).
+  // Prior attempts for (event, email). Failed rows an admin reset
+  // (attemptResetAt set, lib/admin/attempt-reset.ts) no longer count; passed
+  // rows are never stamped.
   const prior = await prisma.issuedCertificate.findMany({
-    where: { eventId: event.id, attendeeEmail: { equals: email, mode: "insensitive" } },
+    where: { eventId: event.id, attendeeEmail: { equals: email, mode: "insensitive" }, attemptResetAt: null },
     select: { passed: true },
   });
   const decision = decideAttempt({
@@ -176,7 +190,22 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
         ...(surveyResponses ? { surveyResponses } : {}),
       },
     });
-    return { status: "failed", correct: scored.correct, canRetake: !decision.isFinalAttempt };
+    if (decision.isFinalAttempt) {
+      await notifyAttendeeLockedOut({
+        kind: "event",
+        title: event.name,
+        idNumber: event.eventIdNumber ?? "ACE-EVT",
+        companyName: event.company.name,
+        attendeeName: sub.attendeeName,
+        attendeeEmail: email,
+      });
+    }
+    return {
+      status: "failed",
+      correct: scored.correct,
+      canRetake: !decision.isFinalAttempt,
+      retakesLeft: decision.retakesLeftIfFailed,
+    };
   }
 
   // PASS — issue under a FOR UPDATE lock on the company row.
@@ -189,6 +218,13 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
         select: { id: true },
       });
       if (alreadyPassed) throw new AlreadyCertifiedError();
+      // Re-check retirement UNDER the lock: the session snapshot above predates
+      // it, and retireCourse takes this same company lock, so a course retired
+      // mid-form is seen here and earns no credit (same result as expired).
+      const retiredAttached = await tx.eventSession.count({
+        where: { id: { in: assembled.attendedSessionIds }, course: { retiredAt: { not: null } } },
+      });
+      if (retiredAttached > 0) throw new EventCourseRetiredError();
       const cert = await issueEventCertificateTx(tx, {
         eventId: event.id,
         companyId: event.companyId,
@@ -209,6 +245,7 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
     });
   } catch (err) {
     if (err instanceof AlreadyCertifiedError) return { status: "already_certified" };
+    if (err instanceof EventCourseRetiredError) return { status: "event_inactive" };
     if (err instanceof CertBalanceExhaustedError) return { status: "balance_exhausted" };
     throw err;
   }
@@ -240,6 +277,7 @@ export async function submitEventAttendance(input: unknown): Promise<EventAttend
       // (event-issue.ts / the FAIL path above): the attendee's chosen format.
       deliveryMethod: certFormat,
       licenseNumber: sub.licenseNumber ?? null,
+      companyName: event.company.name,
     });
   } catch (err) {
     console.error("[submitEventAttendance] cert PDF render failed", err);

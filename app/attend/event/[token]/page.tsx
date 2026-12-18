@@ -3,23 +3,29 @@ import { loadEventPageByToken, buildPublicForm, activeSurvey } from "@/lib/atten
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { EventAttendeeForm } from "@/components/attend/event-attendee-form";
 import { formatCeHours } from "@/lib/attend/format-ce-hours";
+import { after } from "next/server";
+import { CertWaitlistForm } from "@/components/attend/cert-waitlist-form";
+import { recordBlockedVisitNow } from "@/lib/attend/cert-waitlist-live";
 
 /*
   Public event attendee entry. Fails closed: invalid token or an
   unapproved/expired event shows a notice and no form. The quiz is assembled
   and stripped of answers server-side (lib/attend/event-quiz.ts).
 
-  Certificates unavailable (the company has no cert balance, or the event has
-  no certificate form): without an active survey this shows a notice and no
-  form, exactly as before. With one, the survey still renders and every
-  attendee takes the No-CE path (ceAvailable = false: survey, then name +
-  email, submitEventSurveyOnly, which needs no cert balance).
+  A zero cert balance always alerts the host and AADB (once a day, after the
+  response) and always offers the certificate waitlist
+  (lib/attend/cert-waitlist.ts). What else shows depends on the survey:
+  without an active survey it is a notice and no form. With one, the survey
+  still renders and every attendee takes the No-CE path (ceAvailable = false:
+  survey, then name + email, submitEventSurveyOnly, which needs no cert
+  balance), with the waitlist under the form for anyone who came for CE.
+  An event with no certificate form behaves the same way, minus the waitlist.
 */
 export const dynamic = "force-dynamic";
 
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-md px-4 py-16 text-center">
+    <main className="mx-auto w-full max-w-md px-4 py-16 text-center">
       <p className="text-2xl font-bold tracking-tight">
         <span className="text-navy">Dental</span>
         <span className="text-ace">ACE</span>
@@ -27,6 +33,7 @@ function Notice({ title, body }: { title: string; body: string }) {
       <div className="mt-6 rounded-lg border border-border bg-white px-6 py-8">
         <h1 className="text-lg font-semibold text-navy">{title}</h1>
         <p className="mt-2 text-sm text-text-mid">{body}</p>
+        {children}
       </div>
       <p className="mt-6 text-xs text-text-muted">Questions? Contact info@dentalace.org</p>
     </main>
@@ -52,12 +59,23 @@ export default async function AttendEventPage({
   }
   const survey = activeSurvey(event);
   const hasBalance = event.company.certBalance > 0;
+  if (!hasBalance) {
+    const visit = {
+      companyId: event.companyId,
+      kind: "event" as const,
+      title: event.name,
+      idNumber: event.eventIdNumber ?? "Event",
+    };
+    after(() => recordBlockedVisitNow(visit));
+  }
   if (!hasBalance && !survey) {
     return (
       <Notice
         title="Certificates unavailable"
-        body="The event host has run out of certificate credits. Please contact them to continue."
-      />
+        body="The event host has no certificates available right now. We have let them know."
+      >
+        <CertWaitlistForm token={token} kind="event" />
+      </Notice>
     );
   }
 
@@ -70,7 +88,7 @@ export default async function AttendEventPage({
   const totalHours = event.totalHours ? Number(event.totalHours) : 0;
 
   return (
-    <main className="mx-auto max-w-md px-4 py-8">
+    <main className="mx-auto w-full max-w-md px-4 py-8">
       <h1 className="text-xl font-semibold text-slate-900">{event.name}</h1>
       <p className="mt-1 text-sm text-slate-600">
         {/* With a survey first, the selective "select your sessions" line would
@@ -97,6 +115,17 @@ export default async function AttendEventPage({
         // format they actually attended in.
         courseFormatDefault={COURSE_FORMATS[0]}
       />
+      {!hasBalance ? (
+        // The survey still runs with no certificates, but someone who came for
+        // CE must not hit a dead end: the same waitlist as the notice above.
+        <section className="mt-8 rounded-lg border border-border bg-white px-5 py-5">
+          <h2 className="text-base font-semibold text-navy">Need a certificate?</h2>
+          <p className="mt-1 text-sm text-text-mid">
+            The event host has no certificates available right now. We have let them know.
+          </p>
+          <CertWaitlistForm token={token} kind="event" />
+        </section>
+      ) : null}
     </main>
   );
 }

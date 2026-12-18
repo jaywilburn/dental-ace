@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
 import { FormNav } from "@/components/application-form/form-controls";
 import { StepErrors } from "@/components/application-form/field-errors";
@@ -28,12 +28,12 @@ export default async function ApplicationStep3Page({
   const errors = error === "validation" ? deriveStepErrors(step3Schema, draft) : {};
   return (
     <>
-      <PageHeader title="Course Application" subtitle="Step 4 of 6 — Presenters" />
+      <PageHeader title="Course Application" subtitle="Step 4 of 6: Presenters" />
       <ApplicationStepBar currentStep={4} />
       <StepErrors error={error} errors={errors} />
       <form action={saveStep3} className="space-y-5">
         <input type="hidden" name="applicationId" value={applicationId} />
-        <PresentersFields draft={draft} errors={errors} />
+        <PresentersFields presenters={draft.presenters} errors={errors} />
         <FormNav
           back={{ href: "/company/applications/new/creator", label: "Back" }}
           nextLabel="Next: Quiz Builder"
