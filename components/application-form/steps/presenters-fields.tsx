@@ -10,6 +10,8 @@ import {
 } from "@/components/application-form/form-controls";
 import { CountedTextarea } from "@/components/application-form/counted-fields";
 import { FieldError } from "@/components/application-form/field-errors";
+import { Button } from "@/components/ui/button";
+import { FieldDescription } from "@/components/ui/field";
 import {
   MAX_PRESENTERS,
   PRESENTER_ROLES,
@@ -131,20 +133,20 @@ export function PresentersFields({
         />
       ))}
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <Button
           ref={addButton}
-          type="button"
+          variant="secondary"
+          size="sm"
           onClick={addCard}
           disabled={cards.length >= MAX_PRESENTERS}
-          className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
         >
           + Add another presenter
-        </button>
-        <p className="text-[11px] text-text-muted">
+        </Button>
+        <FieldDescription>
           {cards.length >= MAX_PRESENTERS
             ? `You have reached the limit of ${MAX_PRESENTERS} presenters.`
             : `Add each co-presenter or moderator (up to ${MAX_PRESENTERS} presenters in total).`}
-        </p>
+        </FieldDescription>
       </div>
     </>
   );
@@ -182,16 +184,14 @@ function PresenterCard({
       title={title}
       action={
         onRemove ? (
-          // Padding + negative margin: a thumb-sized target that doesn't
-          // change the title row's height.
-          <button
-            type="button"
+          <Button
+            variant="critical"
+            size="sm"
             onClick={() => onRemove(title)}
             aria-label={`Remove ${title}`}
-            className="-my-2 -mr-2 rounded px-3 py-2 text-[11px] font-semibold text-red-600 hover:bg-red-50 hover:underline"
           >
             Remove
-          </button>
+          </Button>
         ) : undefined
       }
     >
@@ -214,8 +214,8 @@ function PresenterCard({
         {isPrimary ? (
           <>
             {/* Static text, not a <label>: there is no control to label. */}
-            <p className="mb-1.5 text-[11px] font-semibold text-text-mid">Role</p>
-            <p className="py-2 text-[13px] text-text-mid">{PRIMARY_ROLE}</p>
+            <p data-slot="field-label">Role</p>
+            <p className="py-2 text-[13.5px] text-[var(--f-muted)]">{PRIMARY_ROLE}</p>
           </>
         ) : (
           <>

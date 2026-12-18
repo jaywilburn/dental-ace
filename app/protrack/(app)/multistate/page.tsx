@@ -1,14 +1,9 @@
-import { PageHeader } from "@/components/portal-shell";
-import { ProgressBar } from "@/components/protrack/progress-bar";
+import { LicenseType } from "@prisma/client";
+import { ConsolePageHeader } from "@/components/console/console-shell";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
-import { LicenseType } from "@prisma/client";
-import {
-  LICENSE_TYPE_OPTIONS,
-  licenseTypeShort,
-  stateName,
-} from "@/lib/protrack/reference";
-import { JurisdictionOptions } from "@/components/jurisdiction-options";
+import { LICENSE_TYPE_OPTIONS, licenseTypeShort, stateName } from "@/lib/protrack/reference";
+import { JURISDICTION_SELECT_GROUPS } from "@/components/jurisdiction-options";
 import {
   computeRequirementProgress,
   formatHours,
@@ -16,22 +11,23 @@ import {
   type ProgressCertificate,
 } from "@/lib/protrack/progress";
 import { addStateLicense } from "@/lib/protrack/license-actions";
-
-const dateFmt = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-const fieldClass =
-  "w-full rounded-md border border-border bg-white px-3 py-2 text-[13px] text-navy outline-none focus:border-ace";
+import { Button, FormActions } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Multi-state tracking, included in the Free tier (client June 2026). One
-  progress tracker per license; certificates count toward every state whose
-  requirements list their category. Mirrors
-  logic/protrack-dev-mockup-suite.html #multistate.
+  progress card per license; certificates count toward every state whose
+  requirements list their category. The add-license form posts the same
+  fields as before to addStateLicense; its fields use components/ui
+  (app/forms.css).
 */
+
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+type CardStatus = { label: string; cls: string; fill: string };
+
 export default async function MultiStatePage({
   searchParams,
 }: {
@@ -57,24 +53,22 @@ export default async function MultiStatePage({
     hours: Number(c.hours),
     deliveryFormat: c.deliveryFormat,
   }));
-  const reqMap = new Map(
-    requirements.map((r) => [`${r.state}:${r.licenseType}`, r]),
-  );
+  const reqMap = new Map(requirements.map((r) => [`${r.state}:${r.licenseType}`, r]));
 
   return (
-    <>
-      <PageHeader
+    <div className="page-wide">
+      <ConsolePageHeader
         title="Multi-State Tracking"
-        subtitle="Track CE compliance for every state you are licensed in, at once."
+        subtitle="Track CE for every state you are licensed in. Each certificate counts toward every state that accepts its category."
       />
 
       {added ? (
-        <p className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[12px] text-green-700">
+        <p className="banner" role="status">
           State license added.
         </p>
       ) : null}
       {error ? (
-        <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">
+        <p className="banner banner-error" role="alert">
           {error === "duplicate"
             ? "You already track that state and license type."
             : error === "limit"
@@ -83,151 +77,115 @@ export default async function MultiStatePage({
         </p>
       ) : null}
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="category-grid">
         {licenses.map((license) => {
-          const requirement = reqMap.get(
-            `${license.state}:${license.licenseType}`,
-          );
+          const requirement = reqMap.get(`${license.state}:${license.licenseType}`);
           const progress = requirement
             ? computeRequirementProgress(
-                {
-                  totalHours: Number(requirement.totalHours),
-                  categories: parseCategories(requirement.categories),
-                },
+                { totalHours: Number(requirement.totalHours), categories: parseCategories(requirement.categories) },
                 certs,
               )
             : null;
 
-          const status = !progress
-            ? { label: "No data", tone: "muted" as const }
-            : progress.remaining <= 0
-              ? { label: "On Track", tone: "green" as const }
+          const status: CardStatus = !progress
+            ? { label: "No data yet", cls: "status-muted", fill: "" }
+            : progress.remaining <= 0 && progress.categories.every((c) => c.needed <= 0)
+              ? { label: "On track", cls: "status-complete", fill: "is-done" }
               : progress.categories.some((c) => c.status === "not_started")
-                ? { label: "Needs Attention", tone: "red" as const }
-                : { label: "In Progress", tone: "ace" as const };
+                ? { label: "Needs attention", cls: "status-short", fill: "is-warn" }
+                : { label: "In progress", cls: "status-progress", fill: "" };
 
-          const gaps = progress
-            ? progress.categories.filter((c) => c.needed > 0).map((c) => c.name)
-            : [];
+          const gaps = progress ? progress.categories.filter((c) => c.needed > 0).map((c) => c.name) : [];
 
           return (
-            <div
-              key={license.id}
-              className="rounded-lg border border-border bg-white p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-serif text-lg font-semibold text-navy">
-                    {stateName(license.state)}
+            <div key={license.id} className="category-card">
+              <div>
+                <div className="category-top">
+                  <span>
+                    <span className="category-name" style={{ fontSize: 15 }}>
+                      {stateName(license.state)}
+                    </span>
                     {license.isPrimary ? (
-                      <span className="ml-2 rounded-full bg-ace-bg px-2 py-0.5 align-middle text-[9px] font-semibold text-ace-dark">
+                      <span className="tag tag-medium" style={{ marginLeft: 8 }}>
                         Primary
                       </span>
                     ) : null}
-                  </p>
-                  <p className="text-[11px] text-text-muted">
-                    {licenseTypeShort(license.licenseType)} ·{" "}
-                    {license.licenseNumber} · renews{" "}
-                    {dateFmt.format(license.renewalDate)}
-                  </p>
+                  </span>
+                  <span className={`status-pill ${status.cls}`}>{status.label}</span>
                 </div>
-                <StatusPill label={status.label} tone={status.tone} />
+                <p className="row-meta" style={{ marginTop: 4 }}>
+                  {licenseTypeShort(license.licenseType)} · <span className="mono">{license.licenseNumber}</span> ·
+                  renews {dateFmt.format(license.renewalDate)}
+                </p>
               </div>
 
               {progress ? (
-                <>
-                  <ProgressBar
-                    className="mt-3"
-                    value={progress.pct}
-                    tone={status.tone === "muted" ? "ace" : status.tone}
-                    label={`${stateName(license.state)} progress`}
-                  />
-                  <p className="mt-2 text-[11px] text-text-muted tabular-nums">
-                    {formatHours(progress.totalCompleted)} of{" "}
-                    {formatHours(progress.totalRequired)} hours
+                <div>
+                  <div className="category-hours-row">
+                    <span className="category-hours">
+                      {formatHours(progress.totalCompleted)}{" "}
+                      <span className="category-hours-req">/ {formatHours(progress.totalRequired)} hrs</span>
+                    </span>
+                    <span className="category-pct">{progress.pct}%</span>
+                  </div>
+                  <div className="mini-track" aria-hidden="true">
+                    <span className={`mini-fill ${status.fill}`} style={{ width: `${progress.pct}%` }} />
+                  </div>
+                  <p className="step-desc" style={{ marginTop: 8 }}>
+                    {gaps.length > 0 ? `Still need: ${gaps.join(", ")}` : "All categories complete"}
                   </p>
-                  {gaps.length > 0 ? (
-                    <p className="mt-1 text-[11px] text-red-600 text-pretty">
-                      ⚠ Still need: {gaps.join(", ")}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-[11px] text-green-700">
-                      ✓ All categories complete
-                    </p>
-                  )}
-                </>
+                </div>
               ) : (
-                <p className="mt-3 text-[11px] text-text-muted text-pretty">
-                  Requirements for this state are not loaded yet. Your
-                  certificates are still saved.
+                <p className="step-desc">
+                  Requirements for this state are not loaded yet. Your certificates are still saved.
                 </p>
               )}
             </div>
           );
         })}
 
-        {/* Add state license */}
-        <form
-          action={addStateLicense}
-          className="flex flex-col gap-2 rounded-lg border border-dashed border-border bg-white p-4"
-        >
-          <p className="text-[13px] font-semibold text-navy">
-            🌐 Add a state or province license
-          </p>
-          <select name="state" className={fieldClass} defaultValue="" required>
-            <option value="" disabled>
-              State/Province
-            </option>
-            <JurisdictionOptions />
-          </select>
-          <select
-            name="licenseType"
-            className={fieldClass}
-            defaultValue={LicenseType.RDH}
-            required
-          >
-            {LICENSE_TYPE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <input
-            name="licenseNumber"
-            placeholder="License number"
-            className={fieldClass}
-            required
-          />
-          <button
-            type="submit"
-            className="mt-1 rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-          >
-            Add license
-          </button>
+        <form action={addStateLicense} className="category-card" style={{ borderStyle: "dashed" }}>
+          <span className="category-name" style={{ fontSize: 15 }}>
+            Add a state or province license
+          </span>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="add-license-state" required>
+                State or province
+              </FieldLabel>
+              <SelectField
+                id="add-license-state"
+                name="state"
+                defaultValue=""
+                required
+                placeholder="Choose one"
+                groups={JURISDICTION_SELECT_GROUPS}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="add-license-type" required>
+                License type
+              </FieldLabel>
+              <SelectField
+                id="add-license-type"
+                name="licenseType"
+                defaultValue={LicenseType.RDH}
+                required
+                options={LICENSE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="add-license-number" required>
+                License number
+              </FieldLabel>
+              <Input id="add-license-number" name="licenseNumber" mono required />
+            </Field>
+          </FieldGroup>
+          <FormActions divider={false}>
+            <Button type="submit">Add license</Button>
+          </FormActions>
         </form>
       </div>
-    </>
-  );
-}
-
-function StatusPill({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: "green" | "red" | "ace" | "muted";
-}) {
-  const cls = {
-    green: "bg-green-100 text-green-700",
-    red: "bg-red-100 text-red-600",
-    ace: "bg-ace-bg text-ace-dark",
-    muted: "bg-surface-2 text-text-muted",
-  }[tone];
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${cls}`}
-    >
-      {label}
-    </span>
+    </div>
   );
 }

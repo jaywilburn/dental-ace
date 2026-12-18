@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { startCheckout } from "@/lib/billing/start-checkout";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   APP_COURSE_TIERS,
   MAX_APP_COURSE_QTY,
@@ -11,7 +14,6 @@ import {
   formatPrice,
   formatWholePrice,
 } from "@/lib/billing/catalog";
-import { cn } from "@/lib/utils";
 
 /*
   Quantity picker for course-application credits. Shows the volume tier table,
@@ -30,64 +32,47 @@ export function AppCoursePurchase() {
   );
 
   return (
-    <div className="rounded-lg border border-ace bg-white p-5">
-      <p className="text-[13px] font-semibold text-navy">Course Applications</p>
-      <p className="mt-1 text-[11px] text-text-muted">
-        Standard review · ~10 business days · the more courses you buy, the
-        lower the per-course price
+    <section className="panel" aria-labelledby="app-course-heading">
+      <h2 className="panel-heading" id="app-course-heading" style={{ marginBottom: 4 }}>
+        Course applications
+      </h2>
+      <p className="field-hint">
+        Standard review · ~10 business days · the more courses you buy, the lower the per-course price
       </p>
 
-      <ul className="mt-4 divide-y divide-border rounded-md border border-border text-[12px]">
+      <ul className="tier-list">
         {APP_COURSE_TIERS.map((tier) => (
-          <li
-            key={tier.minQty}
-            className={cn(
-              "flex items-center justify-between px-3 py-2",
-              tier.minQty === activeTier.minQty
-                ? "bg-ace-bg font-semibold text-ace-dark"
-                : "text-text-mid",
-            )}
-          >
+          <li key={tier.minQty} className={tier.minQty === activeTier.minQty ? "tier-row active" : "tier-row"}>
             <span>{tier.label}</span>
-            <span className="tabular-nums">
-              {formatWholePrice(tier.unitCents)} per course
-            </span>
+            <span className="mono">{formatWholePrice(tier.unitCents)} per course</span>
           </li>
         ))}
       </ul>
 
-      <form action={startCheckout} className="mt-4">
+      <form action={startCheckout} className="checkout-row">
         <input type="hidden" name="skuId" value="app_course" />
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="block text-[11px] font-semibold text-text-mid">
-            Number of courses
-            <input
-              type="number"
-              name="quantity"
-              min={1}
-              max={MAX_APP_COURSE_QTY}
-              value={qty}
-              onChange={(e) => setQty(Number(e.target.value))}
-              onBlur={() => setQty(clamped)}
-              className="mt-1 block w-28 rounded-md border border-border bg-white px-3 py-2 text-[14px] text-navy tabular-nums outline-none focus:border-ace"
-            />
-          </label>
-          <div className="min-w-32">
-            <p className="text-[11px] text-text-muted">
-              {formatPrice(unit)} per course
-            </p>
-            <p className="font-serif text-2xl font-bold text-navy tabular-nums">
-              {formatPrice(total)}
-            </p>
-          </div>
-          <button
-            type="submit"
-            className="ml-auto rounded-md bg-navy px-5 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-          >
-            Continue to checkout
-          </button>
+        <Field>
+          <FieldLabel htmlFor="app-course-quantity">Number of courses</FieldLabel>
+          <Input
+            id="app-course-quantity"
+            type="number"
+            name="quantity"
+            min={1}
+            max={MAX_APP_COURSE_QTY}
+            value={qty}
+            onChange={(e) => setQty(Number(e.target.value))}
+            onBlur={() => setQty(clamped)}
+            style={{ width: 112 }}
+          />
+        </Field>
+        <div>
+          <p className="field-hint">{formatPrice(unit)} per course</p>
+          <p className="price-amount">{formatPrice(total)}</p>
         </div>
+        <Button type="submit" className="ml-auto max-[720px]:ml-0 max-[720px]:w-full">
+          Continue to checkout
+        </Button>
       </form>
-    </div>
+    </section>
   );
 }

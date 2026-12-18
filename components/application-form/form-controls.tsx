@@ -1,10 +1,13 @@
-import { cn } from "@/lib/utils";
-import { inputBase } from "./form-styles";
+import { Button, ButtonLink, FormActions } from "@/components/ui/button";
+import { Field, RequiredMark } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
-  Form input primitives styled to match logic/dentalace-dev-mockup-suite-v3.html
-  .form-input / .form-select / .form-label. Pure server-rendered tags; no client
-  state. Used by the multi-step application form.
+  The application and event wizards' form primitives. They keep their old names
+  and props so the ~25 wizard step pages did not need rewriting, but they now
+  render components/ui (the Juice form design, app/forms.css). Pure
+  server-rendered tags; no client state.
 
   Fields with a character limit use CountedTextarea from ./counted-fields
   instead of FormTextarea, so the provider can see how close they are to the cap
@@ -24,43 +27,55 @@ export function FormLabel({
   htmlFor?: string;
 }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-[11px] font-semibold text-text-mid">
+    <label data-slot="field-label" htmlFor={htmlFor}>
       {children}
-      {required ? <span className="ml-1 text-red-500">*</span> : null}
+      {required ? <RequiredMark /> : null}
       {hint ? (
-        <span className="ml-2 text-[10px] font-normal text-text-muted">{hint}</span>
+        <span data-slot="field-description" className="ml-2 inline">
+          {hint}
+        </span>
       ) : null}
     </label>
   );
 }
 
 export function FormInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={cn(inputBase, props.className)} />;
+  return <Input {...props} />;
 }
 
-export function FormTextarea(
-  props: React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-) {
-  return (
-    <textarea
-      {...props}
-      className={cn(inputBase, "min-h-[88px] resize-y", props.className)}
-    />
-  );
+export function FormTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <Textarea {...props} />;
 }
 
+/** A wizard dropdown, on shadcn's Select (components/ui/select-field.tsx). */
 export function FormSelect({
   options,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement> & { options: readonly string[] }) {
+  id,
+  name,
+  defaultValue,
+  required,
+  disabled,
+  ...aria
+}: {
+  options: readonly string[];
+  id?: string;
+  name?: string;
+  defaultValue?: string;
+  required?: boolean;
+  disabled?: boolean;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+}) {
   return (
-    <select {...props} className={cn(inputBase, "bg-white", props.className)}>
-      {options.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt}
-        </option>
-      ))}
-    </select>
+    <SelectField
+      id={id}
+      name={name}
+      defaultValue={defaultValue}
+      required={required}
+      disabled={disabled}
+      options={options.map((opt) => ({ value: opt, label: opt }))}
+      {...aria}
+    />
   );
 }
 
@@ -75,13 +90,15 @@ export function FormCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-white p-5">
-      <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3">
-        <p className="text-[13px] font-semibold text-navy">{title}</p>
+    <section className="rounded-[4px] border border-[var(--f-border)] bg-white">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--f-rule)] px-5 py-3">
+        <h3 className="text-[13.5px] font-semibold text-[var(--f-ink)]">{title}</h3>
         {action}
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>
-    </div>
+      <div data-slot="field-row" className="p-5" style={{ rowGap: 22 }}>
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -92,13 +109,16 @@ export function FormField({
   children: React.ReactNode;
   fullWidth?: boolean;
 }) {
-  return <div className={fullWidth ? "md:col-span-2" : undefined}>{children}</div>;
+  return <Field className={fullWidth ? "col-span-full" : undefined}>{children}</Field>;
 }
 
 /** Banner shown when a step's server-side validation rejects the submission. */
 export function FormErrorBanner({ detail }: { detail?: string }) {
   return (
-    <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] text-red-700">
+    <div
+      role="alert"
+      className="mb-5 rounded-[4px] border border-[var(--f-error-border)] bg-[var(--f-error-bg)] px-4 py-3 text-[13px] text-[var(--f-error)]"
+    >
       <p className="font-semibold">This step could not be saved.</p>
       <p>
         {detail ??
@@ -116,23 +136,9 @@ export function FormNav({
   nextLabel: string;
 }) {
   return (
-    <div className="mt-5 flex items-center justify-between">
-      {back ? (
-        <a
-          href={back.href}
-          className="rounded-md border border-border bg-white px-4 py-2 text-[12px] font-semibold text-navy transition-colors hover:bg-surface"
-        >
-          ← {back.label}
-        </a>
-      ) : (
-        <span />
-      )}
-      <button
-        type="submit"
-        className="rounded-md bg-navy px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-navy/90"
-      >
-        {nextLabel} →
-      </button>
-    </div>
+    <FormActions align="between" className="mt-6">
+      {back ? <ButtonLink href={back.href}>← {back.label}</ButtonLink> : <span />}
+      <Button type="submit">{nextLabel} →</Button>
+    </FormActions>
   );
 }

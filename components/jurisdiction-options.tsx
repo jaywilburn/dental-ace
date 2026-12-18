@@ -21,3 +21,9 @@ export function JurisdictionOptions() {
     </>
   );
 }
+
+/** The same grouped list for SelectField (components/ui/select-field.tsx). */
+export const JURISDICTION_SELECT_GROUPS = JURISDICTION_GROUPS.map((group) => ({
+  label: group.label,
+  options: group.options.map((o) => ({ value: o.code, label: o.name })),
+}));

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { FormNav } from "@/components/application-form/form-controls";
 import { StepErrors } from "@/components/application-form/field-errors";
 import { deriveStepErrors } from "@/lib/forms/field-errors";
@@ -31,7 +31,7 @@ export default async function SessionCreatorPage({
   const errors = error === "validation" ? deriveStepErrors(step2WriteSchema, app.data) : {};
   return (
     <>
-      <PageHeader title="Event Session" subtitle="Step 2 of 4 — Course Creator" />
+      <PageHeader title="Event Session" subtitle="Step 2 of 4: Course Creator" />
       <StepErrors error={error} errors={errors} />
       <form action={saveSessionCreator} className="space-y-5">
         <input type="hidden" name="sessionAppId" value={app.id} />

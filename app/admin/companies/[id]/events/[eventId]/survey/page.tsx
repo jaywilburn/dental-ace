@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { SurveyEditor } from "@/components/events/survey-editor";
 import { SurveyPreview } from "@/components/events/survey-preview";
 import { requireStaff } from "@/lib/auth/session";
@@ -53,17 +53,17 @@ export default async function AdminEventSurveyPage({
   const title = event.name || event.eventIdNumber || "Untitled event";
 
   return (
-    <>
-      <nav aria-label="Breadcrumb" className="mb-2 text-[11px] text-text-muted">
-        <ol className="flex flex-wrap items-center gap-1">
+    <div className="page-wide">
+      <nav aria-label="Breadcrumb" className="field-hint" style={{ marginBottom: 8 }}>
+        <ol style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, listStyle: "none" }}>
           <li>
-            <Link href="/admin/companies" className="text-ace-dark underline">
+            <Link href="/admin/companies" className="text-link">
               Companies
             </Link>
           </li>
           <li aria-hidden>/</li>
           <li>
-            <Link href={`/admin/companies/${event.company.id}#events`} className="text-ace-dark underline">
+            <Link href={`/admin/companies/${event.company.id}?tab=events`} className="text-link">
               {event.company.name}
             </Link>
           </li>
@@ -75,55 +75,60 @@ export default async function AdminEventSurveyPage({
         title={title}
         subtitle={[event.eventIdNumber, event.eventDate, "Attendee survey"].filter(Boolean).join(" · ")}
         action={
-          <Link
-            href={`/admin/companies/${event.company.id}#events`}
-            className="whitespace-nowrap rounded-md border border-border bg-white px-3.5 py-2 text-[12px] font-semibold text-navy hover:bg-surface"
-          >
+          <Link href={`/admin/companies/${event.company.id}?tab=events`} className="btn">
             Back to {event.company.name}
           </Link>
         }
       />
 
-      <div className="space-y-4">
-        <div className="rounded-lg border border-border bg-white p-5 text-[12px]">
-          <p className="max-w-prose text-pretty text-text-mid">
-            Optional and ungraded. Attendees see it on the event link after the quiz, and their answers
-            never affect their score or credit hours. The provider can edit the same survey from its event
-            page. Your saves are recorded in the audit log.
+      <div className="stack">
+        <section className="panel" aria-labelledby="survey-about-heading">
+          <h2 className="panel-heading" id="survey-about-heading">
+            Attendee survey
+          </h2>
+          <p className="field-hint" style={{ marginTop: -8, maxWidth: "70ch" }}>
+            Optional and ungraded. Attendees see it on the event link after the quiz, and their answers never affect
+            their score or credit hours. The provider can edit the same survey from its event page. Your saves are
+            recorded in the audit log.
           </p>
           {enabled ? null : (
-            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-pretty text-amber-900">
-              Event surveys are turned off for this company, so attendees do not see this survey and it is
-              read-only here. Turn on Event surveys under{" "}
-              <Link href={`/admin/companies/${event.company.id}#features`} className="font-semibold underline">
-                Features
+            <p className="banner banner-warn" role="status" style={{ marginTop: 14, marginBottom: 0 }}>
+              Event surveys are turned off for this company, so attendees do not see this survey and it is read-only
+              here. Turn on Event surveys under{" "}
+              <Link href={`/admin/companies/${event.company.id}?tab=settings`} className="text-link">
+                Settings
               </Link>{" "}
               to edit it and download responses.
             </p>
           )}
-          <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-text-mid">
-              <span className="font-semibold text-navy tabular-nums">{responses}</span>{" "}
+          <div className="survey-strip">
+            <p className="row-meta">
+              <span className="cell-strong">{responses}</span>{" "}
               {responses === 1 ? "attendee has" : "attendees have"} responded
             </p>
             {enabled ? (
-              <a
-                href={`/api/admin/events/${event.id}/survey-export`}
-                className="inline-flex min-h-9 items-center justify-center rounded-md border border-border bg-white px-3 text-[12px] font-semibold text-navy hover:bg-surface"
-              >
+              <a href={`/api/admin/events/${event.id}/survey-export`} className="btn">
                 Download responses (CSV)
               </a>
             ) : null}
           </div>
-        </div>
-        <div className="rounded-lg border border-border bg-white p-5">
+        </section>
+        <section
+          className="panel"
+          aria-labelledby={enabled ? "survey-editor-heading" : "survey-preview-heading"}
+        >
           {enabled ? (
             <SurveyEditor eventId={event.id} initial={questions} action={saveAdminEventSurvey} />
           ) : (
-            <SurveyPreview questions={questions} />
+            <>
+              <h2 className="panel-heading" id="survey-preview-heading">
+                Survey questions
+              </h2>
+              <SurveyPreview questions={questions} />
+            </>
           )}
-        </div>
+        </section>
       </div>
-    </>
+    </div>
   );
 }

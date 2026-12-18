@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import {
+  FormCard,
+  FormField,
   FormInput,
   FormLabel,
   FormNav,
 } from "@/components/application-form/form-controls";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { ChoiceGrid, Input, Radio } from "@/components/ui/input";
 import {
   StepErrors,
   FieldError,
@@ -19,7 +23,7 @@ import { saveInlineSessionQuestion } from "@/lib/events/inline-session-actions";
 import { cn } from "@/lib/utils";
 
 /*
-  SELECTIVE_INLINE per-session mini-wizard, Step 4 — Question. One question per
+  SELECTIVE_INLINE per-session mini-wizard, Step 4: Question. One question per
   session (a correct answer earns that session's hours on the attendee
   certificate): a 4-option multiple-choice question, or, when the company has
   attendance codes on, a code announced in the session that attendees type.
@@ -94,7 +98,7 @@ export default async function InlineSessionQuestionPage({
 
   return (
     <>
-      <PageHeader title="Event Session" subtitle="Step 4 of 4 — Question" />
+      <PageHeader title="Event Session" subtitle="Step 4 of 4: Question" />
       <StepErrors error={error} errors={errors} />
       {showPicker ? (
         <nav className="mb-4 flex gap-1 border-b border-border" aria-label="Question type">
@@ -119,17 +123,14 @@ export default async function InlineSessionQuestionPage({
         <input type="hidden" name="sessionId" value={session.id} />
         <input type="hidden" name="questionType" value={selected} />
         {selected === "CODE" ? (
-          <div className="space-y-4 rounded-lg border border-border bg-white p-5">
-            <p className="border-b border-border pb-3 text-[13px] font-semibold text-navy">
-              Attendance Code
-            </p>
-            <p className="text-pretty text-[12px] text-text-mid">
+          <FormCard title="Attendance Code">
+            <p className="col-span-full text-pretty text-[13px] text-[var(--f-body)]">
               Announce this code during the session. Attendees type it on the certificate form to earn
               the session&apos;s hours. Capital letters and spaces are ignored; hyphens and other
               characters count. Each session in this event needs a different code.
             </p>
-            <div>
-              <FormLabel required hint="Shown to attendees above the code box">
+            <FormField fullWidth>
+              <FormLabel required htmlFor="question" hint="Shown to attendees above the code box">
                 Prompt
               </FormLabel>
               <FormInput
@@ -142,12 +143,13 @@ export default async function InlineSessionQuestionPage({
                 aria-invalid={errors.question ? true : undefined}
               />
               <FieldError messages={errors.question} />
-            </div>
-            <div>
-              <FormLabel required hint="At least 4 characters, not counting spaces">
+            </FormField>
+            <FormField fullWidth>
+              <FormLabel required htmlFor="code" hint="At least 4 characters, not counting spaces">
                 Attendance code
               </FormLabel>
-              <FormInput
+              <Input
+                mono
                 id="code"
                 name="code"
                 defaultValue={code}
@@ -155,19 +157,19 @@ export default async function InlineSessionQuestionPage({
                 maxLength={ATTENDANCE_CODE_MAX}
                 autoComplete="off"
                 spellCheck={false}
-                className="font-mono"
                 aria-invalid={errors.code ? true : undefined}
               />
               <FieldError messages={errors.code} />
-            </div>
-          </div>
+            </FormField>
+          </FormCard>
         ) : (
-          <div className="space-y-4 rounded-lg border border-border bg-white p-5">
-            <p className="border-b border-border pb-3 text-[13px] font-semibold text-navy">
-              Session Question
-            </p>
-            <div>
-              <FormLabel required hint="Attendees answer this after selecting the session">
+          <FormCard title="Session Question">
+            <FormField fullWidth>
+              <FormLabel
+                required
+                htmlFor="question"
+                hint="Attendees answer this after selecting the session"
+              >
                 Question (multiple choice)
               </FormLabel>
               <FormInput
@@ -180,46 +182,41 @@ export default async function InlineSessionQuestionPage({
                 aria-invalid={errors.question ? true : undefined}
               />
               <FieldError messages={errors.question} />
-            </div>
-            <div>
-              <span className="mb-1.5 block text-[11px] font-semibold text-text-mid">
-                Answers
-                <span className="ml-2 text-[10px] font-normal text-text-muted">
-                  select the correct one
-                </span>
-              </span>
-              <div className="space-y-2">
-                {[0, 1, 2, 3].map((j) => (
-                  <label
-                    key={j}
-                    className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2"
-                  >
-                    <input
-                      type="radio"
-                      name="correctIndex"
-                      value={j}
-                      defaultChecked={correctIndex === j}
-                    />
-                    <input
-                      type="text"
-                      id={`option_${j}`}
-                      name={`option_${j}`}
-                      defaultValue={options[j] ?? ""}
-                      placeholder={`Option ${j + 1}`}
-                      required
-                      minLength={1}
-                      maxLength={200}
-                      className="w-full border-0 bg-transparent p-0 text-[13px] text-navy outline-none"
-                    />
-                  </label>
-                ))}
+            </FormField>
+            <FormField fullWidth>
+              <FieldSet>
+                <FieldLegend required>Answers (select the correct one)</FieldLegend>
+                <ChoiceGrid>
+                  {[0, 1, 2, 3].map((j) => (
+                    <label key={j} data-slot="choice" data-has-input="">
+                      <Radio
+                        name="correctIndex"
+                        value={j}
+                        defaultChecked={correctIndex === j}
+                        aria-label={`Option ${j + 1} is correct`}
+                      />
+                      <Input
+                        type="text"
+                        id={`option_${j}`}
+                        name={`option_${j}`}
+                        defaultValue={options[j] ?? ""}
+                        placeholder={`Option ${j + 1}`}
+                        aria-label={`Option ${j + 1}`}
+                        required
+                        minLength={1}
+                        maxLength={200}
+                        aria-invalid={errors[`option_${j}`] ? true : undefined}
+                      />
+                    </label>
+                  ))}
+                </ChoiceGrid>
                 {[0, 1, 2, 3].map((j) => (
                   <FieldError key={`err${j}`} messages={errors[`option_${j}`]} />
                 ))}
                 <FieldError messages={errors.options} />
-              </div>
-            </div>
-          </div>
+              </FieldSet>
+            </FormField>
+          </FormCard>
         )}
         <FormNav
           back={{

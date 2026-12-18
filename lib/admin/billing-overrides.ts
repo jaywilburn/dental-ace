@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { AdminAuditAction, BillingTransactionType } from "@prisma/client";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { recordAdminAction } from "@/lib/admin/audit";
+import { notifyCertWaitlistNow } from "@/lib/attend/cert-waitlist-live";
 import {
   validateAppCreditAdjustment,
   validateCertBalanceAdjustment,
@@ -133,6 +135,9 @@ export async function adjustCertBalance(formData: FormData) {
     txnType: BillingTransactionType.ADMIN_OVERRIDE_CERTS,
     validate: validateCertBalanceAdjustment,
   });
+  // A grant reopens the attendee links: email any students waiting on them
+  // (lib/attend/cert-waitlist.ts). after(): the redirect does not wait on it.
+  if (delta > 0) after(() => notifyCertWaitlistNow(companyId));
 
   revalidatePath(`/admin/companies/${companyId}`);
   redirect(`/admin/companies/${companyId}?ok=balance`);

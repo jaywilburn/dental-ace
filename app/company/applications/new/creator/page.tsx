@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { ApplicationStepBar } from "@/components/application-form/step-bar";
 import { FormNav } from "@/components/application-form/form-controls";
 import { StepErrors } from "@/components/application-form/field-errors";
@@ -30,7 +30,7 @@ export default async function ApplicationStep2Page({
     <>
       <PageHeader
         title="Course Application"
-        subtitle="Step 3 of 6 — Course Creator"
+        subtitle="Step 3 of 6: Course Creator"
       />
       <ApplicationStepBar currentStep={3} />
       <StepErrors error={error} errors={errors} />

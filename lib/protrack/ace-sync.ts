@@ -60,6 +60,9 @@ export async function syncIssuedCertsForLicensee(
   const issued = await prisma.issuedCertificate.findMany({
     where: {
       passed: true,
+      // A superseded legacy duplicate never reaches ProTrack: the licensee keeps
+      // the earliest copy only, so its hours are not counted twice.
+      supersededAt: null,
       attendeeEmail: { equals: user.email, mode: "insensitive" },
     },
     select: ISSUED_SELECT,

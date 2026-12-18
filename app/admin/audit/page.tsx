@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
@@ -35,21 +35,24 @@ export default async function AdminAuditPage({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <>
+    <div className="page-wide">
       <PageHeader title="Audit Log" subtitle={`${total} admin action${total === 1 ? "" : "s"}`} />
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
+      <section className="panel" aria-label="Admin actions" style={{ padding: 0, overflow: "hidden" }}>
         {entries.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[12px] text-text-muted">No admin actions recorded yet.</p>
+          <p className="empty-state" style={{ padding: 24 }}>
+            <strong>No admin actions recorded yet.</strong> Account changes, balance adjustments, attempt resets and
+            other admin actions will be listed here as they happen.
+          </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+          <div className="table-scroll">
+            <table className="data-table wide">
               <thead>
-                <tr className="border-b border-border bg-surface text-left text-[10px] uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-semibold">When</th>
-                  <th className="px-4 py-2 font-semibold">Actor</th>
-                  <th className="px-4 py-2 font-semibold">Action</th>
-                  <th className="px-4 py-2 font-semibold">Target</th>
-                  <th className="px-4 py-2 font-semibold">Summary</th>
+                <tr>
+                  <th>When</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Summary</th>
                 </tr>
               </thead>
               <tbody>
@@ -64,30 +67,30 @@ export default async function AdminAuditPage({
                   const companyId = str(details?.companyId);
                   const companyName = str(details?.companyName) ?? str(details?.newName);
                   return (
-                    <tr key={e.id} className="border-b border-border last:border-b-0 align-top">
-                      <td className="px-4 py-2 text-text-muted tabular-nums whitespace-nowrap">
+                    <tr key={e.id}>
+                      <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                         {e.createdAt.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
                       </td>
-                      <td className="px-4 py-2 text-text-mid">{e.actor.email}</td>
-                      <td className="px-4 py-2">
-                        <span className="inline-flex items-center rounded-full bg-surface px-2 py-0.5 text-[10px] font-semibold text-text-mid">
-                          {e.action}
-                        </span>
+                      <td>{e.actor.email}</td>
+                      <td>
+                        <span className="tag">{e.action}</span>
                       </td>
-                      <td className="px-4 py-2 text-text-mid">
+                      <td>
                         {e.target ? (
-                          <Link href={`/admin/users/${e.target.id}`} className="text-ace-dark underline">
+                          <Link href={`/admin/users/${e.target.id}`} className="text-link">
                             {e.target.email}
                           </Link>
                         ) : companyId ? (
-                          <Link href={`/admin/companies/${companyId}`} className="text-ace-dark underline">
+                          <Link href={`/admin/companies/${companyId}`} className="text-link">
                             {companyName ?? "Company"}
                           </Link>
+                        ) : typeof targetEmail === "string" ? (
+                          targetEmail
                         ) : (
-                          (typeof targetEmail === "string" ? targetEmail : "—")
+                          <span className="field-hint">None</span>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-text-mid">{e.summary}</td>
+                      <td>{e.summary}</td>
                     </tr>
                   );
                 })}
@@ -95,21 +98,27 @@ export default async function AdminAuditPage({
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-[12px] text-text-muted">
-          <span>Page {pageNum} of {totalPages}</span>
-          <div className="flex gap-2">
-            {pageNum > 1 && (
-              <Link className="rounded-md border border-border px-3 py-1" href={`/admin/audit?page=${pageNum - 1}`}>Previous</Link>
-            )}
-            {pageNum < totalPages && (
-              <Link className="rounded-md border border-border px-3 py-1" href={`/admin/audit?page=${pageNum + 1}`}>Next</Link>
-            )}
+      {totalPages > 1 ? (
+        <div className="pager">
+          <span>
+            Page {pageNum} of {totalPages}
+          </span>
+          <div className="row-actions">
+            {pageNum > 1 ? (
+              <Link className="btn" href={`/admin/audit?page=${pageNum - 1}`}>
+                Previous
+              </Link>
+            ) : null}
+            {pageNum < totalPages ? (
+              <Link className="btn" href={`/admin/audit?page=${pageNum + 1}`}>
+                Next
+              </Link>
+            ) : null}
           </div>
         </div>
-      )}
-    </>
+      ) : null}
+    </div>
   );
 }

@@ -21,10 +21,10 @@ const issuedRow = {
   event: null,
 };
 
-function fakeClient(user: { id: string } | null) {
+function fakeClient(user: { id: string } | null, row: Record<string, unknown> = issuedRow) {
   const createMany = vi.fn().mockResolvedValue({ count: 1 });
   const client = {
-    issuedCertificate: { findUnique: vi.fn().mockResolvedValue(issuedRow) },
+    issuedCertificate: { findUnique: vi.fn().mockResolvedValue(row) },
     user: { findFirst: vi.fn().mockResolvedValue(user) },
     ceCertificate: { createMany },
   } as unknown as AceSyncClient;
@@ -55,6 +55,12 @@ describe("attachIssuedCertToMatchingAccount", () => {
       status: "no_account",
       email: "kyle@example.com",
     });
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("never attaches a superseded legacy duplicate (its earliest copy is the one in ProTrack)", async () => {
+    const { client, createMany } = fakeClient({ id: "user-1" }, { ...issuedRow, supersededAt: new Date("2026-12-08T00:00:00Z") });
+    await expect(attachIssuedCertToMatchingAccount(client, "cert-1")).resolves.toEqual({ status: "invalid" });
     expect(createMany).not.toHaveBeenCalled();
   });
 });

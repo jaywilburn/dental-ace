@@ -20,6 +20,8 @@ export type CertificateInput = {
   completedAt: Date;
   deliveryMethod?: string | null;
   licenseNumber?: string | null;
+  /** The provider company. Printed as "Provided by <name>" under the course title. */
+  companyName?: string | null;
 };
 
 export async function renderCertificatePdf(
@@ -93,6 +95,25 @@ export async function renderCertificatePdf(
         .fontSize(16)
         .text(input.courseTitle, 72, 282, { align: "center", width: W - 144 });
 
+      // "Provided by <Company>" sits directly under the title (client request,
+      // December 2026: providers want their name on the certificate). It flows
+      // from wherever the title ended, so a wrapped title pushes it down, and the
+      // rows below start under it. Without a company the text rows keep their
+      // original positions.
+      let rowY = 322;
+      const companyName = input.companyName?.trim();
+      if (companyName) {
+        doc
+          .fillColor(TEXT_MID)
+          .font("Helvetica-Oblique")
+          .fontSize(12)
+          .text(`Provided by ${companyName}`, 72, Math.max(doc.y + 4, 304), {
+            align: "center",
+            width: W - 144,
+          });
+        rowY = Math.max(322, doc.y + 6);
+      }
+
       doc
         .fillColor(TEXT_MID)
         .font("Helvetica")
@@ -100,7 +121,7 @@ export async function renderCertificatePdf(
         .text(
           `${input.ceHours.toFixed(1)} CE hours · Completed ${formatDate(input.completedAt)}`,
           0,
-          322,
+          rowY,
           { align: "center" },
         );
 
@@ -110,24 +131,25 @@ export async function renderCertificatePdf(
           .fillColor(TEXT_MID)
           .font("Helvetica")
           .fontSize(12)
-          .text(`Course Format: ${formatLabel}`, 0, 344, { align: "center" });
+          .text(`Course Format: ${formatLabel}`, 0, rowY + 22, { align: "center" });
       }
 
       // License number, only when the attendee supplied one. Sits below the
       // Course Format line (or takes its slot when the format is absent);
-      // either way it stays clear of the seal (cy=440, r=40, top edge y=400).
+      // either way it stays clear of the seal (cy=448, r=40, top edge y=408; moved
+      // down 8 from 440 to make room for the "Provided by" line).
       const licenseNumber = input.licenseNumber?.trim();
       if (licenseNumber) {
         doc
           .fillColor(TEXT_MID)
           .font("Helvetica")
           .fontSize(12)
-          .text(`License No. ${licenseNumber}`, 0, formatLabel ? 366 : 344, {
+          .text(`License No. ${licenseNumber}`, 0, formatLabel ? rowY + 44 : rowY + 22, {
             align: "center",
           });
       }
 
-      drawAadbSeal(doc, { cx: W / 2, cy: 440, r: 40 });
+      drawAadbSeal(doc, { cx: W / 2, cy: 448, r: 40 });
 
       doc
         .fillColor(TEXT_MUTED)

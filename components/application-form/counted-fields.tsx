@@ -58,20 +58,14 @@ export function CountedTextarea({
           setLength(e.currentTarget.value.length);
           onInput?.(e);
         }}
-        className={cn(
-          inputBase,
-          "min-h-[88px] resize-y",
-          invalid && "border-red-400 focus:border-red-500 focus:ring-red-300/40",
-          className,
-        )}
+        data-slot="textarea"
+        className={cn(inputBase, className)}
       />
       <p
         id={counterId}
         aria-live="polite"
-        className={cn(
-          "mt-1 text-right text-[10px] tabular-nums",
-          atCap ? "text-red-600" : near ? "text-orange-600" : "text-text-muted",
-        )}
+        data-slot="char-counter"
+        data-state={atCap ? "full" : near ? "near" : undefined}
       >
         {length.toLocaleString()} / {max.toLocaleString()}
         {atCap ? " (limit reached)" : null}

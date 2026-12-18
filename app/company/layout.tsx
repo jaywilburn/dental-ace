@@ -1,10 +1,26 @@
 import { redirect } from "next/navigation";
-import { PortalShell } from "@/components/portal-shell";
+import { ConsoleShell } from "@/components/console/console-shell";
 import { navFor, otherProductLinks, BACK_TO_HOME } from "@/lib/nav/portal-nav";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { AccessPendingGate } from "@/components/access/access-pending-gate";
 import { pendingKindsFor } from "@/lib/auth/access-requests";
+import "../portal-ui.css";
+
+/*
+  DentalACE provider (company) portal. Guarded by company membership. Rendered
+  with the console shell in the gold DentalACE look (Juice company-dashboard
+  direction); search covers only this company's courses, events and
+  certificate attendees (app/api/company/search). Wizard steps render inside
+  the same shell with their forms unchanged.
+*/
+
+const COMPANY_SEARCH = {
+  endpoint: "/api/company/search",
+  placeholder: "Search courses, events, certificate attendees",
+  hint: "Search by course title, Course ID, event name, or an attendee's name or email.",
+  noMatchHint: "Only your own courses, events and certificates are searched.",
+};
 
 export default async function CompanyLayout({
   children,
@@ -19,24 +35,25 @@ export default async function CompanyLayout({
     redirect("/home");
   }
 
-  const company = user.companyId
-    ? await prisma.company.findUnique({
-        where: { id: user.companyId },
-        select: { name: true },
-      })
-    : null;
+  const company = await prisma.company.findUnique({
+    where: { id: user.companyId },
+    select: { name: true },
+  });
 
   return (
-    <PortalShell
+    <ConsoleShell
+      product="company"
       nav={navFor("company")}
-      userInitials={initialsFromName(company?.name ?? user.email)}
+      counts={{}}
       userName={company?.name ?? user.email}
-      userRole="CE Provider"
+      userSubtitle="CE Provider"
+      initials={initialsFromName(company?.name ?? user.email)}
+      search={COMPANY_SEARCH}
       switchLinks={otherProductLinks(user, "dentalace")}
       homeHref={BACK_TO_HOME.href}
     >
       {children}
-    </PortalShell>
+    </ConsoleShell>
   );
 }
 

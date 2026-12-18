@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { SiteLogo } from "@/components/site-logo";
 
 /*
   Sticky top nav for the landing. Navy bg with backdrop blur. Brand mark
@@ -44,14 +45,7 @@ export function LandingNav() {
           the brand mark (left) and Sign In button (right) don't pull them off
           center, which justify-between alone would do. */}
       <div className="relative flex h-16 items-center justify-between px-5 md:px-10">
-        <div className="flex items-center gap-3">
-          <span className="font-serif text-xl font-bold text-white">
-            Dental<span className="text-ace-light">ACE</span> One
-          </span>
-          <span className="hidden rounded border border-white/[0.15] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[2px] text-white/45 sm:inline-block">
-            AADB Program
-          </span>
-        </div>
+        <SiteLogo />
 
         <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 md:flex">
           {navLinks.map((link) => (
@@ -73,7 +67,7 @@ export function LandingNav() {
           <Link
             href="/login"
             className={cn(
-              "rounded-lg bg-ace px-4 py-1.5 text-[13px] font-semibold text-navy transition-colors hover:bg-ace-light",
+              "rounded-[4px] bg-ace px-4 py-1.5 text-[13px] font-semibold text-navy transition-colors hover:bg-ace-light",
               focusRing,
             )}
           >

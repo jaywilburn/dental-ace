@@ -11,20 +11,24 @@ import {
 */
 export function SurveyPreview({ questions }: { questions: readonly SurveyQuestion[] }) {
   if (questions.length === 0) {
-    return <p className="text-[12px] text-text-muted">This event has no survey questions yet.</p>;
+    return (
+      <p className="empty-state" style={{ padding: 0 }}>
+        This event has no survey questions yet.
+      </p>
+    );
   }
   return (
-    <ol className="space-y-3 text-[12px]">
+    <ol style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>
       {questions.map((q, i) => (
         <li key={q.id}>
-          <p className="text-pretty font-semibold text-navy">
+          <p className="row-title" style={{ textWrap: "pretty" }}>
             Q{i + 1}. {q.prompt}
           </p>
-          <p className="text-[11px] text-text-muted">
+          <p className="row-meta">
             {SURVEY_TYPE_LABEL[q.type]} · {q.required ? "Required" : "Optional"}
           </p>
           {"options" in q ? (
-            <ul className="mt-1 list-inside list-disc text-text-mid">
+            <ul className="field-hint" style={{ marginTop: 4, paddingLeft: 18, listStyle: "disc" }}>
               {q.options.map((opt) => (
                 <li key={opt}>{opt}</li>
               ))}

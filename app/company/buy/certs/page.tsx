@@ -1,9 +1,8 @@
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { CERT_BUNDLE_SKUS, formatPrice } from "@/lib/billing/catalog";
 import { startCheckout } from "@/lib/billing/start-checkout";
-import { cn } from "@/lib/utils";
 
 /*
   Buy Certificate Bundles page. Renders the seven cert-bundle SKUs from the
@@ -24,47 +23,30 @@ export default async function BuyCertsPage() {
     <>
       <PageHeader
         title="Buy Certificate Bundles"
-        subtitle={`Current balance: ${certBalance} certificate${certBalance === 1 ? "" : "s"} · Certificates never expire · Shared across all courses`}
+        subtitle={`Current balance: ${certBalance.toLocaleString("en-US")} certificate${certBalance === 1 ? "" : "s"} · Certificates never expire · Shared across all courses`}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="price-grid">
         {CERT_BUNDLE_SKUS.map((sku) => (
           <form key={sku.id} action={startCheckout}>
             <input type="hidden" name="skuId" value={sku.id} />
-            <button
-              type="submit"
-              className={cn(
-                "relative block w-full rounded-lg border bg-white p-4 text-left transition-colors hover:border-navy/40 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ace focus-visible:ring-offset-2",
-                sku.badge && "border-2 border-ace bg-ace-bg",
-                !sku.badge && "border-border",
-              )}
-            >
-              {sku.badge ? (
-                <span className="absolute -top-2 right-3 rounded-full bg-ace px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-navy">
-                  {sku.badge}
-                </span>
-              ) : null}
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                {sku.name}
-              </p>
-              <p className="mt-1 font-serif text-3xl font-bold text-navy tabular-nums">
-                {formatPrice(sku.amountCents)}
-              </p>
-              <p className="mt-2 text-[11px] text-text-muted">{sku.blurb}</p>
+            <button type="submit" className={sku.badge ? "price-card is-featured" : "price-card"}>
+              {sku.badge ? <span className="price-badge">{sku.badge}</span> : null}
+              <span className="kpi-label">{sku.name}</span>
+              <span className="price-amount">{formatPrice(sku.amountCents)}</span>
+              <span className="field-hint">{sku.blurb}</span>
             </button>
           </form>
         ))}
       </div>
 
-      <div className="mt-6 rounded-lg border border-ace bg-ace-bg p-4">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ace-dark">
-          How bundles work
+      <section className="panel" style={{ marginTop: 18 }}>
+        <h2 className="panel-heading">How bundles work</h2>
+        <p className="field-hint" style={{ marginTop: -8 }}>
+          Certificates are issued to attendees from your shared balance across all courses. Each bundle you
+          buy is added to that balance.
         </p>
-        <p className="text-[12px] leading-relaxed text-text-mid">
-          Certificates are issued to attendees from your shared balance across
-          all courses. Each bundle you buy is added to that balance.
-        </p>
-      </div>
+      </section>
     </>
   );
 }

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { SelectField } from "@/components/ui/select-field";
 
 /*
   Login "I'm signing in as…" selector. Sign-in is unified: the account's
@@ -30,7 +32,7 @@ function Hint({ role }: { role: RoleKey }) {
       return (
         <>
           Manage course accreditation, credits, and certificates. New provider?{" "}
-          <Link className="text-ace-light underline" href="/signup?as=company">
+          <Link className="font-medium text-navy underline decoration-ace underline-offset-2" href="/signup?as=company">
             Create a company account
           </Link>
           , then request CE Company access.
@@ -56,7 +58,7 @@ function Hint({ role }: { role: RoleKey }) {
         <>
           State and provincial dental boards run license audits with Verify. New
           board?{" "}
-          <Link className="text-ace-light underline" href="/signup/board">
+          <Link className="font-medium text-navy underline decoration-ace underline-offset-2" href="/signup/board">
             Register your board
           </Link>
           .
@@ -70,28 +72,20 @@ function Hint({ role }: { role: RoleKey }) {
 export function LoginRoleSelector() {
   const [role, setRole] = useState<RoleKey>("individual");
   return (
-    <div className="mt-6">
-      <label
-        htmlFor="role-hint"
-        className="mb-1.5 block text-[10px] font-semibold text-white/50"
-      >
-        I&apos;m signing in as
-      </label>
-      <select
+    <Field>
+      <FieldLabel htmlFor="role-hint">I&apos;m signing in as</FieldLabel>
+      <SelectField
         id="role-hint"
         value={role}
-        onChange={(e) => setRole(e.target.value as RoleKey)}
-        className="w-full rounded-md border border-white/[0.12] bg-white/[0.07] px-3 py-2.5 text-xs text-white outline-none transition focus:border-ace/60 focus:bg-white/[0.09]"
-      >
-        {ROLES.map((r) => (
-          <option key={r.value} value={r.value} className="text-navy">
-            {r.label}
-          </option>
-        ))}
-      </select>
-      <p className="mt-2 text-[11px] leading-relaxed text-white/40">
+        onValueChange={(v) => setRole(v as RoleKey)}
+        options={ROLES.map((r) => ({ value: r.value, label: r.label }))}
+        // The sign-in brand panel highlights the matching product from this.
+        triggerProps={{ "data-role-select": role }}
+        aria-describedby="role-hint-description"
+      />
+      <FieldDescription id="role-hint-description" className="leading-relaxed">
         <Hint role={role} />
-      </p>
-    </div>
+      </FieldDescription>
+    </Field>
   );
 }

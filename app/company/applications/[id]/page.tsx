@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { resubmitApplication } from "@/lib/company/resubmit-actions";
@@ -19,6 +19,7 @@ import {
   legacyCourseRows,
 } from "@/lib/forms/application/legacy";
 import { AttachmentsCard } from "@/components/application-form/attachments-card";
+import { Button } from "@/components/ui/button";
 import {
   DetailSection,
   QuizPreviewCard,
@@ -68,11 +69,8 @@ export default async function CompanyApplicationDetailPage({
     : null;
 
   const backLink = (
-    <Link
-      href="/company/courses"
-      className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-navy hover:bg-surface"
-    >
-      ← Back to My Courses
+    <Link href="/company/courses" className="btn">
+      Back to My Courses
     </Link>
   );
 
@@ -88,18 +86,18 @@ export default async function CompanyApplicationDetailPage({
           subtitle={app.courseTitle ?? (adminAdded ? "Approved course" : "Migrated course")}
           action={backLink}
         />
-        <div className="max-w-2xl space-y-5">
-          <div className="rounded-md border border-border bg-surface p-4">
-            <p className="text-[12px] font-semibold text-navy">
+        <div className="stack" style={{ maxWidth: 720 }}>
+          <section className="panel">
+            <h2 className="panel-heading" style={{ marginBottom: 6 }}>
               {adminAdded ? "Added by AADB" : "Migrated course"}
-            </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-text-mid">
+            </h2>
+            <p className="field-hint" style={{ fontSize: 13, lineHeight: "19px" }}>
               {adminAdded
                 ? "This course was approved for CE outside DentalACE One and added to your account by AADB. Its original application is not on file, so full application details are not available. The course record below shows its details."
                 : "This course was migrated from the previous ACE records system. The original application predates DentalACE One and is not on file, so full application details are not available. The course record below shows the imported data."}{" "}
               If you have questions about this course, contact info@dentalace.org.
             </p>
-          </div>
+          </section>
           <DetailSection
             title="Course Record"
             rows={legacyCourseRows({
@@ -126,10 +124,10 @@ export default async function CompanyApplicationDetailPage({
           subtitle={app.courseTitle ?? "Submitted application"}
           action={backLink}
         />
-        <div className="rounded-md border border-red-300 bg-red-50 p-4 text-[13px] text-red-700">
-          We could not display this application&apos;s saved data. Please
-          contact info@dentalace.org and we will look into it.
-        </div>
+        <p className="banner banner-error" role="alert">
+          We could not display this application&apos;s saved data. Please contact info@dentalace.org and we
+          will look into it.
+        </p>
       </>
     );
   }
@@ -148,8 +146,8 @@ export default async function CompanyApplicationDetailPage({
         action={backLink}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-        <div className="space-y-5">
+      <div className="detail-grid page-wide">
+        <div className="stack">
           <DetailSection title="Organization & Contact" rows={organizationRows(data)} />
 
           <DetailSection title="Course Information" rows={courseInfoRows(data)} />
@@ -161,7 +159,7 @@ export default async function CompanyApplicationDetailPage({
           <AttachmentsCard title="Attachments" links={attachments} />
         </div>
 
-        <div className="space-y-5">
+        <div className="stack">
           <StatusCard
             status={app.status}
             submittedLabel={submittedLabel}
@@ -202,90 +200,59 @@ function StatusCard({
     : null;
 
   return (
-    <div className="rounded-lg border border-border bg-white p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] font-semibold text-navy">Status</p>
+    <section className="panel" aria-labelledby="status-heading">
+      <div className="panel-heading-row" style={{ marginBottom: 10 }}>
+        <h2 className="panel-heading" id="status-heading">Status</h2>
         <StatusBadge status={status} />
       </div>
 
-      {submittedLabel ? (
-        <p className="mt-2 text-[12px] text-text-mid">
-          Submitted {submittedLabel}.
-        </p>
-      ) : null}
+      <div className="stack-tight">
+        {submittedLabel ? <p className="field-hint">Submitted {submittedLabel}.</p> : null}
 
-      {status === "PENDING" ? (
-        <p className="mt-2 text-[12px] leading-relaxed text-text-mid">
-          AADB is reviewing this application. You will receive an email when a
-          decision is made.
-        </p>
-      ) : null}
-
-      {status === "APPROVED" ? (
-        <div className="mt-2 space-y-1.5 text-[12px] leading-relaxed text-text-mid">
-          {reviewedLabel ? <p>Approved {reviewedLabel}.</p> : null}
-          {courseIdNumber ? (
-            <p>
-              Course ID:{" "}
-              <span className="font-mono text-[11px] font-semibold text-navy">
-                {courseIdNumber}
-              </span>
-            </p>
-          ) : null}
-          <p>
-            Deliverables (attendee link, QR code, approval letter) are on{" "}
-            <Link href="/company/courses" className="text-ace-dark underline">
-              My Courses
-            </Link>
-            .
+        {status === "PENDING" ? (
+          <p className="field-hint">
+            AADB is reviewing this application. You will receive an email when a decision is made.
           </p>
-        </div>
-      ) : null}
+        ) : null}
+
+        {status === "APPROVED" ? (
+          <>
+            {reviewedLabel ? <p className="field-hint">Approved {reviewedLabel}.</p> : null}
+            {courseIdNumber ? (
+              <p className="field-hint">
+                Course ID: <span className="mono cell-strong">{courseIdNumber}</span>
+              </p>
+            ) : null}
+            <p className="field-hint">
+              Deliverables (attendee link, QR code, approval letter) are on{" "}
+              <Link href="/company/courses" className="text-link">
+                My Courses
+              </Link>
+              .
+            </p>
+          </>
+        ) : null}
+      </div>
 
       {status === "REJECTED" ? (
-        <div className="mt-3 rounded-md border border-red-300 bg-red-50 p-3">
-          <p className="text-[11px] font-semibold text-red-700">
-            Reviewer feedback{reviewedLabel ? ` (${reviewedLabel})` : ""}
-          </p>
-          <p className="mt-1 whitespace-pre-line text-[12px] leading-relaxed text-red-700">
-            {reviewerNotes ?? "No feedback was recorded for this decision."}
-          </p>
-          <form action={resubmitApplication} className="mt-3">
+        <div className="feedback-box is-rejected">
+          <p className="feedback-title">Reviewer feedback{reviewedLabel ? ` (${reviewedLabel})` : ""}</p>
+          <p className="feedback-body">{reviewerNotes ?? "No feedback was recorded for this decision."}</p>
+          <form action={resubmitApplication} className="feedback-actions">
             <input type="hidden" name="applicationId" value={applicationId} />
-            <button
-              type="submit"
-              className="rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-            >
+            <Button type="submit" size="sm">
               Revise and resubmit
-            </button>
-            <span className="ml-2 text-[11px] text-red-700/80">
-              Your original credit still covers this, so no new credit is required.
-            </span>
+            </Button>
+            <span className="field-hint">Your original credit still covers this, so no new credit is required.</span>
           </form>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
 function StatusBadge({ status }: { status: string }) {
-  if (status === "APPROVED") {
-    return (
-      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-        Approved
-      </span>
-    );
-  }
-  if (status === "REJECTED") {
-    return (
-      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
-        Rejected
-      </span>
-    );
-  }
-  return (
-    <span className="rounded-full bg-ace/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ace-dark">
-      Pending review
-    </span>
-  );
+  if (status === "APPROVED") return <span className="tag-approved">Approved</span>;
+  if (status === "REJECTED") return <span className="tag-rejected">Not approved</span>;
+  return <span className="tag-pending">Waiting for review</span>;
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { PageHeader } from "@/components/portal-shell";
+import { ConsolePageHeader as PageHeader } from "@/components/console/console-shell";
 import { requireDentalAce } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { reviseEvent } from "@/lib/company/resubmit-actions";
@@ -33,6 +33,7 @@ import { saveCompanyEventSurvey } from "@/lib/events/survey-actions";
 import { parseStoredSurvey } from "@/lib/events/survey-schemas";
 import { surveyResponseCounts } from "@/lib/events/survey-response-counts";
 import type { ApplicationStatus, EventType } from "@prisma/client";
+import { Button } from "@/components/ui/button";
 
 /*
   Company-facing event detail: everything a CE provider submitted for an event,
@@ -65,11 +66,11 @@ const TYPE_LABEL: Record<EventType, string> = {
   SELECTIVE_PER_COURSE: "Selective attendance · courses reused (per-course accreditation)",
 };
 
-const STATUS_STYLE: Record<ApplicationStatus, string> = {
-  DRAFT: "bg-surface-2 text-text-mid",
-  PENDING: "bg-ace-bg text-ace-dark",
-  APPROVED: "bg-green-100 text-green-700",
-  REJECTED: "bg-red-100 text-red-700",
+const STATUS_TAG: Record<ApplicationStatus, { label: string; className: string }> = {
+  DRAFT: { label: "Draft", className: "tag" },
+  PENDING: { label: "In review", className: "tag-pending" },
+  APPROVED: { label: "Approved", className: "tag-approved" },
+  REJECTED: { label: "Not approved", className: "tag-rejected" },
 };
 
 function fmtDate(d: Date | null): string | null {
@@ -168,32 +169,29 @@ export default async function CompanyEventDetailPage({
         })
       : null;
 
+  const status = STATUS_TAG[event.status];
+
   return (
     <>
       <PageHeader
         title={event.name || "Event"}
-        subtitle={`${event.eventDate}${event.eventType ? ` · ${TYPE_LABEL[event.eventType]}` : ""}`}
+        subtitle={[event.eventDate, event.eventType ? TYPE_LABEL[event.eventType] : null]
+          .filter(Boolean)
+          .join(" · ")}
         action={
-          <Link
-            href="/company/events"
-            className="rounded-md border border-border bg-white px-3 py-1.5 text-[11px] font-semibold text-navy hover:bg-surface"
-          >
-            ← Back to Events
+          <Link href="/company/events" className="btn">
+            Back to Events
           </Link>
         }
       />
 
-      <nav className="mb-5 flex gap-1 border-b border-border" aria-label="Event sections">
+      <nav className="tabs page-wide" aria-label="Event sections">
         {tabs.map((t) => (
           <Link
             key={t}
             href={`/company/events/${event.id}?tab=${t}`}
             aria-current={tab === t ? "page" : undefined}
-            className={
-              tab === t
-                ? "-mb-px border-b-2 border-ace px-3 py-2 text-[12px] font-semibold text-navy"
-                : "-mb-px border-b-2 border-transparent px-3 py-2 text-[12px] font-medium text-text-muted hover:text-navy"
-            }
+            className={tab === t ? "tab active" : "tab"}
           >
             {TAB_LABEL[t]}
           </Link>
@@ -201,87 +199,52 @@ export default async function CompanyEventDetailPage({
       </nav>
 
       {tab === "details" ? (
-        <div className="space-y-4">
-          <div className="rounded-lg border border-border bg-white p-5 text-[12px]">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="text-[13px] font-semibold text-navy">Summary</p>
-              <span
-                className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLE[event.status]}`}
-              >
-                {event.status}
-              </span>
+        <div className="stack">
+          <section className="panel" aria-labelledby="summary-heading">
+            <div className="panel-heading-row">
+              <h2 className="panel-heading" id="summary-heading">Summary</h2>
+              <span className={status.className}>{status.label}</span>
             </div>
-            <dl className="space-y-1.5">
-              <Row label="Event date" value={event.eventDate || "—"} />
-              <Row
-                label="Type"
-                value={event.eventType ? TYPE_LABEL[event.eventType] : "—"}
-              />
+            <dl className="kv-list">
+              <Row label="Event date" value={event.eventDate || "Not set"} />
+              <Row label="Type" value={event.eventType ? TYPE_LABEL[event.eventType] : "Not chosen"} />
               <Row
                 label="Total hours"
-                value={event.totalHours ? Number(event.totalHours).toFixed(1) : "—"}
+                value={event.totalHours ? Number(event.totalHours).toFixed(1) : "Not set"}
               />
-              {event.eventIdNumber ? (
-                <Row label="Event ID" value={event.eventIdNumber} />
-              ) : null}
+              {event.eventIdNumber ? <Row label="Event ID" value={event.eventIdNumber} mono /> : null}
               {fmtDate(event.submittedAt) ? (
                 <Row label="Submitted" value={fmtDate(event.submittedAt)!} />
               ) : null}
               {fmtDate(event.approvedAt) ? (
                 <Row label="Approved" value={fmtDate(event.approvedAt)!} />
               ) : null}
-              {fmtDate(event.expiresAt) ? (
-                <Row label="Expires" value={fmtDate(event.expiresAt)!} />
-              ) : null}
+              {fmtDate(event.expiresAt) ? <Row label="Expires" value={fmtDate(event.expiresAt)!} /> : null}
             </dl>
-            {/* Full org + contact, matching what the reviewer now sees. The
-                two summary rows here previously omitted address and phone. */}
-            {orgRows.length > 0 ? (
-              <div className="mt-4">
-                <DetailSection title="Organization & Contact" rows={orgRows} />
-              </div>
-            ) : null}
             {event.reviewerNotes ? (
-              <div
-                className={`mt-3 rounded-md border p-3 ${
-                  event.status === "REJECTED"
-                    ? "border-red-300 bg-red-50"
-                    : "border-ace/40 bg-ace-bg"
-                }`}
-              >
-                <p
-                  className={`text-[11px] font-semibold ${
-                    event.status === "REJECTED" ? "text-red-700" : "text-ace-dark"
-                  }`}
-                >
+              <div className={event.status === "REJECTED" ? "feedback-box is-rejected" : "feedback-box"}>
+                <p className="feedback-title">
                   Reviewer feedback
                   {event.status === "PENDING" ? " (this event is back under review)" : ""}
                 </p>
-                <p
-                  className={`mt-1 whitespace-pre-line text-[12px] leading-relaxed ${
-                    event.status === "REJECTED" ? "text-red-700" : "text-ace-dark"
-                  }`}
-                >
-                  {event.reviewerNotes}
-                </p>
+                <p className="feedback-body">{event.reviewerNotes}</p>
                 {event.status === "REJECTED" ? (
-                  <form action={reviseEvent} className="mt-3">
+                  <form action={reviseEvent} className="feedback-actions">
                     <input type="hidden" name="eventId" value={event.id} />
-                    <button
-                      type="submit"
-                      className="rounded-md bg-navy px-4 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-navy/90"
-                    >
+                    <Button type="submit" size="sm">
                       Revise and resubmit
-                    </button>
-                    <span className="ml-2 text-[11px] text-text-muted">
-                      Your original credit still covers this, so no new credit is
-                      required.
+                    </Button>
+                    <span className="field-hint">
+                      Your original credit still covers this, so no new credit is required.
                     </span>
                   </form>
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </section>
+
+          {/* Full org + contact, matching what the reviewer sees. */}
+          {orgRows.length > 0 ? <DetailSection title="Organization & Contact" rows={orgRows} /> : null}
 
           {event.eventType === "SELECTIVE_INLINE" && eventApp ? (
             <>
@@ -297,229 +260,204 @@ export default async function CompanyEventDetailPage({
       ) : null}
 
       {tab === "courses" ? (
-        <div className="space-y-4">
-          {showSessionApps ? (
-            <div className="rounded-lg border border-border bg-white p-5">
-              <p className="mb-1 text-[13px] font-semibold text-navy">
-                Sessions ({sessionApps.length}) · each accredited as its own course
-              </p>
-              <p className="mb-3 text-[11px] text-text-muted">
-                Each session was submitted as a full course application.
-              </p>
-              <div className="space-y-3">
-                {sessionApps.map((s, i) => (
-                  <details key={s.id} className="rounded-md border border-border" open={i === 0}>
-                    <summary className="cursor-pointer px-3 py-2 text-[12px] font-semibold text-navy">
-                      {i + 1}.{" "}
-                      {s.parsed.success ? s.parsed.data.courseTitle : "Session (unreadable)"}
-                      {s.parsed.success ? (
-                        <span className="font-normal text-text-muted">
-                          {" "}· {s.parsed.data.ceCreditHours.toFixed(1)} hrs
-                        </span>
-                      ) : null}
-                    </summary>
-                    {s.parsed.success ? (
-                      <div className="space-y-4 border-t border-border p-3">
-                        <DetailSection
-                          title="Course Information"
-                          rows={courseInfoRows(s.parsed.data)}
-                        />
-                        <DetailSection title="Course Creator" rows={creatorRows(s.parsed.data)} />
-                        <DetailSection title="Presenters" rows={presenterRows(s.parsed.data)} />
-                        <QuizPreviewCard title="Quiz" quiz={s.parsed.data.quiz} />
-                      </div>
-                    ) : (
-                      <p className="border-t border-border p-3 text-[12px] text-red-600">
-                        This session&apos;s application could not be displayed. Contact
-                        info@dentalace.org if you need it.
-                      </p>
-                    )}
-                  </details>
-                ))}
+        showSessionApps ? (
+          <section className="panel" aria-labelledby="sessions-heading">
+            <div className="panel-heading-row">
+              <div className="panel-heading-wrap">
+                <h2 className="panel-heading" id="sessions-heading">Sessions</h2>
+                <span className="section-count">{sessionApps.length}</span>
               </div>
+              <span className="panel-note">Each session is accredited as its own course</span>
             </div>
-          ) : event.eventType === "SELECTIVE_INLINE" ? (
-            <div className="rounded-lg border border-border bg-white p-5">
-              <p className="mb-1 text-[13px] font-semibold text-navy">
-                Sessions ({inlineSessions.length}) · course info + one question each
-              </p>
-              <p className="mb-3 text-[11px] text-text-muted">
-                Attendees can read each session&apos;s course information before
-                choosing the sessions they attended. A correct answer earns that
-                session&apos;s hours on the certificate.
-              </p>
-              <ul className="space-y-3">
-                {inlineSessions.map((s) => {
-                  // New sessions carry the full front-half application; parse it
-                  // as such, else fall back to the legacy step1-only slice.
-                  const full = applicationDataReadSchema
-                    .omit({ quiz: true })
-                    .safeParse(s.courseInfo ?? {});
-                  const fullData: ApplicationDataRead | null = full.success
-                    ? { ...full.data, quiz: [] }
-                    : null;
-                  const legacy = fullData
-                    ? null
-                    : sessionCourseInfoReadSchema.safeParse(s.courseInfo ?? {});
-                  const legacyRows =
-                    legacy && legacy.success ? sessionCourseInfoRows(legacy.data) : [];
-                  return (
-                    <li key={s.id} className="rounded-md border border-border p-3 text-[12px]">
-                      <p className="font-semibold text-navy">
-                        {s.name ?? "(untitled session)"}{" "}
-                        <span className="font-normal text-text-muted">
-                          · {s.durationHours ? Number(s.durationHours).toFixed(1) : "?"} hrs
-                        </span>
-                      </p>
+            <div className="stack">
+              {sessionApps.map((s, i) => (
+                <details key={s.id} className="session-item" open={i === 0}>
+                  <summary className="session-summary">
+                    <span className="cell-strong">
+                      {i + 1}. {s.parsed.success ? s.parsed.data.courseTitle : "Session (unreadable)"}
+                    </span>
+                    {s.parsed.success ? (
+                      <span className="row-meta">{s.parsed.data.ceCreditHours.toFixed(1)} hrs</span>
+                    ) : null}
+                  </summary>
+                  {s.parsed.success ? (
+                    <div className="session-body stack">
+                      <DetailSection title="Course Information" rows={courseInfoRows(s.parsed.data)} />
+                      <DetailSection title="Course Creator" rows={creatorRows(s.parsed.data)} />
+                      <DetailSection title="Presenters" rows={presenterRows(s.parsed.data)} />
+                      <QuizPreviewCard title="Quiz" quiz={s.parsed.data.quiz} />
+                    </div>
+                  ) : (
+                    <p className="session-body banner banner-error" style={{ marginBottom: 0 }}>
+                      This session&apos;s application could not be displayed. Contact info@dentalace.org if
+                      you need it.
+                    </p>
+                  )}
+                </details>
+              ))}
+            </div>
+          </section>
+        ) : event.eventType === "SELECTIVE_INLINE" ? (
+          <section className="panel" aria-labelledby="sessions-heading">
+            <div className="panel-heading-row">
+              <div className="panel-heading-wrap">
+                <h2 className="panel-heading" id="sessions-heading">Sessions</h2>
+                <span className="section-count">{inlineSessions.length}</span>
+              </div>
+              <span className="panel-note">Course information and one question each</span>
+            </div>
+            <p className="field-hint" style={{ marginTop: -6, marginBottom: 14, maxWidth: "70ch" }}>
+              Attendees can read each session&apos;s course information before choosing the sessions they
+              attended. A correct answer earns that session&apos;s hours on the certificate.
+            </p>
+            <ul className="stack" style={{ listStyle: "none" }}>
+              {inlineSessions.map((s) => {
+                // New sessions carry the full front-half application; parse it
+                // as such, else fall back to the legacy step1-only slice.
+                const full = applicationDataReadSchema.omit({ quiz: true }).safeParse(s.courseInfo ?? {});
+                const fullData: ApplicationDataRead | null = full.success ? { ...full.data, quiz: [] } : null;
+                const legacy = fullData ? null : sessionCourseInfoReadSchema.safeParse(s.courseInfo ?? {});
+                const legacyRows = legacy && legacy.success ? sessionCourseInfoRows(legacy.data) : [];
+                return (
+                  <li key={s.id} className="session-item">
+                    <div className="session-summary">
+                      <span className="cell-strong">{s.name ?? "Untitled session"}</span>
+                      <span className="row-meta">
+                        {s.durationHours ? Number(s.durationHours).toFixed(1) : "?"} hrs
+                      </span>
+                    </div>
+                    <div className="session-body stack">
                       {fullData ? (
-                        <div className="mt-2 space-y-4">
+                        <>
                           <DetailSection title="Course Information" rows={courseInfoRows(fullData)} />
                           <DetailSection title="Course Creator" rows={creatorRows(fullData)} />
                           <DetailSection title="Presenters" rows={presenterRows(fullData)} />
-                        </div>
+                        </>
                       ) : legacyRows.length > 0 ? (
-                        <div className="mt-2 rounded-md border border-border bg-surface/30">
+                        <div className="inset" style={{ marginTop: 0 }}>
                           <DetailRowsList rows={legacyRows} />
                         </div>
                       ) : (
-                        <p className="mt-2 text-[11px] text-text-muted">
-                          This session predates per-session course information.
-                        </p>
+                        <p className="field-hint">This session predates per-session course information.</p>
                       )}
                       <SessionQuestion question={s.question} label />
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : courseBackedSessions.length > 0 ? (
-            <div className="rounded-lg border border-border bg-white p-5">
-              <p className="mb-3 text-[13px] font-semibold text-navy">
-                Attached courses ({courseBackedSessions.length})
-              </p>
-              <ul className="space-y-1 text-[12px]">
-                {courseBackedSessions.map((s) => (
-                  <li key={s.id} className="flex justify-between gap-4">
-                    <span className="text-text-mid">
-                      {s.course?.application.courseTitle ?? "(course)"}
-                    </span>
-                    <span className="font-mono text-[11px] text-text-muted">
-                      {s.course?.courseIdNumber}
-                    </span>
+                    </div>
                   </li>
-                ))}
-              </ul>
+                );
+              })}
+            </ul>
+          </section>
+        ) : courseBackedSessions.length > 0 ? (
+          <section className="panel" aria-labelledby="attached-heading">
+            <div className="panel-heading-row">
+              <div className="panel-heading-wrap">
+                <h2 className="panel-heading" id="attached-heading">Attached courses</h2>
+                <span className="section-count">{courseBackedSessions.length}</span>
+              </div>
             </div>
-          ) : (
-            <div className="rounded-md border border-border bg-surface px-4 py-3 text-[12px] text-text-muted">
-              This event has no session records to show.
-            </div>
-          )}
-        </div>
+            <ul className="row-list">
+              {courseBackedSessions.map((s) => (
+                <li key={s.id} className="row-item">
+                  <div className="row-main">
+                    <span className="row-title">{s.course?.application.courseTitle ?? "Course"}</span>
+                    <span className="mono row-meta">{s.course?.courseIdNumber}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <p className="banner">This event has no session records to show.</p>
+        )
       ) : null}
 
       {tab === "assets" ? (
-        <div className="space-y-4">
-          {approvedAssets ? (
-            <div className="rounded-lg border border-border bg-white p-5 text-[12px]">
-              <p className="mb-3 text-[13px] font-semibold text-navy">Event assets</p>
-              <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-                {approvedAssets.qrViewUrl && approvedAssets.qrDownloadUrl ? (
-                  <span className="inline-flex flex-col items-center gap-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={approvedAssets.qrViewUrl}
-                      alt={`Attendee QR code for ${event.name || event.eventIdNumber}`}
-                      width={112}
-                      height={112}
-                      className="h-28 w-28 rounded-md border border-border bg-white p-1.5"
-                    />
-                    <a href={approvedAssets.qrDownloadUrl} className="text-ace-dark underline">
-                      Download QR
-                    </a>
-                  </span>
-                ) : (
-                  <span className="text-text-muted">QR unavailable</span>
-                )}
-                <div className="space-y-2">
-                  <p>
-                    <Link
-                      href={`/attend/event/${event.attendeeLinkToken}`}
-                      className="font-semibold text-ace-dark underline"
-                    >
-                      Attendee Link
-                    </Link>
-                    <span className="ml-2 text-text-muted">
-                      Share with attendees to claim their certificate.
-                    </span>
-                  </p>
-                  {approvedAssets.letterDownloadUrl ? (
-                    <p>
-                      <a
-                        href={approvedAssets.letterDownloadUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-ace-dark underline"
-                      >
-                        Approval Letter
-                      </a>
-                    </p>
-                  ) : null}
-                  <p>
+        approvedAssets ? (
+          <section className="panel" aria-labelledby="assets-heading">
+            <h2 className="panel-heading" id="assets-heading">Event assets</h2>
+            <div className="asset-grid">
+              {approvedAssets.qrViewUrl && approvedAssets.qrDownloadUrl ? (
+                <span className="qr-block">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={approvedAssets.qrViewUrl}
+                    alt={`Attendee QR code for ${event.name || event.eventIdNumber}`}
+                    width={112}
+                    height={112}
+                    className="qr-thumb qr-thumb-lg"
+                  />
+                  <a href={approvedAssets.qrDownloadUrl} className="text-link">
+                    Download QR
+                  </a>
+                </span>
+              ) : (
+                <span className="row-meta">QR unavailable</span>
+              )}
+              <ul className="row-list" style={{ flex: 1, minWidth: 240 }}>
+                <li className="row-item">
+                  <Link href={`/attend/event/${event.attendeeLinkToken}`} className="text-link">
+                    Attendee link
+                  </Link>
+                  <p className="row-meta">Share with attendees to claim their certificate.</p>
+                </li>
+                {approvedAssets.letterDownloadUrl ? (
+                  <li className="row-item">
                     <a
-                      href={`/api/events/${event.id}/badge`}
-                      className="font-semibold text-ace-dark underline"
-                      title="Download marketing logo"
+                      href={approvedAssets.letterDownloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-link"
                     >
-                      Marketing Logo
+                      Approval letter
                     </a>
-                  </p>
-                </div>
-              </div>
+                  </li>
+                ) : null}
+                <li className="row-item">
+                  <a href={`/api/events/${event.id}/badge`} className="text-link" title="Download marketing logo">
+                    Marketing logo
+                  </a>
+                </li>
+              </ul>
             </div>
-          ) : (
-            <div className="rounded-md border border-border bg-surface px-4 py-3 text-[12px] text-text-muted">
-              Assets become available after this event is approved.
-            </div>
-          )}
-        </div>
+          </section>
+        ) : (
+          <p className="banner">Assets become available after this event is approved.</p>
+        )
       ) : null}
+
       {tab === "survey" ? (
-        <div className="space-y-4">
-          <div className="rounded-lg border border-border bg-white p-5 text-[12px]">
-            <h2 className="text-balance text-[13px] font-semibold text-navy">Attendee survey</h2>
-            <p className="mt-1 max-w-prose text-pretty text-text-mid">
-              The survey is optional and ungraded. Attendees see it on the event link after the
-              quiz, and their answers never affect their score or credit hours. You can edit it at
-              any time; changes apply to attendees who open the link afterwards.
+        <>
+          <section className="panel" aria-labelledby="survey-heading">
+            <h2 className="panel-heading" id="survey-heading">Attendee survey</h2>
+            <p className="field-hint" style={{ marginTop: -8, maxWidth: "70ch" }}>
+              The survey is optional and ungraded. Attendees see it on the event link after the quiz, and
+              their answers never affect their score or credit hours. You can edit it at any time; changes
+              apply to attendees who open the link afterwards.
             </p>
-            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-text-mid">
-                <span className="font-semibold text-navy tabular-nums">{surveyResponses}</span>{" "}
+            <div className="survey-strip">
+              <p className="row-meta">
+                <span className="cell-strong">{surveyResponses}</span>{" "}
                 {surveyResponses === 1 ? "attendee has" : "attendees have"} responded
               </p>
-              <a
-                href={`/api/company/events/${event.id}/survey-export`}
-                className="inline-flex min-h-9 items-center justify-center rounded-md border border-border bg-white px-3 text-[12px] font-semibold text-navy hover:bg-surface"
-              >
+              <a href={`/api/company/events/${event.id}/survey-export`} className="btn">
                 Download responses (CSV)
               </a>
             </div>
-          </div>
-          <div className="rounded-lg border border-border bg-white p-5">
+          </section>
+          <section className="panel">
             <SurveyEditor eventId={event.id} initial={survey} action={saveCompanyEventSurvey} />
-          </div>
-        </div>
+          </section>
+        </>
       ) : null}
     </>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-text-muted">{label}</dt>
-      <dd className="text-right font-medium text-navy">{value}</dd>
+    <div className="kv-row">
+      <dt>{label}</dt>
+      <dd className={mono ? "mono" : undefined}>{value}</dd>
     </div>
   );
 }
