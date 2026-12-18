@@ -544,8 +544,14 @@ export async function sendSetPasswordLink(formData: FormData) {
     user.staffRole === "ADMIN" ? "Admin" : user.staffRole === "REVIEWER" ? "Reviewer" : "account";
   await sendEmail({
     to: user.email,
-    subject: StaffInviteEmail.subject(),
-    react: StaffInviteEmail({ firstName: user.firstName ?? "there", roleLabel, setPasswordUrl }),
+    subject: StaffInviteEmail.subject("resend"),
+    react: StaffInviteEmail({
+      firstName: user.firstName ?? "there",
+      roleLabel,
+      email: user.email,
+      setPasswordUrl,
+      kind: "resend",
+    }),
   }).catch((err) => console.error("[sendSetPasswordLink] email failed", err));
   if (process.env.NODE_ENV !== "production") {
     console.info(`[set-password:DEV_LINK] ${user.email} -> ${setPasswordUrl}`);
@@ -638,8 +644,14 @@ export async function createUserAccount(formData: FormData) {
     data.staffRole === "ADMIN" ? "Admin" : data.staffRole === "REVIEWER" ? "Reviewer" : "account";
   await sendEmail({
     to: data.email,
-    subject: StaffInviteEmail.subject(),
-    react: StaffInviteEmail({ firstName: data.firstName, roleLabel, setPasswordUrl }),
+    subject: StaffInviteEmail.subject("invite"),
+    react: StaffInviteEmail({
+      firstName: data.firstName,
+      roleLabel,
+      email: data.email,
+      setPasswordUrl,
+      kind: "invite",
+    }),
   }).catch((err) => console.error("[createUserAccount] invite email failed", err));
   if (process.env.NODE_ENV !== "production") {
     console.info(`[set-password:DEV_LINK] ${data.email} -> ${setPasswordUrl}`);

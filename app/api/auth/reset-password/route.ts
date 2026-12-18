@@ -3,10 +3,12 @@ import { z } from "zod";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { verifyResetPasswordToken } from "@/lib/auth/reset-password-token";
 import { confirmEmailAndActivate } from "@/lib/auth/activate-account";
+import { passwordSavedRedirect } from "@/lib/auth/login-messages";
 
 /*
   POST /api/auth/reset-password — consumes a signed reset token and sets the
-  user's Supabase Auth password (service-role). On success -> /login?reset=1.
+  user's Supabase Auth password (service-role). On success ->
+  /login?reset=1&email=..., so sign-in prefills the address it belongs to.
 
   Because clicking the emailed link proves inbox ownership, a successful reset
   also activates an unverified account (confirmEmailAndActivate) so the user is
@@ -50,7 +52,7 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createServiceRoleClient();
-  const { error } = await admin.auth.admin.updateUserById(userId, {
+  const { data, error } = await admin.auth.admin.updateUserById(userId, {
     password: parsed.data.password,
   });
   if (error) {
@@ -61,5 +63,5 @@ export async function POST(request: NextRequest) {
   // verified (no-op otherwise). Best-effort — never block the completed reset.
   await confirmEmailAndActivate(userId, origin).catch(() => {});
 
-  return NextResponse.redirect(`${origin}/login?reset=1`, 303);
+  return NextResponse.redirect(`${origin}${passwordSavedRedirect("reset", data?.user?.email)}`, 303);
 }

@@ -7,12 +7,17 @@ import { StatusMessage } from "@/components/entry/status-message";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { loginEmailPrefill, loginErrorMessage, loginInfoMessage } from "@/lib/auth/login-messages";
 import { getCurrentUser, homePathFor } from "@/lib/auth/session";
 
 /*
   Public sign-in. One account for the whole platform; access is by entitlement
   after sign-in. Public sign-up lives at /signup. Unverified accounts are blocked
   here and offered a resend.
+
+  Banner text lives in lib/auth/login-messages.ts. After a password is set or
+  reset the routes send ?email=, which prefills the address the password
+  belongs to.
 
   Layout: AuthShell, the approved Juice sign-in design (app/entry.css); fields
   use components/ui (app/forms.css).
@@ -24,26 +29,21 @@ export default async function LoginPage({
     error?: string;
     resent?: string;
     verified?: string;
+    set?: string;
     reset?: string;
     reset_sent?: string;
+    email?: string;
   }>;
 }) {
   // If already signed in, skip the form and route to the platform hub.
   const current = await getCurrentUser();
   if (current) redirect(homePathFor());
 
-  const { error, resent, verified, reset, reset_sent } = await searchParams;
-  const errorMessage = errorMessageFor(error);
+  const { error, resent, verified, set, reset, reset_sent, email } = await searchParams;
+  const errorMessage = loginErrorMessage(error);
   const unverified = error === "unverified";
-  const info = verified
-    ? "Your email is confirmed. Please sign in."
-    : resent
-      ? "Verification email sent. Check your inbox."
-      : reset
-        ? "Your password has been reset. Please sign in."
-        : reset_sent
-          ? "If that email is registered, we've sent a password reset link."
-          : null;
+  const info = loginInfoMessage({ verified, resent, set, reset, reset_sent });
+  const emailPrefill = loginEmailPrefill(email);
 
   return (
     <AuthShell title="Sign in" subtitle="Access ProTrack, DentalACE, and Verify with one account.">
@@ -62,6 +62,7 @@ export default async function LoginPage({
               type="email"
               autoComplete="email"
               placeholder="name@organization.org"
+              defaultValue={emailPrefill}
               required
             />
           </Field>
@@ -120,25 +121,4 @@ export default async function LoginPage({
       </AuthFooter>
     </AuthShell>
   );
-}
-
-function errorMessageFor(error: string | undefined): string | null {
-  switch (error) {
-    case "missing":
-      return "Email and password are required.";
-    case "invalid":
-      return "Invalid email or password.";
-    case "unverified":
-      return "Please confirm your email address before signing in.";
-    case "suspended":
-      return "This account has been suspended. Contact an administrator.";
-    case "verification":
-      return "That verification link is invalid or expired. Resend it below.";
-    case "noaccount":
-      return "No account found. Try creating one.";
-    case "forbidden":
-      return "You don't have access to that area.";
-    default:
-      return null;
-  }
 }
