@@ -21,6 +21,12 @@ import {
   type SurveyQuestionType,
 } from "@/lib/events/survey-schemas";
 import type { SurveySaveAction, SurveySaveState } from "@/lib/events/survey-save-state";
+import {
+  appendCopiedQuestions,
+  effectiveCopySource,
+  type CopiedSurveyQuestion,
+  type SurveyCopySource,
+} from "@/lib/events/survey-copy";
 
 /*
   Shared editor for an event's attendee survey, mounted on the company event
@@ -39,6 +45,10 @@ import type { SurveySaveAction, SurveySaveState } from "@/lib/events/survey-save
 
   No drag and drop and no animation: Move up / Move down buttons are keyboard
   and screen-reader friendly by default.
+
+  "Copy questions from another event" (copySources, same company only, loaded
+  by the page) appends that event's questions as new unsaved drafts. It is all
+  or nothing against SURVEY_MAX_QUESTIONS, and nothing persists until Save.
 
   Controls use components/ui (the Juice form design, app/forms.css); the card
   and list chrome around them uses the console classes (app/portal-ui.css,
@@ -79,6 +89,19 @@ function fromQuestion(q: SurveyQuestion): Draft {
   };
 }
 
+/** A copied question becomes a brand-new draft: fresh key, no id. */
+function fromCopy(q: CopiedSurveyQuestion): Draft {
+  return {
+    key: tempKey(),
+    type: q.type,
+    prompt: q.prompt,
+    required: q.required,
+    options: "options" in q ? [...q.options] : [],
+  };
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 function toPayload(d: Draft) {
   const base = { id: d.id, type: d.type, prompt: d.prompt, required: d.required };
   return isChoiceType(d.type) ? { ...base, options: d.options } : base;
@@ -113,10 +136,13 @@ export function SurveyEditor({
   eventId,
   initial,
   action,
+  copySources = [],
 }: {
   eventId: string;
   initial: SurveyQuestion[];
   action: SurveySaveAction;
+  /** Other events of the same company with at least one survey question. */
+  copySources?: SurveyCopySource[];
 }) {
   const [state, formAction, pending] = useActionState<SurveySaveState, FormData>(action, null);
   const [drafts, setDrafts] = useState<Draft[]>(() => initial.map(fromQuestion));
@@ -126,6 +152,12 @@ export function SurveyEditor({
   const [seenState, setSeenState] = useState<SurveySaveState>(state);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string; fallback?: string } | null>(null);
+  const [copyFrom, setCopyFrom] = useState(copySources[0]?.eventId ?? "");
+  // Derived at render (and read by the handler): a refreshed copySources list
+  // can drop the remembered id, so the select and the button fall back to the
+  // first source together.
+  const copySource = effectiveCopySource(copySources, copyFrom);
+  const [copyNotice, setCopyNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Adopt each new action result once (adjusting state during render rather
@@ -136,6 +168,8 @@ export function SurveyEditor({
       setDrafts(state.questions.map(fromQuestion));
       setErrors(NO_ERRORS);
       setDirty(false);
+      // "Save to keep them" is no longer true once they are saved.
+      setCopyNotice(null);
     } else if (state) {
       setErrors(mapErrors(state.errors, submittedKeys));
     }
@@ -187,6 +221,28 @@ export function SurveyEditor({
     ]);
     setDirty(true);
     setFocusRequest({ id: `${key}-prompt` });
+  }
+
+  function copyQuestions() {
+    const source = effectiveCopySource(copySources, copyFrom);
+    if (!source) return;
+    const result = appendCopiedQuestions(drafts, source.questions, SURVEY_MAX_QUESTIONS, fromCopy);
+    if (!result.ok) {
+      setCopyNotice({
+        ok: false,
+        text:
+          result.room === 0
+            ? `The survey already has ${SURVEY_MAX_QUESTIONS} questions, the limit. Delete some before copying.`
+            : `${source.label} has ${plural(result.needed, "question", "questions")}, but only ${result.room} more ${result.room === 1 ? "fits" : "fit"} (limit ${SURVEY_MAX_QUESTIONS}). Nothing was added.`,
+      });
+      return;
+    }
+    setDrafts(result.list);
+    setDirty(true);
+    setCopyNotice({
+      ok: true,
+      text: `Added ${plural(result.added, "question", "questions")} from ${source.label}. Save to keep them.`,
+    });
   }
 
   function move(key: string, dir: -1 | 1) {
@@ -275,6 +331,50 @@ export function SurveyEditor({
         aria-busy={pending}
         style={{ minWidth: 0, opacity: pending ? 0.6 : undefined }}
       >
+        {copySources.length > 0 ? (
+          <div className="inset" style={{ marginTop: 0, marginBottom: 12 }}>
+            <Field>
+              <FieldLabel htmlFor="survey-copy-source">Copy questions from another event</FieldLabel>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                  {/* No name: the choice is client state, never posted with the survey. */}
+                  <SelectField
+                    id="survey-copy-source"
+                    value={copySource?.eventId ?? ""}
+                    onValueChange={(value) => {
+                      setCopyFrom(value);
+                      setCopyNotice(null);
+                    }}
+                    options={copySources.map((s) => ({
+                      value: s.eventId,
+                      label: `${s.label} (${plural(s.questions.length, "question", "questions")})`,
+                    }))}
+                    aria-invalid={copyNotice && !copyNotice.ok ? true : undefined}
+                    aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={copyQuestions}
+                  aria-describedby={copyNotice ? "survey-copy-notice" : undefined}
+                >
+                  Add questions
+                </Button>
+              </div>
+              {/* Always mounted so screen readers announce the result. */}
+              <p
+                id="survey-copy-notice"
+                role="status"
+                aria-live="polite"
+                className="field-hint"
+                style={copyNotice && !copyNotice.ok ? { color: "var(--crit-text)" } : undefined}
+              >
+                {copyNotice?.text}
+              </p>
+            </Field>
+          </div>
+        ) : null}
+
         {drafts.length === 0 ? (
           <div
             className="inset"

@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { saveAdminEventSurvey } from "@/lib/events/survey-actions";
 import { parseStoredSurvey } from "@/lib/events/survey-schemas";
 import { surveyResponseCounts } from "@/lib/events/survey-response-counts";
+import { surveyCopySources } from "@/lib/events/survey-copy-sources";
 
 /*
   ADMIN editor for an event's attendee survey, reached from the Event surveys
@@ -49,7 +50,12 @@ export default async function AdminEventSurveyPage({
   const enabled = event.company.surveyEnabled;
   const questions = parseStoredSurvey(event.survey);
   if (!enabled && questions.length === 0) notFound();
-  const responses = (await surveyResponseCounts([event.id])).get(event.id) ?? 0;
+  // Copy sources feed the editor only; the read-only preview never copies.
+  const [counts, copySources] = await Promise.all([
+    surveyResponseCounts([event.id]),
+    enabled ? surveyCopySources(event.company.id, event.id) : Promise.resolve([]),
+  ]);
+  const responses = counts.get(event.id) ?? 0;
   const title = event.name || event.eventIdNumber || "Untitled event";
 
   return (
@@ -118,7 +124,12 @@ export default async function AdminEventSurveyPage({
           aria-labelledby={enabled ? "survey-editor-heading" : "survey-preview-heading"}
         >
           {enabled ? (
-            <SurveyEditor eventId={event.id} initial={questions} action={saveAdminEventSurvey} />
+            <SurveyEditor
+              eventId={event.id}
+              initial={questions}
+              action={saveAdminEventSurvey}
+              copySources={copySources}
+            />
           ) : (
             <>
               <h2 className="panel-heading" id="survey-preview-heading">
