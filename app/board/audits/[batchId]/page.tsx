@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { z } from "zod";
 import { ComplianceStatus } from "@prisma/client";
 import { ConsolePageHeader } from "@/components/console/console-shell";
 import { BatchStatusPill, COMPLIANCE_LABEL, ComplianceStatusPill } from "@/components/board/status-pills";
@@ -31,6 +32,10 @@ export default async function AuditBatchPage({
   const { batchId } = await params;
   const { status: raw } = await searchParams;
   const filter = isStatus(raw?.toUpperCase()) ? (raw!.toUpperCase() as ComplianceStatus) : null;
+
+  // The id is a UUID column; a malformed one (a typo, a truncated link) makes
+  // Prisma throw instead of reaching notFound(). Send it to the 404 instead.
+  if (!z.guid().safeParse(batchId).success) notFound();
 
   const batch = await prisma.auditBatch.findFirst({
     where: { id: batchId, boardId: board.id },
