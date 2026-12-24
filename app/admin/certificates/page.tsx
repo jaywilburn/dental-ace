@@ -4,21 +4,23 @@ import { requireStaff } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl } from "@/lib/storage";
 import { regenerateCertificateAction } from "@/lib/certificates/regenerate-actions";
+import { correctCertificateAction } from "@/lib/certificates/correct-actions";
+import { LICENSE_TYPES } from "@/lib/certificates/correct-rules";
 import { REGENERATE_REASON_MAX, certificateSearchWhere } from "@/lib/certificates/regenerate-rules";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { CheckboxRow, Textarea } from "@/components/ui/input";
+import { CheckboxRow, Input, NativeSelect, Textarea } from "@/components/ui/input";
 
 /*
-  Admin certificate lookup with a "Generate PDF" control
-  (lib/certificates/regenerate-actions.ts). About 4,800 certificates came over
+  Admin certificate lookup with two controls: "Generate PDF"
+  (lib/certificates/regenerate-actions.ts) and "Correct details", which fixes the
+  attendee name, license number or license type and reissues the certificate
+  (lib/certificates/correct-actions.ts). About 4,800 certificates came over
   in the legacy import without a PDF, so their attendees had nothing to download
   and providers had no link in the Certificate Log. Search by attendee email,
   name, legacy number or certificate id; nothing loads until there is a search.
 
-  Hidden duplicate legacy copies are left out, as in the Certificate Log. Event
-  certificates are listed but cannot be regenerated here; every one of them got
-  its PDF at issue.
+  Hidden duplicate legacy copies are left out, as in the Certificate Log.
 */
 
 const LIMIT = 50;
@@ -46,6 +48,8 @@ export default async function AdminCertificatesPage({
           id: true,
           attendeeName: true,
           attendeeEmail: true,
+          licenseNumber: true,
+          licenseType: true,
           legacyCertNumber: true,
           issuedAt: true,
           certPdfUrl: true,
@@ -66,7 +70,7 @@ export default async function AdminCertificatesPage({
     <div className="page-wide">
       <PageHeader
         title="Certificates"
-        subtitle="Find an attendee's certificate, download it, or create and email its PDF"
+        subtitle="Find an attendee's certificate, download it, correct its details, or email a new copy"
       />
 
       <form method="get" className="row-actions" style={{ marginBottom: 14, maxWidth: 560, flexWrap: "nowrap" }}>
@@ -125,12 +129,19 @@ export default async function AdminCertificatesPage({
                   const idNumber = c.course?.courseIdNumber ?? c.event?.eventIdNumber ?? null;
                   const download = downloads[i];
                   return (
-                    <tr key={c.id}>
+                    // Top-aligned so the attendee stays beside the buttons when a form is open.
+                    <tr key={c.id} className="[&>td]:align-top!">
                       <td>
                         <span className="cell-course">{c.attendeeName}</span>
                         <span className="cell-sub">
                           {c.attendeeEmail}
                         </span>
+                        {c.licenseNumber ? (
+                          <span className="cell-id" style={{ display: "block" }}>
+                            License {c.licenseType ? `${c.licenseType} ` : ""}
+                            {c.licenseNumber}
+                          </span>
+                        ) : null}
                       </td>
                       <td>
                         <span className="cell-course">{title}</span>
@@ -162,9 +173,7 @@ export default async function AdminCertificatesPage({
                         )}
                       </td>
                       <td>
-                        {c.eventId ? (
-                          <span className="field-hint">Not available for events</span>
-                        ) : (
+                        <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
                           <details className="group">
                             <summary className={c.certPdfUrl ? "btn" : "btn btn-primary"}>
                               <span className="group-open:hidden">{c.certPdfUrl ? "Regenerate PDF" : "Generate PDF"}</span>
@@ -175,7 +184,7 @@ export default async function AdminCertificatesPage({
                               <input type="hidden" name="q" value={q} />
                               <FieldGroup>
                                 <FieldDescription>
-                                  Creates the certificate PDF from the current course details and saves it, so the
+                                  Creates the certificate PDF from the current record and saves it, so the
                                   provider can download it too. Recorded in the Audit Log.
                                 </FieldDescription>
                                 <CheckboxRow name="sendEmail" defaultChecked>
@@ -202,7 +211,89 @@ export default async function AdminCertificatesPage({
                               </FieldGroup>
                             </form>
                           </details>
-                        )}
+                          <details className="group">
+                            <summary className="btn">
+                              <span className="group-open:hidden">Correct details</span>
+                              <span className="hidden group-open:inline">Cancel</span>
+                            </summary>
+                            <form action={correctCertificateAction} className="inset" style={{ width: 288 }}>
+                              <input type="hidden" name="certificateId" value={c.id} />
+                              <input type="hidden" name="q" value={q} />
+                              <FieldGroup>
+                                <FieldDescription>
+                                  Fixes this certificate and replaces its PDF. No certificate credit is used. Old and new
+                                  values are recorded in the Audit Log.
+                                </FieldDescription>
+                                <Field>
+                                  <FieldLabel htmlFor={`correct-${c.id}-number`}>License number</FieldLabel>
+                                  <Input
+                                    id={`correct-${c.id}-number`}
+                                    name="licenseNumber"
+                                    defaultValue={c.licenseNumber ?? ""}
+                                    maxLength={100}
+                                    autoComplete="off"
+                                  />
+                                </Field>
+                                <Field>
+                                  <FieldLabel htmlFor={`correct-${c.id}-type`}>License type</FieldLabel>
+                                  <NativeSelect
+                                    id={`correct-${c.id}-type`}
+                                    name="licenseType"
+                                    defaultValue={c.licenseType ?? ""}
+                                  >
+                                    <option value="">None given</option>
+                                    {c.licenseType && !LICENSE_TYPES.some((t) => t.value === c.licenseType) ? (
+                                      <option value={c.licenseType}>{c.licenseType}</option>
+                                    ) : null}
+                                    {LICENSE_TYPES.map((t) => (
+                                      <option key={t.value} value={t.value}>
+                                        {t.label}
+                                      </option>
+                                    ))}
+                                  </NativeSelect>
+                                </Field>
+                                <Field>
+                                  <FieldLabel htmlFor={`correct-${c.id}-name`} required>
+                                    Attendee name
+                                  </FieldLabel>
+                                  <Input
+                                    id={`correct-${c.id}-name`}
+                                    name="attendeeName"
+                                    defaultValue={c.attendeeName}
+                                    required
+                                    minLength={2}
+                                    maxLength={200}
+                                    autoComplete="off"
+                                  />
+                                  <FieldDescription>
+                                    Fix a misspelling only. Never move a certificate to another person.
+                                  </FieldDescription>
+                                </Field>
+                                <CheckboxRow name="sendEmail" defaultChecked>
+                                  <span style={{ wordBreak: "break-all" }}>Email the new copy to {c.attendeeEmail}</span>
+                                </CheckboxRow>
+                                <Field>
+                                  <FieldLabel htmlFor={`correct-${c.id}-reason`} required>
+                                    Reason
+                                  </FieldLabel>
+                                  <Textarea
+                                    id={`correct-${c.id}-reason`}
+                                    name="reason"
+                                    required
+                                    maxLength={REGENERATE_REASON_MAX}
+                                    rows={2}
+                                    placeholder="e.g. Attendee entered the wrong license number"
+                                  />
+                                </Field>
+                                <FormActions divider={false}>
+                                  <Button type="submit" size="sm">
+                                    Save correction
+                                  </Button>
+                                </FormActions>
+                              </FieldGroup>
+                            </form>
+                          </details>
+                        </div>
                       </td>
                     </tr>
                   );

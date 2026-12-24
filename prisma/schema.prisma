@@ -298,6 +298,13 @@ enum AdminAuditAction {
   // carries certificateId, legacyCertNumber, courseIdNumber, companyId,
   // companyName, attendeeEmail, hadPdf, emailed, emailError and reason.
   CERTIFICATE_REGENERATED
+  // An admin corrected the attendee name, license number or license type on an
+  // issued certificate (lib/certificates/correct.ts), in the SAME transaction as
+  // the change. targetUserId is null; details carries certificateId, companyId,
+  // companyName, courseIdNumber or eventIdNumber, attendeeEmail, reason and a
+  // from/to pair for each field that changed. The new PDF and its email are
+  // recorded separately, as CERTIFICATE_REGENERATED.
+  CERTIFICATE_DETAILS_CORRECTED
   // A committee reviewer approved a pending course application or event
   // (lib/reviewer/committee.ts). Written in the SAME transaction as the
   // review_approvals row; the third live approval also accredits the item.

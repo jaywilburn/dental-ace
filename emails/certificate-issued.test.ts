@@ -32,4 +32,13 @@ describe("CertificateIssuedEmail", () => {
     expect(html).not.toContain(RESENT_LINE);
     expect(html).toContain("You passed the course quiz");
   });
+
+  it("tells the attendee a corrected certificate replaces the earlier copy", async () => {
+    const html = await render(CertificateIssuedEmail({ ...PROPS, corrected: true }));
+    expect(html).toContain("This is a corrected certificate. It replaces the copy we sent you before.");
+    expect(html).not.toContain(RESENT_LINE);
+    expect(CertificateIssuedEmail.subject({ ...PROPS, corrected: true })).toBe(
+      "Your corrected CE Certificate: MYO Circle · DentalACE",
+    );
+  });
 });

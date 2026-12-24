@@ -68,7 +68,7 @@ describe("checkRegenerable", () => {
     });
   });
 
-  it("refuses an event certificate", () => {
+  it("refuses an event certificate whose event was not loaded (the script path)", () => {
     expect(checkRegenerable(legacyRow({ eventId: "e1", course: null }))).toEqual({
       ok: false,
       error: "Event certificates cannot be regenerated here.",
@@ -214,5 +214,90 @@ describe("checkRegenerable: CE hours", () => {
     const row = legacyRow();
     row.course!.application.ceHours = "0.00";
     expect(checkRegenerable(row).ok).toBe(false);
+  });
+});
+
+function eventRow(overrides: Partial<RegenerateCertRow> = {}): RegenerateCertRow {
+  return legacyRow({
+    eventId: "e1",
+    course: null,
+    legacyCertNumber: null,
+    deliveryMethod: "LIVE In Person",
+    licenseNumber: "12345",
+    ceHours: "3.00",
+    attendedSessionIds: ["s2", "s1"],
+    company: { name: "AADB" },
+    event: {
+      name: "Annual Meeting",
+      eventIdNumber: "ACE-EVT-2026-00026",
+      attendeeLinkToken: "tok_evt",
+      sessions: [
+        { id: "s1", name: "Ethics", durationHours: "1.00", course: null },
+        { id: "s2", name: null, durationHours: null, course: { application: { courseTitle: "Airway", ceHours: "2.00" } } },
+        { id: "s3", name: "Not attended", durationHours: "1.00", course: null },
+      ],
+    },
+    ...overrides,
+  });
+}
+
+describe("event certificates", () => {
+  it("accepts an event certificate with its event loaded", () => {
+    expect(checkRegenerable(eventRow())).toEqual({ ok: true });
+  });
+
+  it("refuses an event certificate with no hours", () => {
+    expect(checkRegenerable(eventRow({ ceHours: null }))).toEqual({
+      ok: false,
+      error: "This event certificate has no CE hours recorded, so it cannot be printed.",
+    });
+  });
+
+  it("refuses when a credited session no longer exists, rather than dropping it from the certificate", () => {
+    expect(checkRegenerable(eventRow({ attendedSessionIds: ["s1", "gone"] }))).toEqual({
+      ok: false,
+      error: "A session on this certificate no longer exists on the event, so it cannot be printed.",
+    });
+  });
+
+  it("prints the stored hours and only the credited sessions, in the order first issued", () => {
+    const doc = certificateDocument(eventRow(), { baseUrl: BASE, claimUrl: "https://claim" });
+    expect(doc.kind).toBe("event");
+    expect(doc.filename).toBe("ACE-EVT-2026-00026-certificate.pdf");
+    expect(doc.pdfInput).toMatchObject({
+      eventName: "Annual Meeting",
+      eventIdNumber: "ACE-EVT-2026-00026",
+      certificateId: CERT_ID,
+      ceHours: 3,
+      sessions: ["Airway", "Ethics"],
+      sessionHours: [2, 1],
+      licenseNumber: "12345",
+      deliveryMethod: "LIVE In Person",
+      companyName: "AADB",
+    });
+    expect(doc.emailProps).toMatchObject({
+      courseTitle: "Annual Meeting",
+      courseIdNumber: "ACE-EVT-2026-00026",
+      ceHours: 3,
+      verifyUrl: `${BASE}/attend/event/tok_evt`,
+    });
+  });
+
+  it("leaves per-session hours off when they no longer add up to the certificate's hours", () => {
+    const doc = certificateDocument(eventRow({ ceHours: "2.50" }), { baseUrl: BASE, claimUrl: "x" });
+    expect(doc.pdfInput).toMatchObject({ ceHours: 2.5, sessions: ["Airway", "Ethics"], sessionHours: undefined });
+  });
+
+  it("prints no session list for a full-attendance event", () => {
+    const doc = certificateDocument(eventRow({ attendedSessionIds: [] }), { baseUrl: BASE, claimUrl: "x" });
+    expect(doc.pdfInput).toMatchObject({ sessions: [] });
+  });
+});
+
+describe("corrected copies", () => {
+  it("tells the attendee it replaces the earlier copy, not that it is the same one resent", () => {
+    const doc = certificateDocument(legacyRow(), { baseUrl: BASE, claimUrl: "x" }, { corrected: true });
+    expect(doc.emailProps.corrected).toBe(true);
+    expect(doc.emailProps.resent).toBe(false);
   });
 });

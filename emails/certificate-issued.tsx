@@ -20,6 +20,8 @@ export type CertificateIssuedProps = {
   replacesPrevious?: boolean;
   /** Regenerated and sent again (lib/certificates/regenerate.ts), possibly months after the course. */
   resent?: boolean;
+  /** The name or license details were corrected (lib/certificates/correct.ts). */
+  corrected?: boolean;
 };
 
 export default function CertificateIssuedEmail({
@@ -33,6 +35,7 @@ export default function CertificateIssuedEmail({
   claimUrl,
   replacesPrevious,
   resent,
+  corrected,
 }: CertificateIssuedProps) {
   return (
     <BrandEmail
@@ -63,6 +66,19 @@ export default function CertificateIssuedEmail({
           }}
         >
           This is a copy of your certificate, sent again so you have it on file.
+        </Text>
+      ) : null}
+      {corrected ? (
+        <Text
+          style={{
+            margin: "0 0 14px 0",
+            fontSize: 14,
+            lineHeight: 1.65,
+            color: emailColors.textMid,
+          }}
+        >
+          This is a corrected certificate. It replaces the copy we sent you
+          before. Please discard the earlier one.
         </Text>
       ) : null}
       {replacesPrevious ? (
@@ -107,5 +123,5 @@ export default function CertificateIssuedEmail({
   );
 }
 
-CertificateIssuedEmail.subject = ({ courseTitle }: CertificateIssuedProps) =>
-  `Your CE Certificate: ${courseTitle} · DentalACE`;
+CertificateIssuedEmail.subject = ({ courseTitle, corrected }: CertificateIssuedProps) =>
+  `Your ${corrected ? "corrected " : ""}CE Certificate: ${courseTitle} · DentalACE`;

@@ -8,7 +8,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
   A preview sends only to the preview address and writes nothing.
 */
 
-const { renderPdf } = vi.hoisted(() => ({ renderPdf: vi.fn() }));
+const { renderPdf, renderEventPdf } = vi.hoisted(() => ({ renderPdf: vi.fn(), renderEventPdf: vi.fn() }));
+vi.mock("@/lib/pdf/event-certificate", () => ({ renderEventCertificatePdf: renderEventPdf }));
 vi.mock("@/lib/pdf/certificate", () => ({ renderCertificatePdf: renderPdf }));
 vi.mock("@/lib/protrack/cert-claim-token", () => ({ signCertClaimToken: (id: string) => `signed-${id}` }));
 
@@ -64,6 +65,7 @@ const INPUT = { certificateId: CERT_ID, actorUserId: "admin-1", sendEmail: true,
 beforeEach(() => {
   vi.clearAllMocks();
   renderPdf.mockResolvedValue(PDF);
+  renderEventPdf.mockResolvedValue(PDF);
 });
 
 describe("regenerateCertificate", () => {
@@ -200,5 +202,32 @@ describe("regenerateCertificate", () => {
     expect(deps.uploadPdf).not.toHaveBeenCalled();
     expect(tx.issuedCertificate.update).not.toHaveBeenCalled();
     expect(tx.adminAuditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("renders an event certificate with the event layout and audits its event", async () => {
+    const { deps, tx } = makeDeps();
+    deps.db.issuedCertificate.findUnique.mockResolvedValue(
+      row({
+        eventId: "e1",
+        course: null,
+        ceHours: 1,
+        attendedSessionIds: ["s1"],
+        event: {
+          name: "Annual Meeting",
+          eventIdNumber: "ACE-EVT-2026-00026",
+          attendeeLinkToken: "tok_evt",
+          sessions: [{ id: "s1", name: "Ethics", durationHours: 1, course: null }],
+        },
+      }) as never,
+    );
+    const result = await regenerateCertificate(deps as unknown as RegenerateDeps, INPUT);
+    expect(result).toMatchObject({ status: "done", emailed: true });
+    expect(renderEventPdf).toHaveBeenCalledWith(expect.objectContaining({ eventName: "Annual Meeting", sessions: ["Ethics"] }));
+    expect(renderPdf).not.toHaveBeenCalled();
+    expect(tx.adminAuditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        details: expect.objectContaining({ courseIdNumber: null, eventIdNumber: "ACE-EVT-2026-00026" }),
+      }),
+    });
   });
 });
