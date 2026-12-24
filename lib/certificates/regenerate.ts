@@ -1,7 +1,8 @@
 import "server-only";
 import type { ReactElement } from "react";
-import { AdminAuditAction, type PrismaClient } from "@prisma/client";
+import { AdminAuditAction, type Prisma, type PrismaClient } from "@prisma/client";
 import { renderCertificatePdf } from "@/lib/pdf/certificate";
+import { renderEventCertificatePdf } from "@/lib/pdf/event-certificate";
 import { signCertClaimToken } from "@/lib/protrack/cert-claim-token";
 import CertificateIssuedEmail from "@/emails/certificate-issued";
 import { certificateDocument, checkRegenerable } from "@/lib/certificates/regenerate-rules";
@@ -11,9 +12,9 @@ import { certificateDocument, checkRegenerable } from "@/lib/certificates/regene
   the attendee, then set cert_pdf_url and write one CERTIFICATE_REGENERATED
   audit row in the same transaction.
 
-  Shared by the admin control (lib/certificates/regenerate-actions.ts) and the
-  one-off script (scripts/regenerate-certificates.ts). Storage and email come in
-  as deps because the script cannot use the app's helpers (it runs with its own
+  Shared by the admin controls (regenerate-actions.ts, and correct.ts after a
+  correction) and the one-off script (scripts/regenerate-certificates.ts).
+  Storage and email come in as deps because the script cannot use the app's helpers (it runs with its own
   Prisma client, storage client and Resend client, like the other scripts).
 
   Order matters. The PDF is stored before anything is sent, so a certificate an
@@ -24,6 +25,49 @@ import { certificateDocument, checkRegenerable } from "@/lib/certificates/regene
   Email goes only to the address on the record. The ProTrack claim link in it is
   safe only because it reaches that inbox (app/api/protrack/claim-certificate).
 */
+
+/** Everything checkRegenerable and certificateDocument read, course or event. */
+export const REGENERATE_SELECT = {
+  id: true,
+  passed: true,
+  eventId: true,
+  supersededAt: true,
+  attendeeName: true,
+  attendeeEmail: true,
+  licenseNumber: true,
+  licenseType: true,
+  deliveryMethod: true,
+  completedAt: true,
+  issuedAt: true,
+  legacyCertNumber: true,
+  certPdfUrl: true,
+  companyId: true,
+  company: { select: { name: true } },
+  course: {
+    select: {
+      courseIdNumber: true,
+      attendeeLinkToken: true,
+      application: { select: { courseTitle: true, ceHours: true, deliveryMethod: true } },
+    },
+  },
+  ceHours: true,
+  attendedSessionIds: true,
+  event: {
+    select: {
+      name: true,
+      eventIdNumber: true,
+      attendeeLinkToken: true,
+      sessions: {
+        select: {
+          id: true,
+          name: true,
+          durationHours: true,
+          course: { select: { application: { select: { courseTitle: true, ceHours: true } } } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.IssuedCertificateSelect;
 
 export type RegenerateDeps = {
   db: Pick<PrismaClient, "issuedCertificate" | "$transaction">;
@@ -43,6 +87,8 @@ export type RegenerateInput = {
   actorUserId: string;
   sendEmail: boolean;
   reason: string;
+  /** The details were just corrected (lib/certificates/correct.ts): the email says it replaces the old copy. */
+  corrected?: boolean;
   /** Send the email to this address only, with a [TEST] subject, and write nothing. */
   previewTo?: string;
 };
@@ -71,43 +117,27 @@ export async function regenerateCertificate(
 ): Promise<RegenerateOutcome> {
   const row = await deps.db.issuedCertificate.findUnique({
     where: { id: input.certificateId },
-    select: {
-      id: true,
-      passed: true,
-      eventId: true,
-      supersededAt: true,
-      attendeeName: true,
-      attendeeEmail: true,
-      licenseNumber: true,
-      deliveryMethod: true,
-      completedAt: true,
-      issuedAt: true,
-      legacyCertNumber: true,
-      certPdfUrl: true,
-      companyId: true,
-      company: { select: { name: true } },
-      course: {
-        select: {
-          courseIdNumber: true,
-          attendeeLinkToken: true,
-          application: { select: { courseTitle: true, ceHours: true, deliveryMethod: true } },
-        },
-      },
-    },
+    select: REGENERATE_SELECT,
   });
 
   const check = checkRegenerable(row);
   if (!check.ok) return { status: "refused", error: check.error };
   const cert = row!;
 
-  const doc = certificateDocument(cert, {
-    baseUrl: deps.baseUrl,
-    claimUrl: `${deps.baseUrl}/api/protrack/claim-certificate?token=${signCertClaimToken(cert.id)}`,
-  });
+  const doc = certificateDocument(
+    cert,
+    {
+      baseUrl: deps.baseUrl,
+      claimUrl: `${deps.baseUrl}/api/protrack/claim-certificate?token=${signCertClaimToken(cert.id)}`,
+    },
+    { corrected: input.corrected },
+  );
   const subject = CertificateIssuedEmail.subject(doc.emailProps);
   let pdf: Buffer;
   try {
-    pdf = await renderCertificatePdf(doc.pdfInput);
+    pdf = await (doc.kind === "event"
+      ? renderEventCertificatePdf(doc.pdfInput)
+      : renderCertificatePdf(doc.pdfInput));
   } catch (err) {
     return { status: "failed", error: `The PDF could not be created: ${errorText(err)}` };
   }
@@ -146,7 +176,8 @@ export async function regenerateCertificate(
   }
 
   const hadPdf = cert.certPdfUrl !== null;
-  const courseIdNumber = cert.course!.courseIdNumber;
+  const courseIdNumber = cert.course?.courseIdNumber ?? null;
+  const eventIdNumber = cert.event?.eventIdNumber ?? null;
   try {
     await deps.db.$transaction(async (tx) => {
       await tx.issuedCertificate.update({ where: { id: cert.id }, data: { certPdfUrl: doc.pdfPath } });
@@ -156,13 +187,14 @@ export async function regenerateCertificate(
           // Attendees have no account; identity lives in details.
           targetUserId: null,
           action: AdminAuditAction.CERTIFICATE_REGENERATED,
-          summary: `${hadPdf ? "Regenerated" : "Generated"} the certificate PDF for ${cert.attendeeEmail} on ${courseIdNumber} ("${cert.company.name}")${
+          summary: `${hadPdf ? "Regenerated" : "Generated"} the certificate PDF for ${cert.attendeeEmail} on ${doc.emailProps.courseIdNumber} ("${cert.company.name}")${
             input.sendEmail ? (emailed ? " and emailed it" : "; the email failed") : ""
           }`,
           details: {
             certificateId: cert.id,
             legacyCertNumber: cert.legacyCertNumber,
             courseIdNumber,
+            eventIdNumber,
             companyId: cert.companyId,
             // companyName is the shared key the audit log links a company by.
             companyName: cert.company.name,
