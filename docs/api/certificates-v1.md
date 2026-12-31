@@ -18,6 +18,8 @@ Base URL: `https://www.dentalace.org/api/v1`
 - **Keep the secret in your server's secret store.** We show it once and cannot show it again. If it is lost or leaked, email AADB at info@dentalace.org. You can hold two credentials at once, so you can switch to a new secret before the old one is revoked.
 - Build with a **test** credential first (client ID starts with `dace_test_`). See [Test mode](#test-mode). A live client ID starts with `dace_live_`.
 
+**Set your HTTP client's timeout to at least 30 seconds.** Most calls are fast, but one that makes or fetches a PDF can take about 20 seconds when our file storage is slow.
+
 Requests and responses are JSON, except that sign-in also accepts a form. Times are UTC. All credentials, IDs and people below are made up, so replace them with your own.
 
 ## 1. Sign in
@@ -118,7 +120,8 @@ Response, `200`:
 
 - Fetch the course each time a student starts the quiz, because a quiz can change. Keep the `quiz_version` with that student's quiz.
 - **Check `accepting_submissions` before you show the quiz.** `false` means your company has no certificates left, so tell the student to come back later.
-- You may show the questions and options in any order.
+- `ce_hours` is a number and can have decimals, such as `1.5`.
+- You may show the questions in any order. You may also shuffle a question's options, but **keep the original order when an option refers to others**, such as "All of the above" or "Both A and B".
 - The API never sends the correct answers.
 
 ### Quiz rules to show the student
@@ -174,7 +177,10 @@ curl -X POST https://www.dentalace.org/api/v1/certificates \
 
 Match answers by ID, not by position. `question_id` is the question's `id`. `answer` is always text: `"true"` or `"false"` for a `true_false` question, or the chosen option's `id` for a `multiple_choice` question.
 
-**Ask the student to check their name and email before submitting.** The API cannot correct a certificate afterwards. Only AADB can.
+**Ask the student to check their name, license and email before submitting.** The API cannot correct a certificate afterwards.
+
+- **Name, license number or license type wrong:** AADB can correct them. Email info@dentalace.org.
+- **Email wrong:** nobody can change it, AADB included. The student does not get the certificate email, but the certificate is valid and you can still [fetch it](#4-fetch-a-certificate-and-its-pdf) for them. Do not submit again with another address: that issues a second certificate and uses another one from your balance.
 
 ### Passed
 
@@ -268,7 +274,7 @@ Response, `200`. This is the certificate itself, **not** wrapped in `certificate
 ```
 
 - **PDF links last 15 minutes. Never store or email them.** Call this each time the student clicks Download, then send them to the new `pdf_url`. The link needs no token.
-- **`pdf_url` can be `null`**, here and in the submit response, and `pdf_url_expires_at` is then `null` too. The certificate is still valid, but its PDF is not ready. Do not ask the student to retake the quiz. Call this again after a few seconds, which creates the missing PDF. If it is still `null`, ask the student to try the download later, and tell AADB if it continues.
+- **`pdf_url` can be `null`**, here and in the submit response, and `pdf_url_expires_at` is then `null` too. The certificate is still valid, but its PDF is not ready, for example because our file storage did not answer in time. Do not ask the student to retake the quiz. Call this again after a few seconds, which creates the missing PDF. If it is still `null`, ask the student to try the download later, and tell AADB if it continues.
 
 ## Errors
 
@@ -292,9 +298,16 @@ All other calls use this one. `fields` appears only with `invalid_request`:
 }
 ```
 
-`fields` names each problem by its place in your request, such as `student.email`, `answers.q3`, `answers`, or `body` when the body is not a JSON object. Each has a list of messages. Use `code` in your program, because the wording of messages may change.
+`fields` names each problem by its place in your request, and each place has a list of messages:
 
-**No error uses up an attempt.** After a timeout or a `server_error` you cannot tell whether the submission was recorded, so always retry with the same `attempt_id`.
+- `student.email`, `completed_on` and so on: that field is missing, has the wrong type or is not valid.
+- `answers.q3`: the answer to that question is missing, sent twice, not text or not one of its choices. Sending `true` instead of `"true"` is a common cause.
+- `answers`: the list is missing or not a list, or an entry has no valid `question_id`.
+- `body`: the body is not a JSON object.
+
+Use `code` in your program, because the wording of messages may change.
+
+**A refused submission does not use up an attempt.** That covers every error below except `server_error`, which can come after the attempt was recorded. After a `server_error` or a timeout you cannot tell, so always retry with the same `attempt_id`.
 
 | Status | Code | Calls | Meaning | What to do |
 |---|---|---|---|---|
