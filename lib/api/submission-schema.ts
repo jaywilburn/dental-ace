@@ -30,6 +30,8 @@ const optional = <T extends z.ZodType<string, string>>(message: string, rule: T)
 
 const SEND = {
   attemptId: "Send your own ID for this quiz submission, as text",
+  courseId: "Send the course's DentalACE number as text",
+  quizVersion: "Send the quiz_version from the course response, as text",
   states: 'Send a list of two-letter codes, such as ["TX"]',
   date: "Send the completion date as text in the form YYYY-MM-DD, such as 2026-12-15",
   answers: "Send a list with one entry for each question, each with a question_id and an answer",
@@ -39,8 +41,8 @@ const submissionSchema = z.object({
   attempt_id: text(SEND.attemptId).pipe(
     z.string().min(1, SEND.attemptId).max(100, "Use at most 100 characters"),
   ),
-  course_id: text("Send the course's DentalACE number as text"),
-  quiz_version: text("Send the quiz_version from the course response, as text"),
+  course_id: text(SEND.courseId).pipe(z.string().min(1, SEND.courseId)),
+  quiz_version: text(SEND.quizVersion).pipe(z.string().min(1, SEND.quizVersion)),
   student: z.object(
     {
       name: text("Send the student's full name as text").pipe(form.attendeeName),

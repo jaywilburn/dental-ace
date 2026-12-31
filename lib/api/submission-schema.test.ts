@@ -55,6 +55,14 @@ describe("parseSubmission", () => {
     });
   });
 
+  it("names an empty attempt_id, course_id or quiz_version, and says what to send", () => {
+    expect(fieldsOf(body({ attempt_id: "", course_id: "", quiz_version: "" }))).toEqual({
+      attempt_id: ["Send your own ID for this quiz submission, as text"],
+      course_id: ["Send the course's DentalACE number as text"],
+      quiz_version: ["Send the quiz_version from the course response, as text"],
+    });
+  });
+
   it("leaves license_number and license_type optional, and ignores unknown fields", () => {
     const result = parseSubmission(
       body({ extra: 1, passed: true }, { license_number: undefined, license_type: undefined, nickname: "J" }),
