@@ -47,3 +47,7 @@ ALTER TABLE "api_credentials" ADD CONSTRAINT "api_credentials_created_by_id_fkey
 
 -- AddForeignKey
 ALTER TABLE "api_credentials" ADD CONSTRAINT "api_credentials_revoked_by_id_fkey" FOREIGN KEY ("revoked_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- Access-control floor: server-only table that holds secret hashes. No policies
+-- on purpose. sql-migrations/0022_api_credentials_rls.sql also revokes the grants.
+ALTER TABLE "api_credentials" ENABLE ROW LEVEL SECURITY;
