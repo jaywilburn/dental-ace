@@ -118,6 +118,18 @@ describe("course delivery", () => {
     expect(logged).not.toMatch(/CEExchange/i);
   });
 
+  it("logs why a render or a store failed, by certificate id and without any address", async () => {
+    renderCertificatePdf.mockRejectedValueOnce(new Error("bad font for John@CEExchange.io"));
+    await renderAndStoreCertificate(delivery);
+    uploadToStorage.mockRejectedValueOnce(new Error("quota exceeded for John@CEExchange.io"));
+    await renderAndStoreCertificate(delivery);
+
+    expect(log.mock.calls).toEqual([
+      ["[course-delivery] PDF render failed for certificate cert-1: bad font for [email]"],
+      ["[course-delivery] PDF storage failed for certificate cert-1: quota exceeded for [email]"],
+    ]);
+  });
+
   it("does not throw when the claim link cannot be signed", async () => {
     signCertClaimToken.mockImplementation(() => {
       throw new Error("missing secret");

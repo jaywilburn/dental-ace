@@ -28,6 +28,11 @@ export type CertificateDelivery = Pick<
   viaApi: boolean;
 };
 
+/** Why a stage failed, for the log. Any address is taken out: the error may quote one. */
+function reason(err: unknown): string {
+  return redactEmails(err instanceof Error ? err.message : String(err));
+}
+
 /**
  * `pdf` is null when the render failed. `pdfPath` is null unless the file was
  * stored and its path saved on the certificate.
@@ -51,7 +56,7 @@ export async function renderAndStoreCertificate(
       companyName: course.company.name,
     });
   } catch (err) {
-    console.error(`[course-delivery] PDF render failed for certificate ${certificateId}`, err);
+    console.error(`[course-delivery] PDF render failed for certificate ${certificateId}: ${reason(err)}`);
     return { pdf: null, pdfPath: null };
   }
 
@@ -68,7 +73,7 @@ export async function renderAndStoreCertificate(
     });
   } catch (err) {
     // The email can still attach the bytes we hold.
-    console.error(`[course-delivery] PDF storage failed for certificate ${certificateId}`, err);
+    console.error(`[course-delivery] PDF storage failed for certificate ${certificateId}: ${reason(err)}`);
     return { pdf, pdfPath: null };
   }
   return { pdf, pdfPath };
@@ -109,8 +114,6 @@ export async function emailCertificate(d: CertificateDelivery, pdf: Buffer | nul
         : undefined,
     });
   } catch (err) {
-    // The certificate id, never the address; a mail provider error can quote it.
-    const reason = redactEmails(err instanceof Error ? err.message : String(err));
-    console.error(`[course-delivery] email send FAILED for certificate ${certificateId}: ${reason}`);
+    console.error(`[course-delivery] email send FAILED for certificate ${certificateId}: ${reason(err)}`);
   }
 }
