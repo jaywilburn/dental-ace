@@ -76,7 +76,7 @@ function input(overrides: Partial<CourseAttemptInput> = {}): CourseAttemptInput 
   };
 }
 
-type Row = { id: string; passed: boolean; supersededAt: Date | null };
+type Row = { id: string; passed: boolean; supersededAt: Date | null; attemptResetAt?: Date };
 const failedRow = (id: string): Row => ({ id, passed: false, supersededAt: null });
 
 function mockTx({ prior = [], recorded = null, certBalance = 400, liveCourse = true }: {
@@ -89,7 +89,14 @@ function mockTx({ prior = [], recorded = null, certBalance = 400, liveCourse = t
     $executeRaw: vi.fn(),
     issuedCertificate: {
       findUnique: vi.fn().mockResolvedValue(recorded),
-      findMany: vi.fn().mockResolvedValue(prior),
+      // Only the filters that tell the rows in `prior` apart.
+      findMany: vi.fn(async ({ where }: { where: Partial<Row> & Record<string, unknown> }) =>
+        prior.filter(
+          (row) =>
+            (where.passed === undefined || row.passed === where.passed) &&
+            (where.attemptResetAt === undefined || (row.attemptResetAt ?? null) === where.attemptResetAt),
+        ),
+      ),
       create: vi.fn().mockResolvedValue({ id: "cert-1" }),
     },
     accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: liveCourse ? 1 : 0 }) },
@@ -131,16 +138,29 @@ describe("recordCourseAttempt", () => {
   it("recounts attempts under the lock", async () => {
     const tx = mockTx({ prior: [failedRow("f1"), failedRow("f2"), failedRow("f3")] });
     expect(await recordCourseAttempt(input())).toEqual({ status: "locked_out" });
-    expect(tx.issuedCertificate.findMany).toHaveBeenCalledTimes(1);
-    expect(tx.issuedCertificate.findMany.mock.calls[0][0]).toMatchObject({
-      where: {
-        courseId: "course-1",
-        attendeeEmail: { equals: "john@ceexchange.io", mode: "insensitive" },
-        attemptResetAt: null,
-      },
-      orderBy: { issuedAt: "asc" },
-    });
+    const wheres = tx.issuedCertificate.findMany.mock.calls.map(([args]) => args.where);
+    const student = {
+      courseId: "course-1",
+      attendeeEmail: { equals: "john@ceexchange.io", mode: "insensitive" },
+    };
+    expect(wheres).toEqual([
+      { ...student, passed: false, attemptResetAt: null },
+      { ...student, passed: true },
+    ]);
     expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
+  });
+
+  it("a reset clears failed attempts but never a pass", async () => {
+    const attemptResetAt = new Date("2026-12-08T00:00:00Z");
+    mockTx({ prior: ["f1", "f2", "f3"].map((id) => ({ ...failedRow(id), attemptResetAt })) });
+    expect(await recordCourseAttempt(input({ answers: WRONG }))).toMatchObject({ status: "failed", retakesLeft: 2 });
+
+    // The reset never stamps a passed row. If one were stamped, that student
+    // must still not get a second certificate.
+    const tx = mockTx({ prior: [{ id: "c1", passed: true, supersededAt: null, attemptResetAt }] });
+    expect(await recordCourseAttempt(input())).toEqual({ status: "already_certified", certificateId: "c1" });
+    expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
+    expect(tx.company.update).not.toHaveBeenCalled();
   });
 
   it("does not count a lookalike email: the underscore in jane_doe is escaped", async () => {

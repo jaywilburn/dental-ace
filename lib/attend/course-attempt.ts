@@ -107,23 +107,25 @@ export async function recordCourseAttempt(input: CourseAttemptInput): Promise<Co
         if (recorded) return done({ status: "repeat" });
       }
 
-      // Failed rows an admin reset (attemptResetAt set, lib/admin/attempt-reset.ts)
-      // no longer count; passed rows are never stamped. Superseded legacy copies
-      // are read on purpose: they still mean this person is certified.
-      const prior = await tx.issuedCertificate.findMany({
-        where: {
-          courseId: course.id,
-          attendeeEmail: emailIs(email),
-          attemptResetAt: null,
-        },
-        orderBy: { issuedAt: "asc" },
-        select: { id: true, passed: true, supersededAt: true },
+      // The attempts that count. The attemptResetAt filter leaves out the failed
+      // rows an admin has reset (lib/admin/attempt-reset.ts).
+      const student = { courseId: course.id, attendeeEmail: emailIs(email) };
+      const failed = await tx.issuedCertificate.findMany({
+        where: { ...student, passed: false, attemptResetAt: null },
+        select: { id: true },
       });
-      const passed = prior.filter((p) => p.passed);
+      // A pass is never stamped as reset, so there is nothing to filter, and one
+      // that somehow was must still stop a second certificate. Superseded legacy
+      // copies are read on purpose: they still mean this person is certified.
+      const passed = await tx.issuedCertificate.findMany({
+        where: { ...student, passed: true },
+        orderBy: { issuedAt: "asc" },
+        select: { id: true, supersededAt: true },
+      });
       const existing = passed.find((p) => !p.supersededAt) ?? passed[0];
       if (existing) return done({ status: "already_certified", certificateId: existing.id });
 
-      const decision = decideAttempt({ passedExists: false, failedCount: prior.length });
+      const decision = decideAttempt({ passedExists: false, failedCount: failed.length });
       if (decision.kind !== "allowed") return done({ status: "locked_out" });
 
       if (api) {
