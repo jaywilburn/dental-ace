@@ -131,8 +131,59 @@ describe("parseSubmission", () => {
     for (const completed_on of ["2027-02-30", "2027-03-01", "01/15/2027"]) {
       expect(Object.keys(fieldsOf(body({ completed_on })))).toEqual(["completed_on"]);
     }
-    for (const answers of [null, [null], [{ question_id: "q1", answer: true }]]) {
+    for (const answers of [null, [null]]) {
       expect(Object.keys(fieldsOf(body({ answers })))).toEqual(["answers"]);
+    }
+  });
+
+  it("names the question of an answer that is missing or not text", () => {
+    const [, ...good] = body().answers;
+    const message = 'Send the answer as text: "true", "false" or an option id such as "a"';
+    for (const answer of [true, 1, null, undefined, ["a"], {}]) {
+      expect(fieldsOf(body({ answers: [{ question_id: "q1", answer }, ...good] }))).toEqual({
+        "answers.q1": [message],
+      });
+    }
+    // Each question once, however often it was sent.
+    expect(
+      fieldsOf(body({ answers: ["q2", "q5", "q2"].map((question_id) => ({ question_id, answer: false })) })),
+    ).toEqual({ "answers.q2": [message], "answers.q5": [message] });
+  });
+
+  it("reports an answer under answers when its question_id names no question", () => {
+    for (const question_id of [undefined, null, 1, "", "q6", "q12", "Q1", "__proto__", "q1\n"]) {
+      expect(Object.keys(fieldsOf(body({ answers: [{ question_id, answer: true }] })))).toEqual(["answers"]);
+    }
+  });
+
+  it("tells the caller in plain words what to send for a missing, null or wrongly typed field", () => {
+    const optional = ["student.license_number", "student.license_type"];
+    const wrong: Record<string, unknown[]> = {
+      attempt_id: [1, true, [], {}],
+      course_id: [1, true, [], {}],
+      quiz_version: [1, true, [], {}],
+      student: ["Jane Doe", 1, true, []],
+      "student.name": [1, true, [], {}],
+      "student.email": [1, true, [], {}],
+      "student.license_states": ["TX", 1, true, {}, [1], [null]],
+      "student.license_number": [1, true, [], {}],
+      "student.license_type": [1, true, [], {}],
+      completed_on: [20270115, true, [], {}, "01/15/2027"],
+      attendance_confirmed: ["true", 1, false, [], {}],
+      answers: ["true", 1, true, {}, [null], ["true"], [{}], [{ answer: "a" }]],
+    };
+    for (const [field, values] of Object.entries(wrong)) {
+      const missing = optional.includes(field) ? [] : [undefined, null];
+      for (const value of [...missing, ...values]) {
+        const name = field.replace("student.", "");
+        const fields = fieldsOf(name === field ? body({ [name]: value }) : body({}, { [name]: value }));
+        const label = `${field} = ${JSON.stringify(value)}`;
+        expect(Object.keys(fields), label).toEqual([field]);
+        for (const message of fields[field]!) {
+          expect(message, label).toMatch(/^Send /);
+          expect(message, label).not.toMatch(/invalid input|expected/i);
+        }
+      }
     }
   });
 });
