@@ -118,7 +118,22 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     vi.clearAllMocks();
     prismaMock.issuedCertificate.findMany.mockResolvedValue([]);
     prismaMock.issuedCertificate.update.mockResolvedValue({});
-    prismaMock.$transaction.mockResolvedValue("cert-123");
+    prismaMock.issuedCertificate.create.mockResolvedValue({ id: "cert-123" });
+    // Runs the real transaction body against the same mocks.
+    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        $executeRaw: vi.fn(),
+        issuedCertificate: {
+          findMany: prismaMock.issuedCertificate.findMany,
+          create: prismaMock.issuedCertificate.create,
+        },
+        accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        company: {
+          findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance: 400, certAlertThreshold: 25 }),
+          update: vi.fn().mockResolvedValue({}),
+        },
+      }),
+    );
     renderCertificatePdf.mockResolvedValue(Buffer.from("PDF-BYTES"));
     uploadToStorage.mockResolvedValue({ storagePath: "cert-123.pdf" });
     sendEmail.mockResolvedValue(undefined);
@@ -301,7 +316,7 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
   it("re-checks retirement under the company lock and issues nothing if it was retired mid-submit", async () => {
     const tx = {
       $executeRaw: vi.fn(),
-      issuedCertificate: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn() },
+      issuedCertificate: { findMany: vi.fn().mockResolvedValue([]), create: vi.fn() },
       accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       company: { findUniqueOrThrow: vi.fn().mockResolvedValue({ certBalance: 10 }), update: vi.fn() },
     };
@@ -322,7 +337,7 @@ describe("submitAttendance — certificate email recipient + hardening", () => {
     const tx = {
       $executeRaw: vi.fn(),
       issuedCertificate: {
-        findFirst: vi.fn().mockResolvedValue(null),
+        findMany: vi.fn().mockResolvedValue([]),
         create: vi.fn().mockResolvedValue({ id: "cert-777" }),
       },
       accreditedCourse: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },

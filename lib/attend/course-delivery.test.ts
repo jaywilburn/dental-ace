@@ -1,0 +1,81 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+/*
+  Delivery runs after the certificate is committed, so it must never throw, and
+  its logs must name the certificate rather than the attendee. Recipient casing
+  and the no-attachment email are covered through the page in actions.test.ts.
+*/
+
+const { sendEmail, renderCertificatePdf, uploadToStorage, signCertClaimToken, update } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  renderCertificatePdf: vi.fn(),
+  uploadToStorage: vi.fn(),
+  signCertClaimToken: vi.fn(),
+  update: vi.fn(),
+}));
+vi.mock("@/lib/email/send", () => ({ sendEmail }));
+vi.mock("@/lib/pdf/certificate", () => ({ renderCertificatePdf }));
+vi.mock("@/lib/storage", () => ({ uploadToStorage }));
+vi.mock("@/lib/protrack/cert-claim-token", () => ({ signCertClaimToken }));
+vi.mock("@/lib/prisma", () => ({ prisma: { issuedCertificate: { update } } }));
+
+import {
+  emailCertificate,
+  renderAndStoreCertificate,
+  type CertificateDelivery,
+} from "@/lib/attend/course-delivery";
+
+const PDF = Buffer.from("PDF-BYTES");
+const delivery: CertificateDelivery = {
+  course: {
+    id: "course-1",
+    companyId: "company-1",
+    courseIdNumber: "ACE-1001",
+    attendeeLinkToken: "link-token",
+    company: { name: "Bright Smile CE" },
+    application: { courseTitle: "Infection Control", ceHours: 2, courseType: null, deliveryMethod: null },
+  },
+  attendee: { name: "John Doe", email: "John@CEExchange.io", licenseNumber: null, licenseType: null, licenseStates: ["TX"] },
+  courseFormat: "On Demand Recording",
+  completedAt: new Date("2026-12-01T12:00:00Z"),
+  certificateId: "cert-1",
+  viaApi: false,
+};
+
+describe("course delivery", () => {
+  let log: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    vi.resetAllMocks();
+    renderCertificatePdf.mockResolvedValue(PDF);
+    signCertClaimToken.mockReturnValue("signed-token");
+    log = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => log.mockRestore());
+
+  it("stores the PDF and saves its path on the certificate", async () => {
+    expect(await renderAndStoreCertificate(delivery)).toEqual({ pdf: PDF, pdfPath: "cert-1.pdf" });
+    expect(update).toHaveBeenCalledWith({ where: { id: "cert-1" }, data: { certPdfUrl: "cert-1.pdf" } });
+  });
+
+  it("keeps the PDF bytes but reports no path when storage fails", async () => {
+    uploadToStorage.mockRejectedValue(new Error("storage down"));
+    expect(await renderAndStoreCertificate(delivery)).toEqual({ pdf: PDF, pdfPath: null });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed send by certificate id, never the address", async () => {
+    sendEmail.mockRejectedValue(new Error("Resend send failed: John@CEExchange.io bounced"));
+    await expect(emailCertificate(delivery, PDF)).resolves.toBeUndefined();
+    const logged = log.mock.calls.flat().map(String).join(" ");
+    expect(logged).toContain("cert-1");
+    expect(logged).not.toMatch(/CEExchange/i);
+  });
+
+  it("does not throw when the claim link cannot be signed", async () => {
+    signCertClaimToken.mockImplementation(() => {
+      throw new Error("missing secret");
+    });
+    await expect(emailCertificate(delivery, PDF)).resolves.toBeUndefined();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+});

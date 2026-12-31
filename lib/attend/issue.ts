@@ -7,7 +7,7 @@ import { balanceCrossing, type BalanceAlert } from "@/lib/notifications/lifecycl
   `SELECT … FOR UPDATE` lock on the company row (the caller acquires it). The
   balance is re-checked under the lock to close the race between the page-load
   check and submit. Failed attempts do NOT go through here — they are written
-  by the action with passed=false and never touch the balance.
+  by the caller with passed=false and never touch the balance.
 */
 
 export class CertBalanceExhaustedError extends Error {
@@ -39,6 +39,9 @@ export type IssueCertInput = {
   quizResponses: unknown;
   score: number;
   completedAt: Date;
+  /** Set only when the certificate is issued through the provider API. */
+  apiCredentialId?: string;
+  apiAttemptId?: string;
 };
 
 /**
@@ -94,6 +97,8 @@ export async function issueCertificateTx(
       score: input.score,
       passed: true,
       completedAt: input.completedAt,
+      apiCredentialId: input.apiCredentialId,
+      apiAttemptId: input.apiAttemptId,
     },
     select: { id: true },
   });

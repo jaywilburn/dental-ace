@@ -7,42 +7,23 @@ import { attendeeSubmissionSchema, flattenFieldErrors } from "@/lib/attend/schem
 import { redactEmails } from "@/lib/attend/email-typo";
 import { courseFormatLabel } from "@/lib/pdf/course-format-label";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
-import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
-import { decideAttempt } from "@/lib/attend/lockout";
-import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
+import type { AttendeeAnswer } from "@/lib/attend/scoring";
+import { recordCourseAttempt } from "@/lib/attend/course-attempt";
+import { emailCertificate, renderAndStoreCertificate } from "@/lib/attend/course-delivery";
 import { isCourseClosed } from "@/lib/courses/course-open";
-import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } from "@/lib/attend/issue";
-import { queueBalanceCrossingAlert } from "@/lib/notifications/balance-alerts-live";
-import type { BalanceAlert } from "@/lib/notifications/lifecycle";
 import { rateLimit } from "@/lib/rate-limit";
 import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
-import { appBaseUrl } from "@/lib/app-url";
-import { renderCertificatePdf } from "@/lib/pdf/certificate";
-import { uploadToStorage } from "@/lib/storage";
-import { sendEmail } from "@/lib/email/send";
-import { signCertClaimToken } from "@/lib/protrack/cert-claim-token";
-import CertificateIssuedEmail from "@/emails/certificate-issued";
 import { quizQuestionSchema, type QuizQuestion } from "@/lib/forms/application/schemas";
 
 /*
-  Public attendee submission. Validates input, rate-limits per IP+token, scores
-  the quiz server-side, enforces the attempt limit (lib/attend/lockout.ts), and on a pass issues a
-  certificate inside a FOR UPDATE transaction on the company row. PDF render +
-  upload + email happen AFTER the tx commits and never roll back the issued
-  cert (mirrors the reviewer approve flow).
+  Public attendee submission. Validates input, rate-limits per IP+token, loads
+  the course and its quiz, then hands over to the path the provider API also
+  uses: recordCourseAttempt grades, enforces the attempt limit and issues under
+  the company lock, and course-delivery renders, stores and emails the PDF AFTER
+  that commits, never rolling back the issued cert.
 */
 
 const quizArraySchema = z.array(quizQuestionSchema).length(5);
-
-/** Thrown inside the issue tx when a passing cert already exists for this
- *  (course, email) — the concurrent-double-submit guard. Maps to already_certified. */
-class AlreadyCertifiedError extends Error {
-  constructor() {
-    super("already certified");
-    this.name = "AlreadyCertifiedError";
-  }
-}
-
 
 export type AttendResult =
   | { status: "passed"; certificateId: string }
@@ -76,7 +57,6 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
     return { status: "invalid", fieldErrors };
   }
   const sub = parsed.data;
-  const email = sub.attendeeEmail.toLowerCase();
   // Attendee-entered course completion date. Parsed at noon UTC so the calendar
   // date is stable regardless of server timezone (matches the legacy-migration
   // rows). Drives the cert + ProTrack.
@@ -95,6 +75,7 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
       companyId: true,
       company: { select: { name: true } },
       courseIdNumber: true,
+      attendeeLinkToken: true,
       expiresAt: true,
       retiredAt: true,
       quizQuestions: true,
@@ -116,185 +97,51 @@ export async function submitAttendance(input: unknown): Promise<AttendResult> {
   const certFormat =
     sub.courseFormat ?? courseFormatLabel(course.application.deliveryMethod) ?? COURSE_FORMATS[0];
 
-  // Prior attempts for (course, lowercased email). Failed rows an admin reset
-  // (attemptResetAt set, lib/admin/attempt-reset.ts) no longer count; passed
-  // rows are never stamped.
-  const prior = await prisma.issuedCertificate.findMany({
-    where: { courseId: course.id, attendeeEmail: { equals: email, mode: "insensitive" }, attemptResetAt: null },
-    select: { passed: true },
-  });
-  const decision = decideAttempt({
-    passedExists: prior.some((p) => p.passed),
-    failedCount: prior.filter((p) => !p.passed).length,
-  });
-  if (decision.kind === "already_certified") return { status: "already_certified" };
-  if (decision.kind === "locked_out") return { status: "locked_out" };
-
-  const scored = scoreQuiz(questions, sub.answers as AttendeeAnswer[]);
-
-  // FAIL path — record the attempt, never touch the balance.
-  if (!scored.passed) {
-    await prisma.issuedCertificate.create({
-      data: {
-        courseId: course.id,
-        companyId: course.companyId,
-        attendeeName: sub.attendeeName,
-        attendeeEmail: email,
-        licenseNumber: sub.licenseNumber ?? null,
-        licenseType: sub.licenseType ?? null,
-        licenseStates: sub.licenseStates,
-        deliveryMethod: certFormat,
-        courseType: course.application.courseType,
-        quizResponses: sub.answers,
-        score: scored.score,
-        passed: false,
-        completedAt,
-      },
-    });
-    const canRetake = !decision.isFinalAttempt;
-    if (!canRetake) {
-      await notifyAttendeeLockedOut({
-        kind: "course",
-        title: course.application.courseTitle ?? "Accredited Course",
-        idNumber: course.courseIdNumber,
-        companyName: course.company.name,
-        attendeeName: sub.attendeeName,
-        attendeeEmail: email,
-      });
-    }
-    return {
-      status: "failed",
-      correct: scored.correct,
-      canRetake,
-      retakesLeft: decision.retakesLeftIfFailed,
-      correctAnswers: canRetake ? undefined : correctAnswersFor(questions),
-    };
-  }
-
-  // PASS path — issue inside a FOR UPDATE transaction on the company row.
-  let certificateId: string;
-  // Set when this certificate lands the balance on the alert threshold or on zero.
-  let balanceAlert: BalanceAlert | null = null;
-  try {
-    certificateId = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`select id from public.companies where id = ${course.companyId}::uuid for update`;
-      // Re-assert single-issue UNDER the company row lock. The pre-tx eligibility
-      // read (above) races with a concurrent submit by the same attendee; because
-      // a course belongs to exactly one company, both submits serialize on this
-      // FOR UPDATE lock, so the loser sees the winner's committed passing row here
-      // and aborts instead of issuing a second cert + double-decrementing balance.
-      const alreadyPassed = await tx.issuedCertificate.findFirst({
-        where: {
-          courseId: course.id,
-          attendeeEmail: { equals: email, mode: "insensitive" },
-          passed: true,
-        },
-        select: { id: true },
-      });
-      if (alreadyPassed) throw new AlreadyCertifiedError();
-      // issueCertificateTx re-checks retirement under this lock (CourseRetiredError).
-      const cert = await issueCertificateTx(tx, {
-        courseId: course.id,
-        companyId: course.companyId,
-        attendeeName: sub.attendeeName,
-        attendeeEmail: email,
-        licenseNumber: sub.licenseNumber ?? null,
-        licenseType: sub.licenseType ?? null,
-        licenseStates: sub.licenseStates,
-        deliveryMethod: certFormat,
-        courseType: course.application.courseType,
-        quizResponses: sub.answers,
-        score: scored.score,
-        completedAt,
-      });
-      balanceAlert = cert.balanceAlert;
-      return cert.id;
-    });
-  } catch (err) {
-    if (err instanceof AlreadyCertifiedError) return { status: "already_certified" };
-    if (err instanceof CourseRetiredError) return { status: "course_inactive" };
-    if (err instanceof CertBalanceExhaustedError) return { status: "balance_exhausted" };
-    throw err;
-  }
-
-  // Committed. Tell the provider now if that issue ran their balance low or
-  // out, instead of at the next morning's cron (lib/notifications/balance-alerts.ts).
-  if (balanceAlert) queueBalanceCrossingAlert(course.companyId, balanceAlert);
-
-  // Post-commit delivery is staged, best-effort, and never throws: the cert
-  // already exists and is downloadable from the company log. Each stage is
-  // isolated so a PDF-render / storage / persist failure can no longer silently
-  // suppress the certificate email — the attendee still gets the verify +
-  // ProTrack claim links (just without the attachment).
-  const pdfPath = `${certificateId}.pdf`;
-
-  // 1. Render the certificate PDF. On failure keep pdf null and press on.
-  let pdf: Buffer | null = null;
-  try {
-    pdf = await renderCertificatePdf({
-      attendeeName: sub.attendeeName,
-      courseTitle: course.application.courseTitle ?? "Accredited Course",
-      courseIdNumber: course.courseIdNumber,
-      certificateId,
-      ceHours: Number(course.application.ceHours ?? 0),
-      completedAt,
-      deliveryMethod: certFormat,
-      licenseNumber: sub.licenseNumber ?? null,
-      companyName: course.company.name,
-    });
-  } catch (err) {
-    console.error("[submitAttendance] cert PDF render failed", err);
-  }
-
-  // 2. Upload + persist the storage URL. Must NOT block the email — we still
-  //    hold the pdf bytes for the attachment and the links.
-  if (pdf) {
-    try {
-      await uploadToStorage({ kind: "certs", path: pdfPath, body: pdf, contentType: "application/pdf" });
-      await prisma.issuedCertificate.update({
-        where: { id: certificateId },
-        data: { certPdfUrl: pdfPath },
-      });
-    } catch (err) {
-      console.error("[submitAttendance] cert PDF storage/persist failed", err);
-    }
-  }
-
-  // 3. Send the certificate email in its own try so a send failure is
-  //    individually greppable. Email props are independent of storage.
-  const appBase = appBaseUrl();
-  const emailProps = {
-    attendeeName: sub.attendeeName,
-    courseTitle: course.application.courseTitle ?? "Accredited Course",
-    courseIdNumber: course.courseIdNumber,
-    certificateId,
-    ceHours: Number(course.application.ceHours ?? 0),
-    completedAt: completedAt.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    }),
-    verifyUrl: `${appBase}/attend/${sub.token}`,
-    // Signed claim link (mailed only to attendeeEmail, so clicking it proves
-    // inbox control). Adds this cert to the matching ProTrack account, or
-    // routes to sign-up if none exists yet. See app/api/protrack/claim-certificate.
-    claimUrl: `${appBase}/api/protrack/claim-certificate?token=${signCertClaimToken(certificateId)}`,
+  const attendee = {
+    name: sub.attendeeName,
+    email: sub.attendeeEmail,
+    licenseNumber: sub.licenseNumber ?? null,
+    licenseType: sub.licenseType ?? null,
+    licenseStates: sub.licenseStates,
   };
-  try {
-    await sendEmail({
-      // RAW entered address — the lowercased `email` copy is for DB
-      // storage/dedupe only and must never become the recipient.
-      to: sub.attendeeEmail,
-      subject: CertificateIssuedEmail.subject(emailProps),
-      react: CertificateIssuedEmail(emailProps),
-      attachments: pdf
-        ? [{ filename: `${course.courseIdNumber}-certificate.pdf`, content: pdf }]
-        : undefined,
-    });
-  } catch (err) {
-    console.error(`[submitAttendance] cert email send FAILED to ${sub.attendeeEmail}`, err);
-  }
 
-  return { status: "passed", certificateId };
+  const outcome = await recordCourseAttempt({
+    course,
+    attendee,
+    questions,
+    answers: sub.answers as AttendeeAnswer[],
+    courseFormat: certFormat,
+    completedAt,
+  });
+
+  switch (outcome.status) {
+    case "passed": {
+      const { certificateId } = outcome;
+      const delivery = { course, attendee, courseFormat: certFormat, completedAt, certificateId, viaApi: false };
+      const { pdf } = await renderAndStoreCertificate(delivery);
+      await emailCertificate(delivery, pdf);
+      return { status: "passed", certificateId };
+    }
+    case "failed": {
+      const canRetake = outcome.retakesLeft > 0;
+      return {
+        status: "failed",
+        correct: outcome.correct,
+        canRetake,
+        retakesLeft: outcome.retakesLeft,
+        // Shown only once there is no attempt left to use them on.
+        correctAnswers: canRetake ? undefined : correctAnswersFor(questions),
+      };
+    }
+    case "already_certified":
+      return { status: "already_certified" };
+    case "locked_out":
+      return { status: "locked_out" };
+    case "balance_exhausted":
+      return { status: "balance_exhausted" };
+    case "course_retired":
+      return { status: "course_inactive" };
+    case "repeat":
+      throw new Error("recordCourseAttempt reported a repeat without an api attempt id");
+  }
 }
