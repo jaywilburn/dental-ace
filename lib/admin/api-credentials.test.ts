@@ -154,7 +154,7 @@ describe("createApiCredential", () => {
     expect(txMock.apiCredential.create).not.toHaveBeenCalled();
   });
 
-  it("returns an error, no secret, when the save fails, and logs only the error's name", async () => {
+  it("returns an error, no secret, when the save fails, and logs no message", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     recordAdminAction.mockRejectedValueOnce(new Error("insert failed: secret_hash=abc"));
     const state = await createApiCredential({}, createForm());

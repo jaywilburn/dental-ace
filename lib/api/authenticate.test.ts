@@ -101,7 +101,8 @@ describe("withApiCaller", () => {
     const res = await call();
     expect(res.status).toBe(500);
     expect((await res.json()).error.code).toBe("server_error");
-    expect(log.mock.calls).toEqual([["[api] request failed", "RangeError"]]);
+    expect(log.mock.calls).toEqual([["[api] request failed", expect.stringMatching(/^RangeError at \S+$/)]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("student@example.com");
 
     findUnique.mockRejectedValue("down");
     expect((await call()).status).toBe(500);

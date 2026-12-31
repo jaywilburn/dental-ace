@@ -131,8 +131,9 @@ describe("certificateResponse", () => {
     createSignedUrl.mockRejectedValueOnce(new Error("link"));
     expect(await get()).toMatchObject(noPdf);
 
-    // A fixed label and the error's name only: a message can quote student data.
-    expect(log.mock.calls).toEqual(Array(3).fill(["[api] no PDF link for a certificate", "Error"]));
+    // A fixed label, the error's name and where it came from: a message can quote student data.
+    const logged = ["[api] no PDF link for a certificate", expect.stringMatching(/^Error at \S+$/)];
+    expect(log.mock.calls).toEqual([logged, logged, logged]);
   });
 
   it("a storage upload that never answers: both PDF fields are null after 10 seconds, and a later call works", async () => {
@@ -147,7 +148,9 @@ describe("certificateResponse", () => {
       status: 200,
       body: { id: CERT_ID, pdf_url: null, pdf_url_expires_at: null },
     });
-    expect(log.mock.calls).toEqual([["[api] no PDF link for a certificate", "TimeoutError"]]);
+    expect(log.mock.calls).toEqual([
+      ["[api] no PDF link for a certificate", expect.stringMatching(/^TimeoutError at .*lib\/storage-time-limit\.ts/)],
+    ]);
 
     // The upload finishing late changes nothing: the next call stores the file again.
     finishUpload();

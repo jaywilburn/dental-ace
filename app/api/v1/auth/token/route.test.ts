@@ -134,12 +134,14 @@ describe("POST /api/v1/auth/token", () => {
     expect((await send(JSON.stringify(good), "application/json", "203.0.113.8")).status).toBe(200);
   });
 
-  it("answers a flat server_error and logs only the error name", async () => {
+  it("answers a flat server_error and logs no request data", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     findUnique.mockRejectedValue(new TypeError(`bad value ${credential.secret}`));
     const res = await call();
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "server_error" });
-    expect(log.mock.calls).toEqual([["[api] sign-in failed", "TypeError"]]);
+    // The error's name and where it came from (lib/api/log-failure.ts).
+    expect(log.mock.calls).toEqual([["[api] sign-in failed", expect.stringMatching(/^TypeError at \S+$/)]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(credential.secret);
   });
 });
