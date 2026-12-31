@@ -46,11 +46,10 @@ describe("apiError", () => {
     );
   });
 
-  it("carries a custom message, fields and the test flag", async () => {
-    const res = apiError("invalid_request", { message: "Nope.", fields: { name: ["Required"] }, test: true });
+  it("carries a custom message and fields", async () => {
+    const res = apiError("invalid_request", { message: "Nope.", fields: { name: ["Required"] } });
     expect(await res.json()).toEqual({
       error: { code: "invalid_request", message: "Nope.", fields: { name: ["Required"] } },
-      test: true,
     });
   });
 

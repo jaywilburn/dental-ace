@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { ApiCaller } from "@/lib/api/authenticate";
 import { logFailure } from "@/lib/api/log-failure";
 import { apiError, apiJson } from "@/lib/api/respond";
+import { PDF_LINK_SECONDS, SAMPLE_CERTIFICATE_ID, sampleCertificate } from "@/lib/api/sample";
 import { REGENERATE_SELECT } from "@/lib/certificates/regenerate";
 import {
   certificateDocument,
@@ -20,8 +21,6 @@ import { createSignedUrl, uploadToStorage } from "@/lib/storage";
   can see in its Certificate Log, including those issued through /attend. A
   certificate with no PDF yet gets one here, without an email.
 */
-
-const PDF_LINK_SECONDS = 900;
 
 export type ApiCertificate = {
   id: string;
@@ -112,6 +111,10 @@ export async function certificateResponse(
   caller: ApiCaller,
   certificateId: string,
 ): Promise<NextResponse> {
+  // A TEST credential never reads a real certificate (lib/api/sample.ts).
+  if (caller.mode === "TEST") {
+    return certificateId === SAMPLE_CERTIFICATE_ID ? apiJson(sampleCertificate()) : apiError("not_found");
+  }
   const certificate = await loadApiCertificate(caller.companyId, certificateId);
   return certificate ? apiJson(certificate) : apiError("not_found");
 }

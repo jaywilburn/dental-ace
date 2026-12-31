@@ -90,6 +90,9 @@ describe("withApiCaller", () => {
     const limited = await call();
     expect(limited.status).toBe(429);
     expect((await limited.json()).test).toBe(true);
+    // Marking the body keeps the rest of the response.
+    expect(limited.headers.get("retry-after")).not.toBeNull();
+    expect(limited.headers.get("cache-control")).toBe("no-store");
   });
 
   it("turns a thrown error into a JSON 500 server_error and logs no request data", async () => {

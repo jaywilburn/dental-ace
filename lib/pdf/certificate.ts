@@ -22,6 +22,8 @@ export type CertificateInput = {
   licenseNumber?: string | null;
   /** The provider company. Printed as "Provided by <name>" under the course title. */
   companyName?: string | null;
+  /** Large diagonal text across the page, for a certificate that is not a real one. */
+  watermark?: string;
 };
 
 export async function renderCertificatePdf(
@@ -164,6 +166,17 @@ export async function renderCertificatePdf(
           align: "right",
           width: W - 56,
         });
+
+      // Last, so it lies over everything; see-through, so the page stays readable.
+      if (input.watermark) {
+        doc.save();
+        doc.rotate(-30, { origin: [W / 2, H / 2] });
+        doc.fillColor("#808080").fillOpacity(0.35).font("Helvetica-Bold").fontSize(150);
+        doc.text(input.watermark, (W - doc.widthOfString(input.watermark)) / 2, H / 2 - 75, {
+          lineBreak: false,
+        });
+        doc.restore();
+      }
 
       doc.end();
     } catch (err) {

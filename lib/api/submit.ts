@@ -6,11 +6,13 @@ import { loadApiCertificate } from "@/lib/api/certificates";
 import { loadApiCourse, queueNoCertificatesAlert, type ApiCourse } from "@/lib/api/courses";
 import { answersFromIds, questionId, quizVersion } from "@/lib/api/quiz";
 import { apiError, apiJson } from "@/lib/api/respond";
+import { sampleCertificate } from "@/lib/api/sample";
 import { parseSubmission, type Submission } from "@/lib/api/submission-schema";
 import { recordCourseAttempt } from "@/lib/attend/course-attempt";
 import { emailCertificate, renderAndStoreCertificate } from "@/lib/attend/course-delivery";
 import { emailIs } from "@/lib/attend/email-match";
 import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
+import { scoreQuiz, type QuizResult } from "@/lib/attend/scoring";
 import { isCourseClosed } from "@/lib/courses/course-open";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { courseFormatLabel } from "@/lib/pdf/course-format-label";
@@ -23,6 +25,9 @@ import { prisma } from "@/lib/prisma";
   company lock. The checks here come first so that a retry, or a student who is
   already certified, gets the recorded outcome even when the course has since
   expired, its quiz has changed or the balance is empty.
+
+  A TEST credential is checked and graded the same way, but reads no
+  certificate or attempt, saves nothing and gets the sample certificate.
 */
 
 async function issuedResponse(
@@ -34,6 +39,30 @@ async function issuedResponse(
   // Superseded, or its course was retired a moment ago: hidden from the provider.
   if (!certificate) return apiError("not_found");
   return apiJson({ result: "passed", already_issued: !isNew, certificate }, isNew ? 201 : 200);
+}
+
+/** A graded failure, with which questions were right but never what the answers are. */
+function failedResponse(score: number, attemptsLeft: number, marks: boolean[]): NextResponse {
+  return apiJson({
+    result: "failed",
+    score,
+    attempts_left: attemptsLeft,
+    questions: marks.map((correct, i) => ({ id: questionId(i), correct })),
+  });
+}
+
+/** The answer to a TEST caller: a first attempt, graded and then forgotten. */
+function testResponse(course: ApiCourse, sub: Submission, graded: QuizResult): NextResponse {
+  if (!graded.passed) return failedResponse(graded.score, MAX_ATTEMPTS - 1, graded.correct);
+  const certificate = sampleCertificate({
+    course_id: course.courseIdNumber,
+    course_title: course.application.courseTitle ?? course.courseIdNumber,
+    provider: course.company.name,
+    ce_hours: Number(course.application.ceHours ?? 0),
+    student_name: sub.attendee.name,
+    completed_on: sub.completedOn,
+  });
+  return apiJson({ result: "passed", already_issued: false, certificate }, 201);
 }
 
 /** The recorded outcome of this attempt_id, or null when it is new. */
@@ -98,9 +127,13 @@ export async function submitCertificate(caller: ApiCaller, body: unknown): Promi
   const course = await loadApiCourse(caller.companyId, sub.courseId);
   if (!course) return apiError("not_found");
 
-  const recorded =
-    (await repeatResponse(caller, course, sub)) ?? (await alreadyCertifiedResponse(caller, course, sub));
-  if (recorded) return recorded;
+  const isTest = caller.mode === "TEST";
+  if (!isTest) {
+    const recorded =
+      (await repeatResponse(caller, course, sub)) ??
+      (await alreadyCertifiedResponse(caller, course, sub));
+    if (recorded) return recorded;
+  }
 
   if (isCourseClosed(course)) return apiError("course_closed");
   const quiz = certificateQuizSchema.safeParse(course.quizQuestions);
@@ -108,6 +141,8 @@ export async function submitCertificate(caller: ApiCaller, body: unknown): Promi
   if (quizVersion(quiz.data) !== sub.quizVersion) return apiError("quiz_changed");
   const given = answersFromIds(quiz.data, sub.answers);
   if (!given.ok) return apiError("invalid_request", { fields: given.fields });
+
+  if (isTest) return testResponse(course, sub, scoreQuiz(quiz.data, given.answers));
 
   const attempt = {
     course,
@@ -135,12 +170,7 @@ export async function submitCertificate(caller: ApiCaller, body: unknown): Promi
       return issuedResponse(caller, outcome.certificateId, { isNew: true });
     }
     case "failed":
-      return apiJson({
-        result: "failed",
-        score: outcome.score,
-        attempts_left: outcome.retakesLeft,
-        questions: outcome.correct.map((correct, i) => ({ id: questionId(i), correct })),
-      });
+      return failedResponse(outcome.score, outcome.retakesLeft, outcome.correct);
     // The next two were recorded between the checks above and the lock.
     case "repeat": {
       const repeat = await repeatResponse(caller, course, sub);

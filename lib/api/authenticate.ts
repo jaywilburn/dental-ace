@@ -1,5 +1,5 @@
 import "server-only";
-import type { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import type { ApiCredentialMode } from "@prisma/client";
 import { signApiToken, verifyApiToken, API_TOKEN_SECONDS } from "@/lib/api/access-token";
 import { secretMatches } from "@/lib/api/credential-secret";
@@ -15,7 +15,8 @@ import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
   secret for a one-hour token (OAuth 2.0 client credentials); withApiCaller is
   the gate every other route goes through. The company always comes from the
   credential row, never from the request, and the row is loaded on every call so
-  revoking takes effect at once.
+  revoking takes effect at once. Every response to a TEST credential carries
+  "test": true, added here so that no route can leave it out.
 */
 
 const SIGN_IN_LIMIT = { limit: 20, windowMs: 10 * 60 * 1000 };
@@ -70,7 +71,7 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
 
     const credential = await prisma.apiCredential.findUnique({
       where: { clientId },
-      select: { id: true, secretHash: true, revokedAt: true },
+      select: { id: true, secretHash: true, mode: true, revokedAt: true },
     });
     const matches = secretMatches(secret, credential?.secretHash ?? DUMMY_SECRET_HASH);
     if (!credential || !matches || credential.revokedAt) return oauthError("invalid_client", 401);
@@ -85,6 +86,7 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
       access_token: signApiToken(credential.id),
       token_type: "Bearer",
       expires_in: API_TOKEN_SECONDS,
+      ...(credential.mode === "TEST" && { test: true }),
     });
   } catch (err) {
     logFailure("[api] sign-in failed", err);
@@ -92,12 +94,17 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
   }
 }
 
+async function markAsTest(response: NextResponse): Promise<NextResponse> {
+  const { status, headers } = response;
+  return NextResponse.json({ ...(await response.json()), test: true }, { status, headers });
+}
+
 export async function withApiCaller(
   request: Request,
   handler: (caller: ApiCaller) => Promise<NextResponse>,
 ): Promise<NextResponse> {
   let test = false; // unknown until the credential is loaded
-  try {
+  const answer = async (): Promise<NextResponse> => {
     const token = /^Bearer +(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
     const credentialId = token ? verifyApiToken(token) : null;
     if (!credentialId) return apiError("invalid_token");
@@ -110,15 +117,21 @@ export async function withApiCaller(
     test = credential.mode === "TEST";
 
     const limited = rateLimit(`api-call:${credential.id}`, CALL_LIMIT);
-    if (!limited.ok) return apiError("rate_limited", { retryAfterMs: limited.retryAfterMs, test });
+    if (!limited.ok) return apiError("rate_limited", { retryAfterMs: limited.retryAfterMs });
 
-    return await handler({
+    return handler({
       credentialId: credential.id,
       companyId: credential.companyId,
       mode: credential.mode,
     });
+  };
+
+  let response: NextResponse;
+  try {
+    response = await answer();
   } catch (err) {
     logFailure("[api] request failed", err);
-    return apiError("server_error", { test });
+    response = apiError("server_error");
   }
+  return test ? markAsTest(response) : response;
 }

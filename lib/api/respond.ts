@@ -37,19 +37,11 @@ export function retryAfterHeader(retryAfterMs: number): Record<string, string> {
 
 export function apiError(
   code: ApiErrorCode,
-  opts: {
-    message?: string;
-    fields?: Record<string, string[]>;
-    retryAfterMs?: number;
-    test?: boolean;
-  } = {},
+  opts: { message?: string; fields?: Record<string, string[]>; retryAfterMs?: number } = {},
 ): NextResponse {
   const [status, message] = ERRORS[code];
   return apiJson(
-    {
-      error: { code, message: opts.message ?? message, ...(opts.fields && { fields: opts.fields }) },
-      ...(opts.test && { test: true }),
-    },
+    { error: { code, message: opts.message ?? message, ...(opts.fields && { fields: opts.fields }) } },
     status,
     opts.retryAfterMs === undefined ? {} : retryAfterHeader(opts.retryAfterMs),
   );

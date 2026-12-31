@@ -29,6 +29,7 @@
     "provision:legacy-providers": "tsx scripts/provision-legacy-providers.ts",
     "invite:legacy-providers": "tsx scripts/send-legacy-provider-invites.ts",
     "build:worksheet": "tsx scripts/build-application-worksheet.ts",
+    "build:api-sample": "tsx --tsconfig scripts/tsconfig.json scripts/build-api-sample-certificate.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
