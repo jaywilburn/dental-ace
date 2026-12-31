@@ -28,6 +28,7 @@ const TAB_FOR_OK: Record<string, CompanyTab> = {
   balance: "billing",
   feature: "settings",
   renamed: "settings",
+  "api-revoked": "settings",
 };
 
 function isTab(v: string | undefined): v is CompanyTab {
@@ -64,6 +65,7 @@ const OK_MESSAGE: Record<string, string> = {
   "course-retired": "Course retired. It no longer appears for this company; its certificates stay valid in ProTrack and Verify.",
   credits: "Application credits updated.",
   balance: "Certificate balance updated.",
+  "api-revoked": "Access revoked. It stopped working immediately.",
 };
 
 /**

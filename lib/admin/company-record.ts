@@ -47,6 +47,14 @@ export async function loadCompanyRecord(id: string) {
           updatedBy: { select: { email: true, firstName: true, lastName: true } },
         },
       },
+      // Named columns only: secretHash must never reach a page.
+      apiCredentials: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, label: true, mode: true, clientId: true, secretLast4: true,
+          createdAt: true, lastUsedAt: true, revokedAt: true,
+        },
+      },
     },
   });
   if (!company) return null;
