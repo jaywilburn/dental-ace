@@ -5,7 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { Choice, ChoiceGrid, Input } from "@/components/ui/input";
+import { Choice, ChoiceGrid, Input, Textarea } from "@/components/ui/input";
 import { API_CREDENTIAL_LABEL_MAX, type CreateCredentialState } from "@/lib/admin/api-credential-rules";
 import { createApiCredential, revokeApiCredential } from "@/lib/admin/api-credentials";
 
@@ -202,7 +202,10 @@ function CredentialFields({ state }: { state: FormState }) {
         <FieldError id="api-credential-label-error" errors={[labelError]} />
       </Field>
       <FieldSet aria-describedby={modeError ? "api-credential-mode-error" : undefined}>
-        <FieldLegend required>Mode</FieldLegend>
+        {/* A fieldset's gap does not reach its legend. */}
+        <FieldLegend required style={{ marginBottom: 6 }}>
+          Mode
+        </FieldLegend>
         <ChoiceGrid>
           <Choice
             name="mode"
@@ -235,7 +238,7 @@ function CredentialFields({ state }: { state: FormState }) {
 
 function NewSecret({ created }: { created: NonNullable<CreateCredentialState["created"]> }) {
   const noticeRef = useRef<HTMLDivElement>(null);
-  const secretRef = useRef<HTMLInputElement>(null);
+  const secretRef = useRef<HTMLTextAreaElement>(null);
   const [copyResult, setCopyResult] = useState("");
 
   // The notice appears above the form that made it; take the admin there.
@@ -267,10 +270,20 @@ function NewSecret({ created }: { created: NonNullable<CreateCredentialState["cr
       <p id="api-secret-note">Copy this now. It will not be shown again.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0" }}>
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-          <Input
+          {/* Not an input, which would cut the secret off on a narrow screen. */}
+          <Textarea
             ref={secretRef}
-            mono
             readOnly
+            rows={3}
+            style={{
+              minHeight: 0,
+              resize: "none",
+              fieldSizing: "content",
+              wordBreak: "break-all",
+              fontFamily: "var(--f-mono)",
+              fontSize: 13,
+              letterSpacing: "0.02em",
+            }}
             value={created.secret}
             aria-label={`Secret for ${created.label}`}
             autoComplete="off"
