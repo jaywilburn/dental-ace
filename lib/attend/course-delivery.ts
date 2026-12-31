@@ -85,7 +85,9 @@ export async function emailCertificate(d: CertificateDelivery, pdf: Buffer | nul
         year: "numeric",
         timeZone: "UTC",
       }),
-      verifyUrl: `${appBase}/attend/${course.attendeeLinkToken}`,
+      // An API student took the quiz on the provider's website and must not be
+      // sent to ours.
+      verifyUrl: d.viaApi ? undefined : `${appBase}/attend/${course.attendeeLinkToken}`,
       // Signed claim link (mailed only to the attendee's address, so clicking it
       // proves inbox control). Adds this cert to the matching ProTrack account, or
       // routes to sign-up if none exists yet. See app/api/protrack/claim-certificate.

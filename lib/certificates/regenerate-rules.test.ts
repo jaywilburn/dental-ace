@@ -134,6 +134,14 @@ describe("certificateDocument", () => {
     expect(certificateDocument(row, { baseUrl: BASE, claimUrl: "x" }).emailProps.verifyUrl).toBe(`${BASE}/verify`);
   });
 
+  it("links no course page for a certificate issued through the provider API", () => {
+    const links = { baseUrl: BASE, claimUrl: "x" };
+    expect(certificateDocument(legacyRow({ apiCredentialId: "cred-1" }), links).emailProps.verifyUrl).toBeUndefined();
+    expect(certificateDocument(legacyRow({ apiCredentialId: null }), links).emailProps.verifyUrl).toBe(
+      `${BASE}/attend/tok_myo`,
+    );
+  });
+
   it("marks the email as a resent copy and carries the claim link", () => {
     const doc = certificateDocument(legacyRow(), { baseUrl: BASE, claimUrl: "https://claim" });
     expect(doc.emailProps.resent).toBe(true);

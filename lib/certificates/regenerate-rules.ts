@@ -45,6 +45,8 @@ export type RegenerateCertRow = {
   certPdfUrl: string | null;
   // Optional so older fixtures still type-check; regenerate.ts always loads it.
   company?: { name: string } | null;
+  // Set when the certificate was issued through the provider API.
+  apiCredentialId?: string | null;
   // Event certificates only. Absent when the caller did not load them, and then
   // the certificate is refused.
   ceHours?: Hours;
@@ -224,9 +226,13 @@ export function certificateDocument(
       courseTitle,
       courseIdNumber: course.courseIdNumber,
       ceHours,
-      verifyUrl: course.attendeeLinkToken
-        ? `${links.baseUrl}/attend/${course.attendeeLinkToken}`
-        : `${links.baseUrl}/verify`,
+      // As at issue (lib/attend/course-delivery.ts): an API student is never
+      // sent to our course page.
+      verifyUrl: row.apiCredentialId
+        ? undefined
+        : course.attendeeLinkToken
+          ? `${links.baseUrl}/attend/${course.attendeeLinkToken}`
+          : `${links.baseUrl}/verify`,
     },
   };
 }

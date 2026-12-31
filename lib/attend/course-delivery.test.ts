@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render } from "@react-email/components";
 
 /*
   Delivery runs after the certificate is committed, so it must never throw, and
@@ -61,6 +62,23 @@ describe("course delivery", () => {
     uploadToStorage.mockRejectedValue(new Error("storage down"));
     expect(await renderAndStoreCertificate(delivery)).toEqual({ pdf: PDF, pdfPath: null });
     expect(update).not.toHaveBeenCalled();
+  });
+
+  const CLAIM_PATH = "/api/protrack/claim-certificate?token=signed-token";
+  const sentHtml = () => render(sendEmail.mock.calls[0][0].react);
+
+  it("links the course's attendee page and the claim URL for a page delivery", async () => {
+    await emailCertificate(delivery, PDF);
+    const html = await sentHtml();
+    expect(html).toContain('/attend/link-token"');
+    expect(html).toContain(CLAIM_PATH);
+  });
+
+  it("sends an API student the claim URL but no attendee page link", async () => {
+    await emailCertificate({ ...delivery, viaApi: true }, PDF);
+    const html = await sentHtml();
+    expect(html).not.toContain("/attend/");
+    expect(html).toContain(CLAIM_PATH);
   });
 
   it("logs a failed send by certificate id, never the address", async () => {
