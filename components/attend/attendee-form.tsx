@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { submitAttendance, type AttendResult } from "@/lib/attend/actions";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { JurisdictionOptions } from "@/components/jurisdiction-options";
 import { ErrorSummary, FieldError, toDisplayErrors } from "@/components/attend/form-errors";
 import { EmailField } from "@/components/attend/email-field";
 import { ATTEMPTS_NOTICE, lockedOutText, retakesLeftText } from "@/lib/attend/lockout";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldError as UiFieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { CheckboxRow, Choice, ChoiceGrid, Input, NativeSelect } from "@/components/ui/input";
 import { Button, FormActions } from "@/components/ui/button";
 
@@ -75,6 +76,9 @@ export function AttendeeForm({
   // Server-side validation errors keyed by field. Non-empty only after an
   // "invalid" submit; the form stays mounted so the attendee can fix and retry.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  // The submit itself failed (offline, or an error on the server), so there is
+  // no result to show.
+  const [submitFailed, setSubmitFailed] = useState(false);
 
   function clearFieldError(key: string) {
     setFieldErrors((prev) => {
@@ -116,6 +120,7 @@ export function AttendeeForm({
   async function onSubmit() {
     setSubmitting(true);
     setFieldErrors({});
+    setSubmitFailed(false);
     try {
       const res = await submitAttendance({
         token,
@@ -141,6 +146,10 @@ export function AttendeeForm({
         return;
       }
       setResult(res);
+    } catch (err) {
+      // A redirect also arrives as an error.
+      unstable_rethrow(err);
+      setSubmitFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -372,6 +381,13 @@ export function AttendeeForm({
             <div>{courseFormat}</div>
             <div>Completed {completedOn}</div>
           </div>
+          {/* The attempt may have been recorded before the error, so this must
+              not say that nothing was. */}
+          {submitFailed && (
+            <UiFieldError role="alert">
+              We could not confirm your submission. Your answers are still here, so please try again.
+            </UiFieldError>
+          )}
           <NavButtons
             onBack={() => setStep(2)}
             onNext={onSubmit}
