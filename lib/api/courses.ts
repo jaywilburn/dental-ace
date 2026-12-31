@@ -4,6 +4,7 @@ import { certificateQuizSchema } from "@/lib/admin/course-quiz-status";
 import type { ApiCaller } from "@/lib/api/authenticate";
 import { publicQuestions, quizVersion } from "@/lib/api/quiz";
 import { apiError, apiJson } from "@/lib/api/respond";
+import { UNSTORABLE } from "@/lib/api/unstorable";
 import { recordBlockedVisitNow } from "@/lib/attend/cert-waitlist-live";
 import type { AttemptCourse } from "@/lib/attend/course-attempt";
 import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
@@ -18,8 +19,6 @@ import { prisma } from "@/lib/prisma";
 */
 
 const MAX_ID_LENGTH = 100;
-// Postgres rejects NUL outright, and no course number holds any of these.
-const UNSTORABLE = /[\p{Cc}\p{Cs}]/u;
 
 export type ApiCourse = AttemptCourse & {
   expiresAt: Date;
@@ -50,6 +49,20 @@ export async function loadApiCourse(
   });
 }
 
+/** Tells the provider and AADB, at most once a day, that students are being
+ *  turned away for want of certificates. Sent after the response. */
+export function queueNoCertificatesAlert(course: ApiCourse): void {
+  after(() =>
+    recordBlockedVisitNow({
+      companyId: course.companyId,
+      kind: "course",
+      title: course.application.courseTitle ?? course.courseIdNumber,
+      idNumber: course.courseIdNumber,
+      viaApi: true,
+    }),
+  );
+}
+
 export async function courseResponse(
   caller: ApiCaller,
   courseIdNumber: string,
@@ -63,19 +76,9 @@ export async function courseResponse(
   const title = course.application.courseTitle ?? course.courseIdNumber;
   // Test submissions use no balance, so an empty one does not stop them.
   const accepting = caller.mode === "TEST" || course.company.certBalance > 0;
-  if (!accepting) {
-    // A site that reads this flag never submits, so this call is the only
-    // chance to tell the provider and AADB (at most once a day).
-    after(() =>
-      recordBlockedVisitNow({
-        companyId: course.companyId,
-        kind: "course",
-        title,
-        idNumber: course.courseIdNumber,
-        viaApi: true,
-      }),
-    );
-  }
+  // A site that reads this flag never submits, so this call is the only chance
+  // to raise the alert.
+  if (!accepting) queueNoCertificatesAlert(course);
 
   return apiJson({
     course_id: course.courseIdNumber,

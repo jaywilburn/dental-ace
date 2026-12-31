@@ -4,6 +4,7 @@ import type { ApiCredentialMode } from "@prisma/client";
 import { signApiToken, verifyApiToken, API_TOKEN_SECONDS } from "@/lib/api/access-token";
 import { secretMatches } from "@/lib/api/credential-secret";
 import { apiError, apiJson, retryAfterHeader } from "@/lib/api/respond";
+import { UNSTORABLE } from "@/lib/api/unstorable";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
@@ -22,10 +23,6 @@ const CALL_LIMIT = { limit: 120, windowMs: 60 * 1000 };
 // Compared against when the client id is unknown, so that answer takes as long
 // as a wrong secret and timing does not reveal which ids exist.
 const DUMMY_SECRET_HASH = "0".repeat(64);
-
-// Control characters and lone surrogates. Postgres rejects NUL outright, and
-// none of these can be part of a credential we issued.
-const UNSTORABLE = /[\p{Cc}\p{Cs}]/u;
 
 export type ApiCaller = { credentialId: string; companyId: string; mode: ApiCredentialMode };
 

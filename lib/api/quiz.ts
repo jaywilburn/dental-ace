@@ -18,7 +18,7 @@ export type PublicQuestion =
   | { id: string; type: "true_false"; text: string }
   | { id: string; type: "multiple_choice"; text: string; options: { id: string; text: string }[] };
 
-const questionId = (index: number) => `q${index + 1}`;
+export const questionId = (index: number) => `q${index + 1}`;
 
 /*
   Keyed, because there are only 256 possible answer keys for a quiz: anyone
