@@ -14,6 +14,7 @@ import {
 import { renderCertificatePdf } from "@/lib/pdf/certificate";
 import { prisma } from "@/lib/prisma";
 import { createSignedUrl, uploadToStorage } from "@/lib/storage";
+import { withStorageTimeLimit } from "@/lib/storage-time-limit";
 
 /*
   A certificate as the provider certificate API returns it, and GET
@@ -44,7 +45,9 @@ async function storeMissingPdf(cert: RegenerateCertRow): Promise<string> {
   if (doc.kind !== "course") throw new Error("Not a course certificate.");
 
   const body = await renderCertificatePdf(doc.pdfInput);
-  await uploadToStorage({ kind: "certs", path: doc.pdfPath, body, contentType: "application/pdf" });
+  await withStorageTimeLimit(
+    uploadToStorage({ kind: "certs", path: doc.pdfPath, body, contentType: "application/pdf" }),
+  );
   await prisma.issuedCertificate.update({ where: { id: cert.id }, data: { certPdfUrl: doc.pdfPath } });
   return doc.pdfPath;
 }
@@ -60,7 +63,7 @@ async function pdfLink(cert: RegenerateCertRow, renderMissing: boolean): Promise
     // Taken before signing, so the link never expires earlier than we say.
     const expiresAt = new Date(Date.now() + PDF_LINK_SECONDS * 1000);
     return {
-      pdf_url: await createSignedUrl("certs", path, PDF_LINK_SECONDS),
+      pdf_url: await withStorageTimeLimit(createSignedUrl("certs", path, PDF_LINK_SECONDS)),
       pdf_url_expires_at: expiresAt.toISOString(),
     };
   } catch (err) {

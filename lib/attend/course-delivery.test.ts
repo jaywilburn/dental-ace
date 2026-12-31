@@ -64,6 +64,35 @@ describe("course delivery", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("treats storage that never answers as failed after 10 seconds, even if it fails later", async () => {
+    vi.useFakeTimers();
+    try {
+      let failUpload: (err: Error) => void = () => {};
+      uploadToStorage.mockReturnValue(new Promise((_, reject) => (failUpload = reject)));
+      const result = renderAndStoreCertificate(delivery);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await result).toEqual({ pdf: PDF, pdfPath: null });
+      // Vitest fails the run if this rejection is left unhandled.
+      failUpload(new Error("connection reset"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(update).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no timer behind when storage answers", async () => {
+    vi.useFakeTimers();
+    try {
+      await renderAndStoreCertificate(delivery);
+      uploadToStorage.mockRejectedValue(new Error("storage down"));
+      await renderAndStoreCertificate(delivery);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   const CLAIM_PATH = "/api/protrack/claim-certificate?token=signed-token";
   const sentHtml = () => render(sendEmail.mock.calls[0][0].react);
 

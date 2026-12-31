@@ -83,6 +83,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.resetAllMocks();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("submitCertificate", () => {
@@ -401,6 +402,48 @@ describe("submitCertificate", () => {
     expect(res.body.certificate).toMatchObject({ pdf_url: null, pdf_url_expires_at: null });
     // Rendered once, not again for the response, and still emailed.
     expect(mocks.renderCertificatePdf).toHaveBeenCalledTimes(1);
+    await runQueued();
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("PDF storage never answers: 201 with pdf_url null after 10 seconds, and the email has the PDF", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.uploadToStorage.mockReturnValue(new Promise(() => {}));
+    const answered = vi.fn();
+    const response = submit();
+    void response.then(answered);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(answered).not.toHaveBeenCalled();
+    const emailing = runQueued();
+    await vi.advanceTimersByTimeAsync(1);
+
+    const res = await response;
+    expect(res.status).toBe(201);
+    expect(res.body.certificate).toMatchObject({ pdf_url: null, pdf_url_expires_at: null });
+    await emailing;
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.sendEmail.mock.calls[0]![0].attachments[0].content).toEqual(Buffer.from("PDF-BYTES"));
+
+    // The retry is answered too, and does not send a second email.
+    const retry = submit();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await retry).body).toMatchObject({ already_issued: true, certificate: { pdf_url: null } });
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the signed link never answers: 201 with pdf_url null after 10 seconds", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.createSignedUrl.mockReturnValue(new Promise(() => {}));
+    const response = submit();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const res = await response;
+    expect(res.status).toBe(201);
+    expect(res.body.certificate).toMatchObject({ pdf_url: null, pdf_url_expires_at: null });
+    // Only the link is missing: the file was stored.
+    expect(db.certs[0]!.certPdfUrl).toBe(`${db.certs[0]!.id}.pdf`);
     await runQueued();
     expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
   });

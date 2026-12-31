@@ -5,6 +5,7 @@ import { redactEmails } from "@/lib/attend/email-typo";
 import { appBaseUrl } from "@/lib/app-url";
 import { renderCertificatePdf } from "@/lib/pdf/certificate";
 import { uploadToStorage } from "@/lib/storage";
+import { withStorageTimeLimit } from "@/lib/storage-time-limit";
 import { sendEmail } from "@/lib/email/send";
 import { signCertClaimToken } from "@/lib/protrack/cert-claim-token";
 import CertificateIssuedEmail from "@/emails/certificate-issued";
@@ -56,7 +57,11 @@ export async function renderAndStoreCertificate(
 
   const pdfPath = `${certificateId}.pdf`;
   try {
-    await uploadToStorage({ kind: "certs", path: pdfPath, body: pdf, contentType: "application/pdf" });
+    // An upload that finishes after the limit leaves certPdfUrl empty, so the
+    // next download through the API stores the file again.
+    await withStorageTimeLimit(
+      uploadToStorage({ kind: "certs", path: pdfPath, body: pdf, contentType: "application/pdf" }),
+    );
     await prisma.issuedCertificate.update({
       where: { id: certificateId },
       data: { certPdfUrl: pdfPath },

@@ -135,6 +135,29 @@ describe("certificateResponse", () => {
     expect(log.mock.calls).toEqual(Array(3).fill(["[api] no PDF link for a certificate", "Error"]));
   });
 
+  it("a storage upload that never answers: both PDF fields are null after 10 seconds, and a later call works", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.certs = [certRow({ certPdfUrl: null })];
+    let finishUpload: () => void = () => {};
+    uploadToStorage.mockReturnValueOnce(new Promise<void>((resolve) => (finishUpload = resolve)));
+    const response = get();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await response).toMatchObject({
+      status: 200,
+      body: { id: CERT_ID, pdf_url: null, pdf_url_expires_at: null },
+    });
+    expect(log.mock.calls).toEqual([["[api] no PDF link for a certificate", "TimeoutError"]]);
+
+    // The upload finishing late changes nothing: the next call stores the file again.
+    finishUpload();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(db.certs[0]!.certPdfUrl).toBeNull();
+    expect((await get()).body.pdf_url).toBe(`https://files.test/${CERT_ID}.pdf`);
+    expect(uploadToStorage).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("never prints a certificate for a course with no CE hours", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     db.certs = [certRow({ certPdfUrl: null })];
