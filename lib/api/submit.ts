@@ -11,7 +11,6 @@ import { recordCourseAttempt } from "@/lib/attend/course-attempt";
 import { emailCertificate, renderAndStoreCertificate } from "@/lib/attend/course-delivery";
 import { emailIs } from "@/lib/attend/email-match";
 import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
-import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
 import { isCourseClosed } from "@/lib/courses/course-open";
 import { COURSE_FORMATS } from "@/lib/forms/application/schemas";
 import { courseFormatLabel } from "@/lib/pdf/course-format-label";
@@ -37,15 +36,6 @@ async function issuedResponse(
   return apiJson({ result: "passed", already_issued: !isNew, certificate }, isNew ? 201 : 200);
 }
 
-function failedResponse(score: number, attemptsLeft: number, correct: boolean[] | null): NextResponse {
-  return apiJson({
-    result: "failed",
-    score,
-    attempts_left: attemptsLeft,
-    ...(correct && { questions: correct.map((c, i) => ({ id: questionId(i), correct: c })) }),
-  });
-}
-
 /** The recorded outcome of this attempt_id, or null when it is new. */
 async function repeatResponse(
   caller: ApiCaller,
@@ -54,7 +44,7 @@ async function repeatResponse(
 ): Promise<NextResponse | null> {
   const recorded = await prisma.issuedCertificate.findUnique({
     where: { companyId_apiAttemptId: { companyId: caller.companyId, apiAttemptId: sub.attemptId } },
-    select: { id: true, courseId: true, attendeeEmail: true, passed: true, score: true, quizResponses: true },
+    select: { id: true, courseId: true, attendeeEmail: true, passed: true, score: true },
   });
   if (!recorded) return null;
   if (
@@ -73,13 +63,13 @@ async function repeatResponse(
       attemptResetAt: null,
     },
   });
-  // The stored answers can be marked only against the quiz they were given to.
-  const quiz = certificateQuizSchema.safeParse(course.quizQuestions);
-  const correct =
-    quiz.success && quizVersion(quiz.data) === sub.quizVersion
-      ? scoreQuiz(quiz.data, recorded.quizResponses as AttendeeAnswer[]).correct
-      : null;
-  return failedResponse(recorded.score, Math.max(0, MAX_ATTEMPTS - failures), correct);
+  // No per-question marks: the quiz may have been edited since, and the row does
+  // not say which version its answers were given to.
+  return apiJson({
+    result: "failed",
+    score: recorded.score,
+    attempts_left: Math.max(0, MAX_ATTEMPTS - failures),
+  });
 }
 
 /** The student's existing certificate for this course, or null. */
@@ -137,22 +127,28 @@ export async function submitCertificate(caller: ApiCaller, body: unknown): Promi
   switch (outcome.status) {
     case "passed": {
       const delivery = { ...attempt, certificateId: outcome.certificateId, viaApi: true };
-      const { pdf } = await renderAndStoreCertificate(delivery);
-      // Queued before anything else can fail: a repeat never sends it.
-      after(() => emailCertificate(delivery, pdf));
+      const rendering = renderAndStoreCertificate(delivery);
+      // Queued before the render finishes, in case the request is stopped during
+      // it: a repeat never sends this email.
+      after(async () => emailCertificate(delivery, (await rendering).pdf));
+      await rendering;
       return issuedResponse(caller, outcome.certificateId, { isNew: true });
     }
     case "failed":
-      return failedResponse(outcome.score, outcome.retakesLeft, outcome.correct);
-    // The next two were recorded between the checks above and the lock, so the
-    // same checks now find them.
+      return apiJson({
+        result: "failed",
+        score: outcome.score,
+        attempts_left: outcome.retakesLeft,
+        questions: outcome.correct.map((correct, i) => ({ id: questionId(i), correct })),
+      });
+    // The next two were recorded between the checks above and the lock.
     case "repeat": {
       const repeat = await repeatResponse(caller, course, sub);
       if (!repeat) throw new Error("A repeated attempt_id has no recorded row");
       return repeat;
     }
     case "already_certified":
-      return (await alreadyCertifiedResponse(caller, course, sub)) ?? apiError("not_found");
+      return issuedResponse(caller, outcome.certificateId, { isNew: false });
     case "locked_out":
       return apiError("attempts_exhausted");
     case "balance_exhausted":

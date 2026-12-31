@@ -169,8 +169,11 @@ describe("submitCertificate", () => {
   });
 
   it("same attempt_id after a failure: same score, no new row", async () => {
-    const first = await failWith("aroms-1");
-    expect((await submit({ email: "JANE@example.com" })).body).toEqual(first.body);
+    await failWith("aroms-1");
+    // No per-question marks, even though the quiz has not changed.
+    const again = await submit({ email: "JANE@example.com" });
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ result: "failed", score: 2, attempts_left: 2 });
     expect(db.certs).toHaveLength(1);
 
     // attempts_left is the current count, not the count at the time.
@@ -188,8 +191,10 @@ describe("submitCertificate", () => {
   it("same attempt_id after a failure and a quiz edit: no questions key", async () => {
     await failWith("aroms-1");
     db.courses[0]!.quizQuestions = QUIZ_EDITED;
-    expect((await failWith("aroms-1")).body).toEqual({ result: "failed", score: 2, attempts_left: 2 });
-    // Nor when the quiz has become unusable.
+    // Resent with the new version: the stored answers belong to the old quiz.
+    const again = await submit({ quiz_version: quizVersion(QUIZ_EDITED), answers: TWO_RIGHT });
+    expect(again.body).toEqual({ result: "failed", score: 2, attempts_left: 2 });
+    // The same when the quiz has become unusable.
     db.courses[0]!.quizQuestions = [];
     expect((await failWith("aroms-1")).body).toEqual({ result: "failed", score: 2, attempts_left: 2 });
   });
@@ -228,6 +233,12 @@ describe("submitCertificate", () => {
     }
     expect(db.certs).toHaveLength(2);
     expect(mocks.after).not.toHaveBeenCalled();
+  });
+
+  it("returns the earliest certificate when a student somehow has two", async () => {
+    const later = certRow({ id: "33333333-3333-4333-8333-333333333333", issuedAt: new Date("2026-12-20") });
+    db.certs = [later, certRow()];
+    expect((await submit()).body.certificate.id).toBe(CERT_ID);
   });
 
   it("renders the missing PDF of an existing certificate", async () => {
@@ -363,6 +374,23 @@ describe("submitCertificate", () => {
     await submit();
     expect(db.certs[0]!.deliveryMethod).toBe("On Demand Recording");
     expect(mocks.renderCertificatePdf.mock.calls[0]![0].deliveryMethod).toBe("On Demand Recording");
+  });
+
+  it("queues the email before the render finishes, and the email waits for the PDF", async () => {
+    let finishRender: (pdf: Buffer) => void = () => {};
+    mocks.renderCertificatePdf.mockReturnValue(new Promise<Buffer>((resolve) => (finishRender = resolve)));
+    const response = submit();
+    await vi.waitFor(() => expect(mocks.renderCertificatePdf).toHaveBeenCalled());
+    expect(mocks.after).toHaveBeenCalledTimes(1);
+
+    const emailing = runQueued();
+    await Promise.resolve();
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    finishRender(Buffer.from("PDF-BYTES"));
+    await emailing;
+    expect(mocks.sendEmail.mock.calls[0]![0].attachments[0].content).toEqual(Buffer.from("PDF-BYTES"));
+    expect((await response).status).toBe(201);
+    expect(mocks.renderCertificatePdf).toHaveBeenCalledTimes(1);
   });
 
   it("PDF storage fails: 201 with pdf_url null", async () => {

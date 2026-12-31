@@ -2,6 +2,7 @@ import "server-only";
 import type { NextResponse } from "next/server";
 import { z } from "zod";
 import type { ApiCaller } from "@/lib/api/authenticate";
+import { logFailure } from "@/lib/api/log-failure";
 import { apiError, apiJson } from "@/lib/api/respond";
 import { REGENERATE_SELECT } from "@/lib/certificates/regenerate";
 import {
@@ -64,7 +65,7 @@ async function pdfLink(cert: RegenerateCertRow, renderMissing: boolean): Promise
       pdf_url_expires_at: expiresAt.toISOString(),
     };
   } catch (err) {
-    console.error(`[api] no PDF link for certificate ${cert.id}`, err);
+    logFailure("[api] no PDF link for a certificate", err);
     return NO_PDF;
   }
 }

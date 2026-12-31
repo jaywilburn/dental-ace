@@ -3,6 +3,7 @@ import type { NextResponse } from "next/server";
 import type { ApiCredentialMode } from "@prisma/client";
 import { signApiToken, verifyApiToken, API_TOKEN_SECONDS } from "@/lib/api/access-token";
 import { secretMatches } from "@/lib/api/credential-secret";
+import { logFailure } from "@/lib/api/log-failure";
 import { apiError, apiJson, retryAfterHeader } from "@/lib/api/respond";
 import { UNSTORABLE } from "@/lib/api/unstorable";
 import { prisma } from "@/lib/prisma";
@@ -25,12 +26,6 @@ const CALL_LIMIT = { limit: 120, windowMs: 60 * 1000 };
 const DUMMY_SECRET_HASH = "0".repeat(64);
 
 export type ApiCaller = { credentialId: string; companyId: string; mode: ApiCredentialMode };
-
-// Only the error's name is logged. A message can quote request data (Prisma's
-// do, including secrets and student emails), and so can a stack or the body.
-function logFailure(label: string, err: unknown): void {
-  console.error(label, err instanceof Error ? err.name : typeof err);
-}
 
 /** OAuth 2.0 error shape, used by the sign-in route only. */
 function oauthError(error: string, status: number, headers?: Record<string, string>): NextResponse {

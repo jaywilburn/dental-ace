@@ -132,7 +132,15 @@ function update(rows: Row[], { where, data }: { where: Row; data: Row }) {
   return row;
 }
 
-type Args = { where: Row; data: Row; orderBy?: unknown };
+type Args = { where: Row; data: Row; orderBy?: Record<string, "asc" | "desc"> };
+
+/** Insertion order unless the query asks for another. */
+function sorted(rows: Row[], orderBy: Args["orderBy"]): Row[] {
+  const [key, direction] = Object.entries(orderBy ?? {})[0] ?? [];
+  if (!key) return rows;
+  const sign = direction === "desc" ? -1 : 1;
+  return rows.sort((a, b) => sign * (Number(a[key]) - Number(b[key])));
+}
 
 export const fakePrisma = {
   $transaction: async (run: (tx: unknown) => Promise<unknown>): Promise<unknown> => run(fakePrisma),
@@ -155,9 +163,8 @@ export const fakePrisma = {
   },
   issuedCertificate: {
     findUnique: async ({ where }: Args) => findCerts(where)[0] ?? null,
-    findFirst: async ({ where }: Args) => findCerts(where)[0] ?? null,
-    findMany: async ({ where }: Args) =>
-      findCerts(where).sort((a, b) => Number(a.issuedAt) - Number(b.issuedAt)),
+    findFirst: async ({ where, orderBy }: Args) => sorted(findCerts(where), orderBy)[0] ?? null,
+    findMany: async ({ where, orderBy }: Args) => sorted(findCerts(where), orderBy),
     count: async ({ where }: Args) => findCerts(where).length,
     create: async ({ data }: Args) => {
       const row = certRow({ id: certId(db.certs.length + 1), certPdfUrl: null, issuedAt: new Date(), ...data });

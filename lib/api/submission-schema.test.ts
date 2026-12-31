@@ -63,6 +63,16 @@ describe("parseSubmission", () => {
     expect(JSON.stringify(result)).not.toMatch(/extra|nickname|passed/);
   });
 
+  it("reads a null or blank license_number and license_type as not given", () => {
+    for (const blank of [null, "", "   "]) {
+      expect(parseSubmission(body({}, { license_number: blank, license_type: blank }))).toMatchObject({
+        ok: true,
+        data: { attendee: { licenseNumber: null, licenseType: null } },
+      });
+    }
+    expect(Object.keys(fieldsOf(body({}, { license_number: 12345 })))).toEqual(["student.license_number"]);
+  });
+
   it("uppercases tx, accepts the province ON and rejects ZZ on student.license_states", () => {
     expect(parseSubmission(body({}, { license_states: ["tx", "ON", "TX"] }))).toMatchObject({
       ok: true,

@@ -16,6 +16,13 @@ const form = attendeeSubmissionSchema.shape;
 // Checked before the form's rules, which trim and would hide some of these.
 const text = z.string().refine((s) => !UNSTORABLE.test(s), "Remove the control characters");
 
+/** Optional: absent, null and blank all mean "not given". */
+const optional = <T extends z.ZodType<string, string>>(rule: T) =>
+  text
+    .pipe(rule)
+    .nullish()
+    .transform((s) => s || null);
+
 const submissionSchema = z.object({
   attempt_id: text.pipe(
     z.string().min(1, "Send your own ID for this quiz submission").max(100, "Use at most 100 characters"),
@@ -34,8 +41,8 @@ const submissionSchema = z.object({
         (codes) => codes.every((code) => JURISDICTION_CODES.includes(code)),
         "Use US state or Canadian province codes, such as TX or ON",
       ),
-    license_number: text.pipe(form.licenseNumber.unwrap()).optional(),
-    license_type: text.pipe(form.licenseType.unwrap()).optional(),
+    license_number: optional(form.licenseNumber.unwrap()),
+    license_type: optional(form.licenseType.unwrap()),
   }),
   completed_on: form.completionDate,
   attendance_confirmed: form.affirmed,
@@ -74,8 +81,8 @@ export function parseSubmission(
         attendee: {
           name: student.name,
           email: student.email,
-          licenseNumber: student.license_number ?? null,
-          licenseType: student.license_type ?? null,
+          licenseNumber: student.license_number,
+          licenseType: student.license_type,
           licenseStates: student.license_states,
         },
         completedOn: sub.completed_on,

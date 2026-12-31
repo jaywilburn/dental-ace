@@ -131,8 +131,8 @@ describe("certificateResponse", () => {
     createSignedUrl.mockRejectedValueOnce(new Error("link"));
     expect(await get()).toMatchObject(noPdf);
 
-    expect(log).toHaveBeenCalledTimes(3);
-    expect(JSON.stringify(log.mock.calls)).not.toMatch(/jane/i);
+    // A fixed label and the error's name only: a message can quote student data.
+    expect(log.mock.calls).toEqual(Array(3).fill(["[api] no PDF link for a certificate", "Error"]));
   });
 
   it("never prints a certificate for a course with no CE hours", async () => {
