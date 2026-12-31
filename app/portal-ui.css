@@ -1090,6 +1090,11 @@
   color: var(--high-text);
 }
 
+/* A new API secret is on screen, so the ?ok= message is about an earlier action. */
+.pui .main-column:has([data-new-secret]) > .banner[role="status"] {
+  display: none;
+}
+
 /* Record header (company page) */
 .pui .record-meta {
   margin-top: 6px;

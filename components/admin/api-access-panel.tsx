@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -16,7 +17,9 @@ import { createApiCredential, revokeApiCredential } from "@/lib/admin/api-creden
   stay on screen. The list arrives as props and refreshes around that state, so
   nothing above the state may be keyed on the list. The secret is held in this
   browser tab only: `submit` below does not hand the previous state back to the
-  server, and a failed create leaves an earlier secret in place.
+  server, and a failed create leaves an earlier secret in place. While a secret
+  is on screen, app/portal-ui.css hides the page's own success message, which is
+  about an earlier action (data-new-secret).
 */
 
 /** Dates arrive formatted, so server and browser render the same text. */
@@ -44,7 +47,17 @@ type FormState = CreateCredentialState & {
 
 async function submit(prev: FormState, formData: FormData): Promise<FormState> {
   const attempt = prev.attempt + 1;
-  const result = await createApiCredential({}, formData);
+  const result = await createApiCredential({}, formData).catch((err): CreateCredentialState => {
+    // A redirect, such as to sign-in, also arrives as an error.
+    unstable_rethrow(err);
+    // Offline, or a tab left open across a deploy. The list on screen is from
+    // before the request, so only a reload shows whether it went through.
+    return {
+      error: `The request failed, but the credential may have been created. ${
+        prev.created ? "Copy the secret above, then reload" : "Reload"
+      } this page and check the list before you try again.`,
+    };
+  });
   if (result.created) return { attempt, created: result.created };
   return {
     ...result,
@@ -143,7 +156,7 @@ export function ApiAccessPanel({ companyId, credentials }: { companyId: string; 
               </p>
             ) : null}
             {/* The redirect after a revoke remounts this panel. */}
-            {created ? (
+            {created && target && target.clientId !== created.clientId ? (
               <p style={{ marginTop: 8 }}>
                 This also clears the new secret for {created.label} from the page. Copy it first.
               </p>
@@ -241,6 +254,7 @@ function NewSecret({ created }: { created: NonNullable<CreateCredentialState["cr
   return (
     <div
       ref={noticeRef}
+      data-new-secret
       tabIndex={-1}
       role="group"
       aria-labelledby="api-secret-title"
