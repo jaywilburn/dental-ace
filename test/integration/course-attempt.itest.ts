@@ -11,21 +11,19 @@ import { QUIZ } from "@/test/fakes/api-db";
   row lock, the unique retry key, the email match and the credential revoke
   guard. Everything else is covered against fakes by `pnpm test`.
 
-  Run against a throwaway local database that has the schema loaded:
-  TEST_DATABASE_URL=postgresql://... pnpm test:integration
+  Run against a throwaway local database (test/integration/setup.ts refuses any
+  other). Load the schema into an empty one first. All three variables matter:
+  without them Prisma reads .env.local, which is the live database, and dotenv
+  prints a line into the SQL.
+
+    export TEST_DATABASE_URL=postgresql://...
+    DOTENV_CONFIG_QUIET=true DIRECT_URL=$TEST_DATABASE_URL DATABASE_URL=$TEST_DATABASE_URL \
+      pnpm -s exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script \
+      | psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1
+    pnpm test:integration
+
   Each test creates its own company and course, and nothing is cleaned up.
 */
-
-const databaseUrl = process.env.TEST_DATABASE_URL;
-if (!databaseUrl) throw new Error("Set TEST_DATABASE_URL to a throwaway local database.");
-// The host the driver will really use: a ?host= in the URL overrides the one
-// before the path, so reading the URL alone is not enough.
-const { host } = new Client({ connectionString: databaseUrl });
-if (host !== "localhost" && host !== "127.0.0.1") {
-  throw new Error(`TEST_DATABASE_URL must be on localhost or 127.0.0.1, not ${host}.`);
-}
-process.env.DATABASE_URL = databaseUrl;
-process.env.SESSION_SECRET = "test-secret-test-secret-test-secret-1234";
 
 const mocks = vi.hoisted(() => ({
   requireStaff: vi.fn(),
@@ -50,7 +48,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-// Imported only now that DATABASE_URL points at the checked database.
+// Imported after the mocks above. setup.ts has already pointed DATABASE_URL at
+// the checked database.
 const { prisma } = await import("@/lib/prisma");
 const { recordCourseAttempt } = await import("@/lib/attend/course-attempt");
 const { submitAttendance } = await import("@/lib/attend/actions");
@@ -80,8 +79,8 @@ const WRONG: AttendeeAnswer[] = [
 ];
 
 // Holds a row so that every racer is stopped at the same place, and watches for them.
-const holder = new Client({ connectionString: databaseUrl });
-const watcher = new Client({ connectionString: databaseUrl });
+const holder = new Client({ connectionString: process.env.DATABASE_URL });
+const watcher = new Client({ connectionString: process.env.DATABASE_URL });
 
 beforeAll(async () => {
   await holder.connect();
@@ -112,7 +111,8 @@ async function waitUntilBlocked(expected: number) {
 /**
  * Runs the racers at once. A row they all need is held until every one of them
  * is waiting on its own connection, then released, so they always overlap.
- * With `inOrder`, they also join the queue in the order given.
+ * With `inOrder`, they also join the queue in the order given. If they do not
+ * overlap, the error says why any of them failed.
  */
 async function race<T>(
   held: { table: "companies" | "api_credentials"; id: string },
@@ -120,14 +120,21 @@ async function race<T>(
   { inOrder = false } = {},
 ): Promise<T[]> {
   const running: Promise<T>[] = [];
+  const failures: unknown[] = [];
   await holder.query("begin");
   try {
     await holder.query(`select 1 from ${held.table} where id = $1 for update`, [held.id]);
     for (const start of racers) {
-      running.push(start());
+      const racer = start();
+      racer.catch((err) => failures.push(err));
+      running.push(racer);
       if (inOrder) await waitUntilBlocked(running.length);
     }
     await waitUntilBlocked(racers.length);
+  } catch (err) {
+    // Read now: once the row is released, a racer can fail for other reasons.
+    const reasons = failures.map((failure) => `\nA racer failed: ${failure}`).join("");
+    throw new Error(`${(err as Error).message}${reasons}`, { cause: failures[0] ?? err });
   } finally {
     await holder.query("rollback");
     await Promise.allSettled(running);
@@ -273,6 +280,7 @@ it("four wrong submissions at once: exactly 3 failed rows, one locked_out", asyn
     expect(statuses(outcomes)).toEqual(["failed", "failed", "failed", "locked_out"]);
     expect(outcomes.flatMap((o) => (o.status === "failed" ? [o.retakesLeft] : [])).sort()).toEqual([0, 1, 2]);
     expect((await p.certificates()).map((c) => c.passed)).toEqual([false, false, false]);
+    expect(await p.counts()).toEqual({ balance: 10, companyIssued: 0, courseIssued: 0 });
   }
 });
 
@@ -353,6 +361,7 @@ it("an email with an underscore finds its own rows in any letter case, and never
     expect(await p.attempt(null, { email })).toEqual({ status: "already_certified", certificateId: id });
   }
   expect(await p.certificates()).toHaveLength(2);
+  expect(await p.counts()).toEqual({ balance: 8, companyIssued: 2, courseIssued: 2 });
 });
 
 it("two admins revoking one credential at once leave one stamp and one audit row", async () => {

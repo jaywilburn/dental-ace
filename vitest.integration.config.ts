@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 /*
   Tests that need a real Postgres (pnpm test:integration). They are kept out of
   `pnpm test`, and unlike vitest.config.ts this does not stub @/lib/prisma. The
-  test file itself refuses any database that is not on this machine.
+  setup file refuses any database that is not on this machine.
 */
 export default defineConfig({
   plugins: [tsconfigPaths()],
@@ -17,6 +17,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/integration/**/*.itest.ts"],
+    setupFiles: ["test/integration/setup.ts"],
     // The tests count the connections waiting on a lock in the whole database.
     fileParallelism: false,
     testTimeout: 60_000,
