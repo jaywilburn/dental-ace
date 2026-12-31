@@ -143,8 +143,8 @@ would let someone work out the correct answers.
   "certificate": {
     "id": "6f0e...", "course_id": "ACE-2026-00062", "course_title": "Antibiotic Guide",
     "provider": "AROMS", "ce_hours": 1.0, "student_name": "Jane Doe",
-    "completed_on": "2027-01-15", "issued_at": "2027-01-15T18:22:10Z",
-    "pdf_url": "https://...", "pdf_url_expires_at": "2027-01-15T18:37:10Z"
+    "completed_on": "2027-01-15", "issued_at": "2027-01-15T18:22:10.000Z",
+    "pdf_url": "https://...", "pdf_url_expires_at": "2027-01-15T18:37:10.000Z"
   }
 }
 ```
@@ -254,7 +254,8 @@ Certificates are real AADB records and appear in public Verify, and AROMS has a 
 developer needs a safe way to build. A `TEST` credential:
 
 - validates and grades real AROMS courses exactly as live does;
-- saves nothing, sends no email, uses no balance, and ignores balance and attempt limits;
+- saves nothing except its own last use, which sign-in records as for a live credential; sends no email, uses
+  no balance, and ignores balance and attempt limits;
 - returns a fixed sample certificate ID and a sample PDF clearly marked SAMPLE;
 - adds `"test": true` to every response.
 
@@ -305,7 +306,7 @@ server, and what to collect from students. It follows the brand rules. Jay sends
 - Shared function: every current `submitAttendance` assertion still passes, plus the locked failure path.
 - Emails: an API certificate email and its admin resend contain no `/attend` link.
 - API: each error code; another company's course and certificate give 404; revoking stops the next call;
-  a repeated `attempt_id` never adds a row or takes balance; test mode writes nothing.
+  a repeated `attempt_id` never adds a row or takes balance; test mode writes nothing after sign-in.
 - Concurrency, against a real Postgres: two identical submissions give one certificate and one balance
   decrement, and four parallel failures record only 3 attempts.
 - Local runs use `RESEND_API_KEY=""`, because the local key sends real email.
