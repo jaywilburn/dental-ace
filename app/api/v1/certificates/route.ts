@@ -7,6 +7,9 @@ import { submitCertificate } from "@/lib/api/submit";
 */
 
 export const runtime = "nodejs";
+// Storage waits can add up to about 20 seconds (lib/storage-time-limit.ts), and
+// the certificate email is sent after the response.
+export const maxDuration = 60;
 
 export function POST(request: Request) {
   return withApiCaller(request, async (caller) =>

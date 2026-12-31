@@ -7,6 +7,9 @@ import { certificateResponse } from "@/lib/api/certificates";
 */
 
 export const runtime = "nodejs";
+// Storing a missing PDF and signing its link can each wait 10 seconds on storage
+// (lib/storage-time-limit.ts), on top of the render.
+export const maxDuration = 60;
 
 export function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   return withApiCaller(request, async (caller) => certificateResponse(caller, (await params).id));
