@@ -20,6 +20,15 @@ describe("access-token", () => {
     }
   });
 
+  it("rejects a swapped payload under a valid signature", () => {
+    const [payload, sig] = signApiToken("cred-1", 1000).split(".");
+    const otherCredential = signApiToken("cred-2", 1000).split(".")[0];
+    const laterExpiry = signApiToken("cred-1", 2000).split(".")[0];
+    expect(verifyApiToken(`${payload}.${sig}`, 1000)).toBe("cred-1");
+    expect(verifyApiToken(`${otherCredential}.${sig}`, 1000)).toBeNull();
+    expect(verifyApiToken(`${laterExpiry}.${sig}`, 1000)).toBeNull();
+  });
+
   it("rejects a certificate claim token", () => {
     expect(verifyApiToken(signCertClaimToken("cred-1", 1000), 1000)).toBeNull();
   });

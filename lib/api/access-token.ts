@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { sessionSecret } from "@/lib/auth/session-secret";
 
 /*
   Stateless, HMAC-signed access token for the provider certificate API. Same
@@ -14,18 +15,8 @@ export const API_TOKEN_SECONDS = 3600;
 
 type Payload = { credId: string; exp: number };
 
-function getSecret(): Buffer {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret || secret.length < 32) {
-    throw new Error(
-      "SESSION_SECRET must be set to a string of at least 32 characters in .env.local",
-    );
-  }
-  return Buffer.from(secret, "utf8");
-}
-
 function hmac(payload: string): string {
-  return createHmac("sha256", getSecret()).update(`apitoken:${payload}`).digest("base64url");
+  return createHmac("sha256", sessionSecret()).update(`apitoken:${payload}`).digest("base64url");
 }
 
 export function signApiToken(
