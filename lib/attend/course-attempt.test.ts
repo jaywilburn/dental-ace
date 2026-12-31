@@ -143,6 +143,17 @@ describe("recordCourseAttempt", () => {
     expect(tx.issuedCertificate.create).not.toHaveBeenCalled();
   });
 
+  it("does not count a lookalike email: the underscore in jane_doe is escaped", async () => {
+    const tx = mockTx();
+    await recordCourseAttempt(input({ attendee: { ...input().attendee, email: "jane_doe@x.com" } }));
+    expect(tx.issuedCertificate.findMany.mock.calls[0][0].where.attendeeEmail).toEqual({
+      equals: "jane\\_doe@x.com",
+      mode: "insensitive",
+    });
+    // Escaped for matching only, never in what is stored.
+    expect(tx.issuedCertificate.create.mock.calls[0][0].data.attendeeEmail).toBe("jane_doe@x.com");
+  });
+
   it("returns the existing certificate id", async () => {
     const tx = mockTx({ prior: [{ id: "c1", passed: true, supersededAt: null }] });
     expect(await recordCourseAttempt(input())).toEqual({ status: "already_certified", certificateId: "c1" });

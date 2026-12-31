@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { QuizQuestion } from "@/lib/forms/application/schemas";
 import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
+import { emailIs } from "@/lib/attend/email-match";
 import { decideAttempt } from "@/lib/attend/lockout";
 import { notifyAttendeeLockedOut } from "@/lib/attend/lockout-notify";
 import { issueCertificateTx, CertBalanceExhaustedError, CourseRetiredError } from "@/lib/attend/issue";
@@ -112,7 +113,7 @@ export async function recordCourseAttempt(input: CourseAttemptInput): Promise<Co
       const prior = await tx.issuedCertificate.findMany({
         where: {
           courseId: course.id,
-          attendeeEmail: { equals: email, mode: "insensitive" },
+          attendeeEmail: emailIs(email),
           attemptResetAt: null,
         },
         orderBy: { issuedAt: "asc" },

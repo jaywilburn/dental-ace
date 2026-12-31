@@ -9,6 +9,7 @@ import { apiError, apiJson } from "@/lib/api/respond";
 import { parseSubmission, type Submission } from "@/lib/api/submission-schema";
 import { recordCourseAttempt } from "@/lib/attend/course-attempt";
 import { emailCertificate, renderAndStoreCertificate } from "@/lib/attend/course-delivery";
+import { emailIs } from "@/lib/attend/email-match";
 import { MAX_ATTEMPTS } from "@/lib/attend/lockout";
 import { scoreQuiz, type AttendeeAnswer } from "@/lib/attend/scoring";
 import { isCourseClosed } from "@/lib/courses/course-open";
@@ -24,12 +25,6 @@ import { prisma } from "@/lib/prisma";
   already certified, gets the recorded outcome even when the course has since
   expired, its quiz has changed or the balance is empty.
 */
-
-/** Prisma sends a case-insensitive equals as ILIKE without escaping it, so the
- *  _ in jane_doe@ would also match another student's address. */
-function emailIs(email: string) {
-  return { equals: email.toLowerCase().replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
-}
 
 async function issuedResponse(
   caller: ApiCaller,
