@@ -7,7 +7,7 @@ import { lockedOutText } from "@/lib/attend/lockout";
   route's errors are the exception: they follow OAuth's flat shape.
 */
 
-const ERRORS = {
+export const API_ERRORS = {
   invalid_token: [401, "The access token is missing, expired or revoked. Sign in again."],
   not_found: [404, "No such course or certificate."],
   course_closed: [409, "This course's accreditation has expired."],
@@ -24,7 +24,18 @@ const ERRORS = {
   server_error: [500, "Something went wrong on our side. It is safe to send the same request again."],
 } as const satisfies Record<string, readonly [status: number, message: string]>;
 
-export type ApiErrorCode = keyof typeof ERRORS;
+export type ApiErrorCode = keyof typeof API_ERRORS;
+
+/** The sign-in route's codes and their statuses. */
+export const SIGN_IN_ERRORS = {
+  invalid_request: 400,
+  unsupported_grant_type: 400,
+  invalid_client: 401,
+  rate_limited: 429,
+  server_error: 500,
+} as const;
+
+export type SignInErrorCode = keyof typeof SIGN_IN_ERRORS;
 
 export function apiJson(body: object, status = 200, headers: Record<string, string> = {}): NextResponse {
   return NextResponse.json(body, { status, headers: { ...headers, "Cache-Control": "no-store" } });
@@ -39,7 +50,7 @@ export function apiError(
   code: ApiErrorCode,
   opts: { message?: string; fields?: Record<string, string[]>; retryAfterMs?: number } = {},
 ): NextResponse {
-  const [status, message] = ERRORS[code];
+  const [status, message] = API_ERRORS[code];
   return apiJson(
     { error: { code, message: opts.message ?? message, ...(opts.fields && { fields: opts.fields }) } },
     status,

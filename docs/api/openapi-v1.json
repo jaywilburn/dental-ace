@@ -1,0 +1,1553 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DentalACE Certificate API",
+    "version": "1.0.0",
+    "summary": "Course quizzes and official AADB certificates on a CE provider's own website.",
+    "description": "With this API, a student takes a course's DentalACE quiz on your website and gets the official AADB certificate there. DentalACE is the course accreditation service of the American Association of Dental Boards (AADB). All credentials, IDs and people in the examples are made up.\n\n## How it works\n\nYour server makes four calls.\n\n1. Sign in with your client ID and secret to get a token.\n2. Fetch the course to get its quiz.\n3. Submit the student's answers. We grade them. A pass returns the certificate, and a fail returns the score.\n4. Fetch the certificate each time the student downloads it, to get a fresh PDF link.\n\n## Before you start\n\n- Ask AADB for access at info@dentalace.org. You get a client ID and a secret. The secret is shown once, so keep it in your server's secret store.\n- Call the API from your server only. Never put the client ID, secret or token in a web page or app.\n- Always use the `www` address. The address without it redirects, and many HTTP clients drop the `Authorization` header on a redirect.\n- Set your HTTP client's timeout to at least 30 seconds. A call that makes or fetches a PDF can take about 20 seconds.\n- Send and read JSON. Sign-in also accepts a form. All times are UTC.\n\n## Quiz rules\n\n- Each quiz has 5 questions, and 3 correct answers pass.\n- A student has 3 attempts in total for each course. Attempts on DentalACE's own page count too. Tell students this before they start.\n- After the last failed attempt, the student contacts AADB at info@dentalace.org. Only AADB can give more attempts.\n- You may show the questions in any order. Keep a question's options in their original order when one refers to others, such as \"All of the above\".\n- Ask the student to check their name, license and email before they submit. The API cannot correct a certificate afterwards.\n\n## Safe retries\n\nCreate a new `attempt_id` when the student presses Submit, and save it before you send the request.\n\n- To retry the same submission after a timeout or a server error, send the same request with the same `attempt_id`. It never counts twice, and you get the recorded result.\n- When the student takes the quiz again, use a new `attempt_id`.\n- A refused submission does not use up an attempt. After a `server_error` or a timeout you cannot tell, so always retry with the same `attempt_id`.\n- A repeated fail returns the score and the attempts left now, without `questions`. Save the marks from the first response if you want to show them again.\n\n## Test mode\n\nBuild with a test credential first. Its client ID starts with `dace_test_`. It checks and grades your real courses, but it issues nothing, saves nothing, sends no email and uses no certificates.\n\n- Test responses include `\"test\": true`. Failed sign-ins and `invalid_token` errors do not.\n- A pass always returns the sample ID `00000000-0000-4000-8000-000000000001` and a PDF marked SAMPLE. Any other certificate ID returns `not_found`.\n- It remembers nothing. A repeated `attempt_id` is graded again, and a fail always leaves 2 attempts.\n- It cannot return `attempts_exhausted`, `no_certificates_available`, `attempt_id_reused` or a `pdf_url` of `null`. Handle these from the examples here.\n- To go live, switch to your live client ID and secret. Nothing else changes. Live certificates are official AADB records, so never test with live credentials.\n\n## Rate limits\n\nOver a limit, calls return `429`. Wait the number of seconds in the `Retry-After` header.\n\n- 120 calls every 60 seconds for each credential.\n- 20 sign-ins every 10 minutes for each IP address, successful ones included. Reuse your token for its full hour.\n\n## Help\n\nEmail AADB at info@dentalace.org with the time of the call, the error code and your `attempt_id`. Never send your secret or a token.",
+    "contact": {
+      "name": "AADB",
+      "email": "info@dentalace.org"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://www.dentalace.org/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "paths": {
+    "/auth/token": {
+      "post": {
+        "operationId": "signIn",
+        "summary": "Sign in",
+        "description": "Trades your client ID and secret for a token that lasts one hour. This is the OAuth 2.0 client credentials grant. Send the ID and secret in the body: HTTP Basic is not supported, so set an OAuth library to `client_secret_post`. Reuse the token for all calls. When a call returns `401`, sign in again and repeat it once.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              },
+              "example": {
+                "grant_type": "client_credentials",
+                "client_id": "dace_test_EXAMPLE",
+                "client_secret": "dacesk_EXAMPLE_NOT_REAL"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              },
+              "example": {
+                "grant_type": "client_credentials",
+                "client_id": "dace_test_EXAMPLE",
+                "client_secret": "dacesk_EXAMPLE_NOT_REAL"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                },
+                "example": {
+                  "access_token": "EXAMPLE_TOKEN",
+                  "token_type": "Bearer",
+                  "expires_in": 3600
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInError"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "summary": "A field is missing or empty, or the body could not be read.",
+                    "value": {
+                      "error": "invalid_request"
+                    }
+                  },
+                  "unsupported_grant_type": {
+                    "summary": "`grant_type` is not `client_credentials`.",
+                    "value": {
+                      "error": "unsupported_grant_type"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInError"
+                },
+                "examples": {
+                  "invalid_client": {
+                    "summary": "The ID or secret is wrong, or the credential was revoked.",
+                    "value": {
+                      "error": "invalid_client"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInError"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many sign-ins.",
+                    "value": {
+                      "error": "rate_limited"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInError"
+                },
+                "examples": {
+                  "server_error": {
+                    "summary": "Something went wrong on our side.",
+                    "value": {
+                      "error": "server_error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl -X POST https://www.dentalace.org/api/v1/auth/token \\\n  -d grant_type=client_credentials \\\n  -d client_id=dace_test_EXAMPLE \\\n  -d client_secret=dacesk_EXAMPLE_NOT_REAL"
+          }
+        ]
+      }
+    },
+    "/courses/{course_id}": {
+      "get": {
+        "operationId": "getCourse",
+        "summary": "Fetch a course and its quiz",
+        "description": "Returns the course's quiz without the correct answers. Call it each time a student starts the quiz, because a quiz can change.",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "description": "The course's DentalACE number. URL-encode spaces and other special characters.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ACE-2026-99999"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The course and its quiz.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Course"
+                },
+                "example": {
+                  "course_id": "ACE-2026-99999",
+                  "title": "Example Course",
+                  "ce_hours": 1.5,
+                  "accepting_submissions": true,
+                  "attempts_allowed": 3,
+                  "quiz_version": "0123456789abcdef0123456789abcdef",
+                  "questions": [
+                    {
+                      "id": "q1",
+                      "type": "true_false",
+                      "text": "Example statement 1."
+                    },
+                    {
+                      "id": "q2",
+                      "type": "true_false",
+                      "text": "Example statement 2."
+                    },
+                    {
+                      "id": "q3",
+                      "type": "multiple_choice",
+                      "text": "Example question 3?",
+                      "options": [
+                        {
+                          "id": "a",
+                          "text": "First option"
+                        },
+                        {
+                          "id": "b",
+                          "text": "Second option"
+                        },
+                        {
+                          "id": "c",
+                          "text": "Third option"
+                        },
+                        {
+                          "id": "d",
+                          "text": "Fourth option"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "q4",
+                      "type": "multiple_choice",
+                      "text": "Example question 4?",
+                      "options": [
+                        {
+                          "id": "a",
+                          "text": "First option"
+                        },
+                        {
+                          "id": "b",
+                          "text": "Second option"
+                        },
+                        {
+                          "id": "c",
+                          "text": "Third option"
+                        },
+                        {
+                          "id": "d",
+                          "text": "Fourth option"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "q5",
+                      "type": "multiple_choice",
+                      "text": "Example question 5?",
+                      "options": [
+                        {
+                          "id": "a",
+                          "text": "First option"
+                        },
+                        {
+                          "id": "b",
+                          "text": "Second option"
+                        },
+                        {
+                          "id": "c",
+                          "text": "Third option"
+                        },
+                        {
+                          "id": "d",
+                          "text": "Fourth option"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_token": {
+                    "summary": "The token is missing, expired or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "invalid_token",
+                        "message": "The access token is missing, expired or revoked. Sign in again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "not_found": {
+                    "summary": "Your company has no such course or certificate, or the course was retired.",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "No such course or certificate."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is valid, but cannot be carried out now. Read `code` for the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "course_closed": {
+                    "summary": "The course's accreditation has expired.",
+                    "value": {
+                      "error": {
+                        "code": "course_closed",
+                        "message": "This course's accreditation has expired."
+                      }
+                    }
+                  },
+                  "course_not_ready": {
+                    "summary": "The course has no valid 5-question quiz yet.",
+                    "value": {
+                      "error": {
+                        "code": "course_not_ready",
+                        "message": "This course does not have a valid 5-question quiz yet."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many calls.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests. Wait, then try again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "server_error": {
+                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "value": {
+                      "error": {
+                        "code": "server_error",
+                        "message": "Something went wrong on our side. It is safe to send the same request again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl https://www.dentalace.org/api/v1/courses/ACE-2026-99999 \\\n  -H \"Authorization: Bearer EXAMPLE_TOKEN\""
+          }
+        ]
+      }
+    },
+    "/certificates": {
+      "post": {
+        "operationId": "submitQuiz",
+        "summary": "Submit a student's answers",
+        "description": "Grades the quiz. A pass issues the official certificate, uses one certificate from your balance and emails the certificate to the student. A fail is not an error, so read `result`, not only the status code.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Submission"
+              },
+              "example": {
+                "attempt_id": "example-student-1-try-1",
+                "course_id": "ACE-2026-99999",
+                "quiz_version": "0123456789abcdef0123456789abcdef",
+                "student": {
+                  "name": "Jane Example",
+                  "email": "jane@example.com",
+                  "license_states": [
+                    "TX"
+                  ],
+                  "license_number": "00000",
+                  "license_type": "RDH"
+                },
+                "completed_on": "2026-12-15",
+                "attendance_confirmed": true,
+                "answers": [
+                  {
+                    "question_id": "q1",
+                    "answer": "true"
+                  },
+                  {
+                    "question_id": "q2",
+                    "answer": "false"
+                  },
+                  {
+                    "question_id": "q3",
+                    "answer": "a"
+                  },
+                  {
+                    "question_id": "q4",
+                    "answer": "b"
+                  },
+                  {
+                    "question_id": "q5",
+                    "answer": "d"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Not passed, or the student already had a certificate for this course.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Passed"
+                    }
+                  ]
+                },
+                "examples": {
+                  "failed": {
+                    "summary": "Not passed",
+                    "value": {
+                      "result": "failed",
+                      "score": 2,
+                      "attempts_left": 2,
+                      "questions": [
+                        {
+                          "id": "q1",
+                          "correct": true
+                        },
+                        {
+                          "id": "q2",
+                          "correct": true
+                        },
+                        {
+                          "id": "q3",
+                          "correct": false
+                        },
+                        {
+                          "id": "q4",
+                          "correct": false
+                        },
+                        {
+                          "id": "q5",
+                          "correct": false
+                        }
+                      ]
+                    }
+                  },
+                  "failed_again": {
+                    "summary": "Not passed, same attempt_id sent again",
+                    "value": {
+                      "result": "failed",
+                      "score": 2,
+                      "attempts_left": 2
+                    }
+                  },
+                  "already_issued": {
+                    "summary": "Already certified",
+                    "value": {
+                      "result": "passed",
+                      "already_issued": true,
+                      "certificate": {
+                        "id": "11111111-2222-4333-8444-555555555555",
+                        "course_id": "ACE-2026-99999",
+                        "course_title": "Example Course",
+                        "provider": "Example Provider",
+                        "ce_hours": 1.5,
+                        "student_name": "Jane Example",
+                        "completed_on": "2026-12-15",
+                        "issued_at": "2026-12-15T18:22:10.000Z",
+                        "pdf_url": "https://files.example.com/certificate.pdf?token=EXAMPLE",
+                        "pdf_url_expires_at": "2026-12-15T18:37:10.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Passed. A new certificate was issued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passed"
+                },
+                "example": {
+                  "result": "passed",
+                  "already_issued": false,
+                  "certificate": {
+                    "id": "11111111-2222-4333-8444-555555555555",
+                    "course_id": "ACE-2026-99999",
+                    "course_title": "Example Course",
+                    "provider": "Example Provider",
+                    "ce_hours": 1.5,
+                    "student_name": "Jane Example",
+                    "completed_on": "2026-12-15",
+                    "issued_at": "2026-12-15T18:22:10.000Z",
+                    "pdf_url": "https://files.example.com/certificate.pdf?token=EXAMPLE",
+                    "pdf_url_expires_at": "2026-12-15T18:37:10.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_token": {
+                    "summary": "The token is missing, expired or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "invalid_token",
+                        "message": "The access token is missing, expired or revoked. Sign in again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "not_found": {
+                    "summary": "Your company has no such course or certificate, or the course was retired.",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "No such course or certificate."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is valid, but cannot be carried out now. Read `code` for the reason.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "course_closed": {
+                    "summary": "The course's accreditation has expired.",
+                    "value": {
+                      "error": {
+                        "code": "course_closed",
+                        "message": "This course's accreditation has expired."
+                      }
+                    }
+                  },
+                  "course_not_ready": {
+                    "summary": "The course has no valid 5-question quiz yet.",
+                    "value": {
+                      "error": {
+                        "code": "course_not_ready",
+                        "message": "This course does not have a valid 5-question quiz yet."
+                      }
+                    }
+                  },
+                  "quiz_changed": {
+                    "summary": "The quiz changed after you fetched it.",
+                    "value": {
+                      "error": {
+                        "code": "quiz_changed",
+                        "message": "The quiz has changed. Fetch the course again. No attempt was used."
+                      }
+                    }
+                  },
+                  "attempts_exhausted": {
+                    "summary": "The student has used all 3 attempts.",
+                    "value": {
+                      "error": {
+                        "code": "attempts_exhausted",
+                        "message": "You have used all 3 attempts for this course. If you need another attempt, email AADB at info@dentalace.org."
+                      }
+                    }
+                  },
+                  "no_certificates_available": {
+                    "summary": "Your company has no certificates left. The quiz was not graded.",
+                    "value": {
+                      "error": {
+                        "code": "no_certificates_available",
+                        "message": "There are no certificates left. No attempt was used. Send the same request again after a top-up."
+                      }
+                    }
+                  },
+                  "attempt_id_reused": {
+                    "summary": "This `attempt_id` was used for another student or course.",
+                    "value": {
+                      "error": {
+                        "code": "attempt_id_reused",
+                        "message": "This attempt_id was already used for a different student or course."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_request": {
+                    "summary": "Some fields are missing or not valid. `fields` names each one.",
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Some fields are missing or not valid.",
+                        "fields": {
+                          "student.license_states": [
+                            "Select your state of licensure"
+                          ],
+                          "answers.q3": [
+                            "Answer this question."
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many calls.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests. Wait, then try again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "server_error": {
+                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "value": {
+                      "error": {
+                        "code": "server_error",
+                        "message": "Something went wrong on our side. It is safe to send the same request again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl -X POST https://www.dentalace.org/api/v1/certificates \\\n  -H \"Authorization: Bearer EXAMPLE_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"attempt_id\": \"example-student-1-try-1\",\n    \"course_id\": \"ACE-2026-99999\",\n    \"quiz_version\": \"0123456789abcdef0123456789abcdef\",\n    \"student\": {\n      \"name\": \"Jane Example\",\n      \"email\": \"jane@example.com\",\n      \"license_states\": [\n        \"TX\"\n      ],\n      \"license_number\": \"00000\",\n      \"license_type\": \"RDH\"\n    },\n    \"completed_on\": \"2026-12-15\",\n    \"attendance_confirmed\": true,\n    \"answers\": [\n      {\n        \"question_id\": \"q1\",\n        \"answer\": \"true\"\n      },\n      {\n        \"question_id\": \"q2\",\n        \"answer\": \"false\"\n      },\n      {\n        \"question_id\": \"q3\",\n        \"answer\": \"a\"\n      },\n      {\n        \"question_id\": \"q4\",\n        \"answer\": \"b\"\n      },\n      {\n        \"question_id\": \"q5\",\n        \"answer\": \"d\"\n      }\n    ]\n  }'"
+          }
+        ]
+      }
+    },
+    "/certificates/{id}": {
+      "get": {
+        "operationId": "getCertificate",
+        "summary": "Fetch a certificate and its PDF",
+        "description": "Returns one of your certificates with a new PDF link. Links last 15 minutes, so call this each time the student clicks Download, then send them to the new `pdf_url`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The certificate's `id` from the submit response.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "11111111-2222-4333-8444-555555555555"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The certificate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificateResponse"
+                },
+                "example": {
+                  "id": "11111111-2222-4333-8444-555555555555",
+                  "course_id": "ACE-2026-99999",
+                  "course_title": "Example Course",
+                  "provider": "Example Provider",
+                  "ce_hours": 1.5,
+                  "student_name": "Jane Example",
+                  "completed_on": "2026-12-15",
+                  "issued_at": "2026-12-15T18:22:10.000Z",
+                  "pdf_url": "https://files.example.com/certificate.pdf?token=EXAMPLE",
+                  "pdf_url_expires_at": "2026-12-15T18:37:10.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_token": {
+                    "summary": "The token is missing, expired or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "invalid_token",
+                        "message": "The access token is missing, expired or revoked. Sign in again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "not_found": {
+                    "summary": "Your company has no such course or certificate, or the course was retired.",
+                    "value": {
+                      "error": {
+                        "code": "not_found",
+                        "message": "No such course or certificate."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next request.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "summary": "Too many calls.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests. Wait, then try again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on our side.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "server_error": {
+                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "value": {
+                      "error": {
+                        "code": "server_error",
+                        "message": "Something went wrong on our side. It is safe to send the same request again."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "cURL",
+            "source": "curl https://www.dentalace.org/api/v1/certificates/11111111-2222-4333-8444-555555555555 \\\n  -H \"Authorization: Bearer EXAMPLE_TOKEN\""
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The `access_token` from Sign in."
+      }
+    },
+    "schemas": {
+      "SignInRequest": {
+        "type": "object",
+        "required": [
+          "grant_type",
+          "client_id",
+          "client_secret"
+        ],
+        "properties": {
+          "grant_type": {
+            "const": "client_credentials"
+          },
+          "client_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Starts with `dace_test_` or `dace_live_`."
+          },
+          "client_secret": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The secret shown when the credential was created."
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Send it with every other call."
+          },
+          "token_type": {
+            "const": "Bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "How long the token lasts, in seconds: 3600."
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      },
+      "SignInError": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "unsupported_grant_type",
+              "invalid_client",
+              "rate_limited",
+              "server_error"
+            ]
+          }
+        }
+      },
+      "Question": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "`q1` to `q5`. Use it as `question_id` when you submit."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "true_false",
+              "multiple_choice"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Only for `multiple_choice`.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b",
+                    "c",
+                    "d"
+                  ],
+                  "description": "Send it as the `answer`."
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Course": {
+        "type": "object",
+        "required": [
+          "course_id",
+          "title",
+          "ce_hours",
+          "accepting_submissions",
+          "attempts_allowed",
+          "quiz_version",
+          "questions"
+        ],
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "description": "The course's DentalACE number."
+          },
+          "title": {
+            "type": "string"
+          },
+          "ce_hours": {
+            "type": "number",
+            "minimum": 0,
+            "description": "CE hours. Can have decimals."
+          },
+          "accepting_submissions": {
+            "type": "boolean",
+            "description": "Check this before you show the quiz. `false` means your company has no certificates left, so tell the student to come back later."
+          },
+          "attempts_allowed": {
+            "type": "integer",
+            "description": "Attempts each student has in total for this course."
+          },
+          "quiz_version": {
+            "type": "string",
+            "description": "Keep it with the student's quiz, and send it back unchanged."
+          },
+          "questions": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      },
+      "Submission": {
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "course_id",
+          "quiz_version",
+          "student",
+          "completed_on",
+          "attendance_confirmed",
+          "answers"
+        ],
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Your own ID for this quiz submission. It makes retries safe, and must be unique across all your courses."
+          },
+          "course_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "As in the course response."
+          },
+          "quiz_version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unchanged from the course response the student's quiz came from."
+          },
+          "student": {
+            "type": "object",
+            "required": [
+              "name",
+              "email",
+              "license_states"
+            ],
+            "description": "The person the certificate is for.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 200,
+                "description": "Full name as it should appear on the certificate."
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 200,
+                "description": "The student's own email address. We send the certificate here, and it cannot be changed later. Endings that do not exist, such as `.con`, are refused."
+              },
+              "license_states": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "AL",
+                    "AK",
+                    "AZ",
+                    "AR",
+                    "CA",
+                    "CO",
+                    "CT",
+                    "DE",
+                    "DC",
+                    "FL",
+                    "GA",
+                    "HI",
+                    "ID",
+                    "IL",
+                    "IN",
+                    "IA",
+                    "KS",
+                    "KY",
+                    "LA",
+                    "ME",
+                    "MD",
+                    "MA",
+                    "MI",
+                    "MN",
+                    "MS",
+                    "MO",
+                    "MT",
+                    "NE",
+                    "NV",
+                    "NH",
+                    "NJ",
+                    "NM",
+                    "NY",
+                    "NC",
+                    "ND",
+                    "OH",
+                    "OK",
+                    "OR",
+                    "PA",
+                    "RI",
+                    "SC",
+                    "SD",
+                    "TN",
+                    "TX",
+                    "UT",
+                    "VT",
+                    "VA",
+                    "WA",
+                    "WV",
+                    "WI",
+                    "WY",
+                    "AB",
+                    "BC",
+                    "MB",
+                    "NB",
+                    "NL",
+                    "NS",
+                    "NT",
+                    "NU",
+                    "ON",
+                    "PE",
+                    "QC",
+                    "SK",
+                    "YT"
+                  ]
+                },
+                "description": "Where the student is licensed, as two-letter codes: US states, `DC`, and Canadian provinces and territories."
+              },
+              "license_number": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100,
+                "description": "Send it as text, not as a JSON number."
+              },
+              "license_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 100,
+                "description": "Use `RDH` (dental hygienist), `DDS/DMD` (dentist), `DA` (dental assistant) or `Other`. Other text is stored as sent.",
+                "examples": [
+                  "RDH",
+                  "DDS/DMD",
+                  "DA",
+                  "Other"
+                ]
+              }
+            }
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The date the student completed the course, as `YYYY-MM-DD`. Within the last 10 years and not in the future."
+          },
+          "attendance_confirmed": {
+            "const": true,
+            "description": "Ask the student to confirm that they attended the course."
+          },
+          "answers": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "description": "One entry for each question, in any order.",
+            "items": {
+              "type": "object",
+              "required": [
+                "question_id",
+                "answer"
+              ],
+              "properties": {
+                "question_id": {
+                  "type": "string",
+                  "enum": [
+                    "q1",
+                    "q2",
+                    "q3",
+                    "q4",
+                    "q5"
+                  ],
+                  "description": "The question's `id`."
+                },
+                "answer": {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false",
+                    "a",
+                    "b",
+                    "c",
+                    "d"
+                  ],
+                  "description": "Always text: `\"true\"` or `\"false\"` for a `true_false` question, or the `id` of the chosen option."
+                }
+              }
+            }
+          }
+        }
+      },
+      "Certificate": {
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "course_title",
+          "provider",
+          "ce_hours",
+          "student_name",
+          "completed_on",
+          "issued_at",
+          "pdf_url",
+          "pdf_url_expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The certificate's ID. Save it with the student's record. Anyone can look it up at dentalace.org/verify."
+          },
+          "course_id": {
+            "type": "string",
+            "description": "The course's DentalACE number."
+          },
+          "course_title": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Your company's name, as printed on the certificate."
+          },
+          "ce_hours": {
+            "type": "number",
+            "minimum": 0,
+            "description": "CE hours. Can have decimals."
+          },
+          "student_name": {
+            "type": "string"
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The date the student completed the course."
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the certificate was issued, in UTC."
+          },
+          "pdf_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A link to the PDF that works for 15 minutes and needs no token. Never store or email it. `null` means the PDF is not ready. The certificate is still valid, so fetch it again after a few seconds."
+          },
+          "pdf_url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When `pdf_url` stops working. `null` when `pdf_url` is."
+          }
+        }
+      },
+      "CertificateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "course_id",
+          "course_title",
+          "provider",
+          "ce_hours",
+          "student_name",
+          "completed_on",
+          "issued_at",
+          "pdf_url",
+          "pdf_url_expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The certificate's ID. Save it with the student's record. Anyone can look it up at dentalace.org/verify."
+          },
+          "course_id": {
+            "type": "string",
+            "description": "The course's DentalACE number."
+          },
+          "course_title": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Your company's name, as printed on the certificate."
+          },
+          "ce_hours": {
+            "type": "number",
+            "minimum": 0,
+            "description": "CE hours. Can have decimals."
+          },
+          "student_name": {
+            "type": "string"
+          },
+          "completed_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The date the student completed the course."
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the certificate was issued, in UTC."
+          },
+          "pdf_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A link to the PDF that works for 15 minutes and needs no token. Never store or email it. `null` means the PDF is not ready. The certificate is still valid, so fetch it again after a few seconds."
+          },
+          "pdf_url_expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When `pdf_url` stops working. `null` when `pdf_url` is."
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      },
+      "Passed": {
+        "type": "object",
+        "required": [
+          "result",
+          "already_issued",
+          "certificate"
+        ],
+        "properties": {
+          "result": {
+            "const": "passed"
+          },
+          "already_issued": {
+            "type": "boolean",
+            "description": "`true` when the student already had a certificate for this course. Nothing is graded or charged again, and no email is sent."
+          },
+          "certificate": {
+            "$ref": "#/components/schemas/Certificate"
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      },
+      "Failed": {
+        "type": "object",
+        "required": [
+          "result",
+          "score",
+          "attempts_left"
+        ],
+        "properties": {
+          "result": {
+            "const": "failed"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "How many of the 5 answers were correct."
+          },
+          "attempts_left": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "At 0, send the student to AADB."
+          },
+          "questions": {
+            "type": "array",
+            "description": "Which answers were correct. Left out when you repeat an `attempt_id`.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "correct"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "correct": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_token",
+                  "not_found",
+                  "course_closed",
+                  "course_not_ready",
+                  "quiz_changed",
+                  "attempts_exhausted",
+                  "no_certificates_available",
+                  "attempt_id_reused",
+                  "invalid_request",
+                  "rate_limited",
+                  "server_error"
+                ],
+                "description": "Use this in your program."
+              },
+              "message": {
+                "type": "string",
+                "description": "For people. The wording may change."
+              },
+              "fields": {
+                "type": "object",
+                "description": "Only with `invalid_request`. Names each problem by its place in your request, such as `student.email` or `answers.q3`.",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "test": {
+            "const": true,
+            "description": "Present only with a test credential."
+          }
+        }
+      }
+    }
+  }
+}

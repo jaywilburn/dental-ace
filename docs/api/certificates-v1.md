@@ -9,6 +9,8 @@ The flow has four calls:
 3. **Submit the student's answers.** We grade them. A pass returns the certificate, and a fail returns the score.
 4. **Fetch the certificate** each time the student downloads it, to get a fresh PDF link.
 
+The same API as a reference: <https://www.dentalace.org/developers>. Its OpenAPI file, for Swagger, Postman and code generators, is at <https://www.dentalace.org/developers/openapi.json>.
+
 ## Before you start
 
 Base URL: `https://www.dentalace.org/api/v1`

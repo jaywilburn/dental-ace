@@ -30,6 +30,7 @@
     "invite:legacy-providers": "tsx scripts/send-legacy-provider-invites.ts",
     "build:worksheet": "tsx scripts/build-application-worksheet.ts",
     "build:api-sample": "tsx --tsconfig scripts/tsconfig.json scripts/build-api-sample-certificate.ts",
+    "build:api-docs": "vitest run lib/api/openapi.test.ts --update",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts"
