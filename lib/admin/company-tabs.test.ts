@@ -21,6 +21,7 @@ describe("resolveCompanyTab", () => {
     expect(resolveCompanyTab({ ok: "balance" }, true)).toBe("billing");
     expect(resolveCompanyTab({ ok: "feature" }, true)).toBe("settings");
     expect(resolveCompanyTab({ ok: "renamed" }, true)).toBe("settings");
+    expect(resolveCompanyTab({ ok: "api-revoked" }, true)).toBe("settings");
     expect(resolveCompanyTab({ ok: "unknown" }, true)).toBe("overview");
   });
 
@@ -55,6 +56,7 @@ describe("companyOkMessage", () => {
     expect(companyOkMessage("feature", { title: "Event surveys", on: true })).toBe(
       "Event surveys turned on for this company.",
     );
+    expect(companyOkMessage("api-revoked")).toBe("Access revoked. It stopped working immediately.");
     expect(companyOkMessage("whatever")).toBe("Change saved.");
   });
 });

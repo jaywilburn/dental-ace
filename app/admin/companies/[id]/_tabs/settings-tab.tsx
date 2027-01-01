@@ -1,15 +1,17 @@
 import { renameCompany } from "@/lib/admin/company-rename";
 import { setCompanyFeature } from "@/lib/admin/company-features";
 import { COMPANY_FEATURES, COMPANY_FEATURE_LABEL, type CompanyFeature } from "@/lib/admin/company-feature-rules";
+import { APP_TIME_ZONE } from "@/lib/admin/course-add-rules";
 import type { CompanyRecord } from "@/lib/admin/company-record";
+import { ApiAccessPanel } from "@/components/admin/api-access-panel";
 import { Button, FormActions } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
 /*
-  Settings: the company's name and its optional features. Both forms post to
-  the same server actions as before (audited as before). Fields use
-  components/ui (app/forms.css).
+  Settings: the company's name, its optional features and its API credentials.
+  The first two forms post to the same server actions as before (audited as
+  before). Fields use components/ui (app/forms.css).
 */
 
 // Labels come from company-feature-rules so the buttons, the success message
@@ -26,6 +28,16 @@ export const FEATURE_COPY: Record<CompanyFeature, { title: string; description: 
       "Lets selective events ask attendees to type a code announced in each session instead of answering a multiple choice question.",
   },
 };
+
+const DAY = { month: "short", day: "numeric", year: "numeric", timeZone: APP_TIME_ZONE } as const;
+
+function fmtDay(d: Date): string {
+  return d.toLocaleDateString("en-US", DAY);
+}
+
+function fmtTime(d: Date): string {
+  return d.toLocaleString("en-US", { ...DAY, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+}
 
 export function SettingsTab({ record }: { record: CompanyRecord }) {
   const { company } = record;
@@ -95,6 +107,20 @@ export function SettingsTab({ record }: { record: CompanyRecord }) {
           })}
         </ul>
       </section>
+
+      <ApiAccessPanel
+        companyId={company.id}
+        credentials={company.apiCredentials.map((c) => ({
+          id: c.id,
+          label: c.label,
+          mode: c.mode,
+          clientId: c.clientId,
+          secretLast4: c.secretLast4,
+          createdOn: fmtDay(c.createdAt),
+          lastUsedAt: c.lastUsedAt ? fmtTime(c.lastUsedAt) : null,
+          revokedOn: c.revokedAt ? fmtDay(c.revokedAt) : null,
+        }))}
+      />
     </>
   );
 }

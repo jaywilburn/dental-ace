@@ -14,7 +14,8 @@ export type CertificateIssuedProps = {
   certificateId: string;
   ceHours: number;
   completedAt: string;
-  verifyUrl: string;
+  /** Our course page. Left out for a certificate issued through a provider's own website. */
+  verifyUrl?: string;
   claimUrl: string;
   /** Corrected certificate: tells the attendee earlier copies are superseded. */
   replacesPrevious?: boolean;
@@ -118,7 +119,7 @@ export default function CertificateIssuedEmail({
         you do not have one yet, so you always have a board-ready summary of your
         continuing education.
       </Text>
-      <CtaButton href={verifyUrl} label="View course details →" />
+      {verifyUrl ? <CtaButton href={verifyUrl} label="View course details →" /> : null}
     </BrandEmail>
   );
 }

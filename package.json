@@ -29,8 +29,10 @@
     "provision:legacy-providers": "tsx scripts/provision-legacy-providers.ts",
     "invite:legacy-providers": "tsx scripts/send-legacy-provider-invites.ts",
     "build:worksheet": "tsx scripts/build-application-worksheet.ts",
+    "build:api-sample": "tsx --tsconfig scripts/tsconfig.json scripts/build-api-sample-certificate.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.2",

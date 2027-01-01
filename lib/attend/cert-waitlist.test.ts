@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render } from "@react-email/components";
+import { API_BLOCKED_COPY } from "@/emails/cert-link-blocked";
 import { recordBlockedVisit, notifyCertWaitlist, sweepCertWaitlists, type WaitlistDeps } from "@/lib/attend/cert-waitlist";
 
 /*
@@ -96,6 +98,22 @@ describe("recordBlockedVisit", () => {
     const msg = vi.mocked(sendEmail).mock.calls[0][0];
     expect(msg.to).toEqual(["owner@ys.com", "info@dentalace.org"]);
     expect(msg.subject).toBe("A student could not get a certificate from Young Surgical · DentalACE");
+  });
+
+  it("does not say the student opened our link when the refusal came through the API", async () => {
+    const { deps, sendEmail } = makeDeps({ company: { name: "AROMS", certBalance: 0, users: [] } });
+    await recordBlockedVisit({ ...visit, viaApi: true }, deps);
+    const html = await render(vi.mocked(sendEmail).mock.calls[0][0].react);
+    expect(html).toContain(API_BLOCKED_COPY);
+    expect(html).not.toContain("They can leave their name and email");
+  });
+
+  it("keeps the attendee link wording for a page visit", async () => {
+    const { deps, sendEmail } = makeDeps({ company: { name: "AROMS", certBalance: 0, users: [] } });
+    await recordBlockedVisit(visit, deps);
+    const html = await render(vi.mocked(sendEmail).mock.calls[0][0].react);
+    expect(html).toContain("They can leave their name and email");
+    expect(html).not.toContain(API_BLOCKED_COPY);
   });
 
   it("sends nothing on later visits the same day", async () => {

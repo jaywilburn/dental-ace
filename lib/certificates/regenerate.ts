@@ -42,6 +42,7 @@ export const REGENERATE_SELECT = {
   legacyCertNumber: true,
   certPdfUrl: true,
   companyId: true,
+  apiCredentialId: true,
   company: { select: { name: true } },
   course: {
     select: {

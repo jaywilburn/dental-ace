@@ -36,13 +36,15 @@ export async function gatherDeletionFacts(
   const companyId = target?.companyId ?? null;
   let companyHasActivity = false;
   if (companyId) {
-    const [apps, courses, issued, billing] = await Promise.all([
+    const [apps, courses, issued, billing, apiCredentials] = await Promise.all([
       prisma.courseApplication.count({ where: { companyId, status: { not: "DRAFT" } } }),
       prisma.accreditedCourse.count({ where: { companyId } }),
       prisma.issuedCertificate.count({ where: { companyId } }),
       prisma.billingTransaction.count({ where: { companyId } }),
+      // Revoked ones too: the row stays, and its foreign key holds the company.
+      prisma.apiCredential.count({ where: { companyId } }),
     ]);
-    companyHasActivity = apps + courses + issued + billing > 0;
+    companyHasActivity = apps + courses + issued + billing + apiCredentials > 0;
   }
 
   return {

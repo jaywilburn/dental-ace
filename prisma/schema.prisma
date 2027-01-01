@@ -202,8 +202,17 @@ model User {
   accessRequestsDecided   AccessRequest[]     @relation("AccessDecider")
   platformSettingsUpdated PlatformSettings[]  @relation("PlatformSettingsUpdatedBy")
   reviewApprovals         ReviewApproval[]    @relation("ReviewApprovalReviewer")
+  apiCredentialsCreated   ApiCredential[]     @relation("ApiCredentialCreatedBy")
+  apiCredentialsRevoked   ApiCredential[]     @relation("ApiCredentialRevokedBy")
 
   @@map("users")
+}
+
+// Provider certificate API credentials. TEST validates and grades but saves
+// nothing.
+enum ApiCredentialMode {
+  LIVE
+  TEST
 }
 
 // Append-only ledger of app-admin actions on users (role/entitlement changes,
@@ -311,6 +320,15 @@ enum AdminAuditAction {
   // targetUserId is null; details carries entity, entityId, title, companyId,
   // companyName, approvalCount, required and finalized.
   REVIEW_APPROVAL_RECORDED
+  // An admin created a provider API credential for a company. Written in the
+  // SAME transaction as the api_credentials row. targetUserId is null; details
+  // carries companyId, companyName, credentialId, clientId, label and mode.
+  // Never the secret.
+  API_CREDENTIAL_CREATED
+  // An admin revoked a provider API credential, in the SAME transaction as
+  // setting api_credentials.revoked_at. targetUserId is null; details carries
+  // companyId, companyName, credentialId, clientId, label and mode.
+  API_CREDENTIAL_REVOKED
 }
 
 model AdminAuditLog {
@@ -408,6 +426,7 @@ model Company {
   billingTransactions BillingTransaction[]
   events              Event[]
   certWaitlistEntries CertWaitlistEntry[]
+  apiCredentials      ApiCredential[]
 
   @@map("companies")
 }
@@ -681,6 +700,12 @@ model IssuedCertificate {
   supersededBy       IssuedCertificate?  @relation("CertSupersededBy", fields: [supersededById], references: [id])
   supersedes         IssuedCertificate[] @relation("CertSupersededBy")
   issuedAt           DateTime            @default(now()) @map("issued_at")
+  // Set on rows that came through the provider API: which credential, and the
+  // provider's own id for the quiz submission, which makes a retry return the
+  // recorded outcome. Null for every other row.
+  apiCredentialId    String?             @map("api_credential_id") @db.Uuid
+  apiCredential      ApiCredential?      @relation(fields: [apiCredentialId], references: [id], onDelete: Restrict)
+  apiAttemptId       String?             @map("api_attempt_id")
 
   ceCertificate CeCertificate? // Phase 2: the ProTrack copy once auto-synced
 
@@ -688,7 +713,34 @@ model IssuedCertificate {
   @@index([courseId])
   @@index([eventId])
   @@index([attendeeEmail])
+  @@unique([companyId, apiAttemptId])
   @@map("issued_certificates")
+}
+
+// A provider's sign-in for the certificate API. Revoked, never deleted, so
+// issued certificates keep pointing at the credential that issued them. Only the
+// secret's SHA-256 is stored.
+model ApiCredential {
+  id          String            @id @default(uuid()) @db.Uuid
+  companyId   String            @map("company_id") @db.Uuid
+  company     Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  clientId    String            @unique @map("client_id")
+  secretHash  String            @map("secret_hash")
+  secretLast4 String            @map("secret_last4")
+  label       String
+  mode        ApiCredentialMode
+  createdById String            @map("created_by_id") @db.Uuid
+  createdBy   User              @relation("ApiCredentialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime          @default(now()) @map("created_at")
+  lastUsedAt  DateTime?         @map("last_used_at")
+  revokedById String?           @map("revoked_by_id") @db.Uuid
+  revokedBy   User?             @relation("ApiCredentialRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  revokedAt   DateTime?         @map("revoked_at")
+
+  issuedCertificates IssuedCertificate[]
+
+  @@index([companyId])
+  @@map("api_credentials")
 }
 
 // Survey answers from an event attendee who answered "No" to "Do you need CE

@@ -33,6 +33,15 @@ describe("CertificateIssuedEmail", () => {
     expect(html).toContain("You passed the course quiz");
   });
 
+  // A certificate issued through a provider's own website: our quiz page is not
+  // somewhere that student has been.
+  it("leaves out the course button when there is no verifyUrl", async () => {
+    const html = await render(CertificateIssuedEmail({ ...PROPS, verifyUrl: undefined }));
+    expect(html).not.toContain("View course details");
+    expect(html).not.toContain("/attend/");
+    expect(html).toContain("Add this certificate to ProTrack");
+  });
+
   it("tells the attendee a corrected certificate replaces the earlier copy", async () => {
     const html = await render(CertificateIssuedEmail({ ...PROPS, corrected: true }));
     expect(html).toContain("This is a corrected certificate. It replaces the copy we sent you before.");

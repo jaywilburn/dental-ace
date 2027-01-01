@@ -15,10 +15,10 @@ import {
   dependency is injected so it is unit-tested without Prisma or Resend; the
   wired versions live in cert-waitlist-live.ts.
 
-  - recordBlockedVisit: an attendee page hit a zero balance. Inserts the
-    notification_log key first, so at most one alert per company per UTC day,
-    then emails the account holders + AADB. Never throws (it runs in after()
-    on a public page).
+  - recordBlockedVisit: an attendee page or the provider API (viaApi) hit a
+    zero balance. Inserts the notification_log key first, so at most one alert
+    per company per UTC day, then emails the account holders + AADB. Never
+    throws (it runs in after() on a public page).
   - notifyCertWaitlist: the company has certificates again. Each waiting
     student is CLAIMED (notified_at set where it is still null) before the
     email, so two triggers at once never double-send; a failed send releases
@@ -42,6 +42,8 @@ export type BlockedVisit = {
   kind: "course" | "event";
   title: string;
   idNumber: string;
+  /** Refused through the provider API rather than on our attendee page. */
+  viaApi?: boolean;
 };
 
 export async function recordBlockedVisit(
@@ -72,6 +74,7 @@ export async function recordBlockedVisit(
       hasAccountHolder: holders.length > 0,
       buyCertsUrl: `${base}/company/buy/certs`,
       adminUrl: `${base}/admin/companies/${visit.companyId}`,
+      viaApi: visit.viaApi,
     };
     await deps.sendEmail({
       to: mergeRecipients(holders, deps.opsEmails),
