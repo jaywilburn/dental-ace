@@ -3,8 +3,9 @@ import { NextResponse } from "next/server";
 import type { ApiCredentialMode } from "@prisma/client";
 import { signApiToken, verifyApiToken, API_TOKEN_SECONDS } from "@/lib/api/access-token";
 import { secretMatches } from "@/lib/api/credential-secret";
+import { CALL_LIMIT, SIGN_IN_LIMIT } from "@/lib/api/limits";
 import { logFailure } from "@/lib/api/log-failure";
-import { apiError, apiJson, retryAfterHeader } from "@/lib/api/respond";
+import { apiError, apiJson, retryAfterHeader, SIGN_IN_ERRORS, type SignInErrorCode } from "@/lib/api/respond";
 import { UNSTORABLE } from "@/lib/api/unstorable";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
@@ -19,9 +20,6 @@ import { rateLimitKeyFromHeaders } from "@/lib/verify/rate-limit";
   "test": true, added here so that no route can leave it out.
 */
 
-const SIGN_IN_LIMIT = { limit: 20, windowMs: 10 * 60 * 1000 };
-const CALL_LIMIT = { limit: 120, windowMs: 60 * 1000 };
-
 // Compared against when the client id is unknown, so that answer takes as long
 // as a wrong secret and timing does not reveal which ids exist.
 const DUMMY_SECRET_HASH = "0".repeat(64);
@@ -29,8 +27,8 @@ const DUMMY_SECRET_HASH = "0".repeat(64);
 export type ApiCaller = { credentialId: string; companyId: string; mode: ApiCredentialMode };
 
 /** OAuth 2.0 error shape, used by the sign-in route only. */
-function oauthError(error: string, status: number, headers?: Record<string, string>): NextResponse {
-  return apiJson({ error }, status, headers);
+function oauthError(error: SignInErrorCode, headers?: Record<string, string>): NextResponse {
+  return apiJson({ error }, SIGN_IN_ERRORS[error], headers);
 }
 
 async function readFields(request: Request): Promise<Record<string, unknown> | null> {
@@ -56,17 +54,17 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
     const ip = rateLimitKeyFromHeaders(request.headers);
     const limited = rateLimit(`api-token:${ip}`, SIGN_IN_LIMIT);
     if (!limited.ok) {
-      return oauthError("rate_limited", 429, retryAfterHeader(limited.retryAfterMs));
+      return oauthError("rate_limited", retryAfterHeader(limited.retryAfterMs));
     }
 
     const fields = await readFields(request);
     if (!fields || typeof fields.grant_type !== "string" || fields.grant_type === "") {
-      return oauthError("invalid_request", 400);
+      return oauthError("invalid_request");
     }
-    if (fields.grant_type !== "client_credentials") return oauthError("unsupported_grant_type", 400);
+    if (fields.grant_type !== "client_credentials") return oauthError("unsupported_grant_type");
     const { client_id: clientId, client_secret: secret } = fields;
     if (!isCredentialField(clientId) || !isCredentialField(secret)) {
-      return oauthError("invalid_request", 400);
+      return oauthError("invalid_request");
     }
 
     const credential = await prisma.apiCredential.findUnique({
@@ -74,7 +72,7 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
       select: { id: true, secretHash: true, mode: true, revokedAt: true },
     });
     const matches = secretMatches(secret, credential?.secretHash ?? DUMMY_SECRET_HASH);
-    if (!credential || !matches || credential.revokedAt) return oauthError("invalid_client", 401);
+    if (!credential || !matches || credential.revokedAt) return oauthError("invalid_client");
 
     // Shown to admins only. A failed write must not turn a valid sign-in into
     // an error.
@@ -90,7 +88,7 @@ export async function signInWithClientCredentials(request: Request): Promise<Nex
     });
   } catch (err) {
     logFailure("[api] sign-in failed", err);
-    return oauthError("server_error", 500);
+    return oauthError("server_error");
   }
 }
 

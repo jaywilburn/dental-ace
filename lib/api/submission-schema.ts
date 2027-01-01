@@ -37,7 +37,7 @@ const SEND = {
   answers: "Send a list with one entry for each question, each with a question_id and an answer",
 };
 
-const submissionSchema = z.object({
+export const submissionSchema = z.object({
   attempt_id: text(SEND.attemptId).pipe(
     z.string().min(1, SEND.attemptId).max(100, "Use at most 100 characters"),
   ),

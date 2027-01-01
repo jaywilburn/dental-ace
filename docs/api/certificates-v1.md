@@ -9,11 +9,14 @@ The flow has four calls:
 3. **Submit the student's answers.** We grade them. A pass returns the certificate, and a fail returns the score.
 4. **Fetch the certificate** each time the student downloads it, to get a fresh PDF link.
 
+The same API as a reference: <https://www.dentalace.org/developers>. Its OpenAPI file, for Swagger, Postman and code generators, is at <https://www.dentalace.org/developers/openapi.json>.
+
 ## Before you start
 
 Base URL: `https://www.dentalace.org/api/v1`
 
 - **Always use the `www` address.** `https://dentalace.org` redirects to it, and many HTTP clients drop the `Authorization` header on a redirect.
+- **The API covers single courses.** A live event that gives one certificate for several sessions keeps using its DentalACE link.
 - **Call the API from your server only.** Never put the client ID, secret or token in a web page or app. Browsers on other sites cannot read the responses.
 - **Keep the secret in your server's secret store.** We show it once and cannot show it again. If it is lost or leaked, email AADB at info@dentalace.org. You can hold two credentials at once, so you can switch to a new secret before the old one is revoked.
 - Build with a **test** credential first (client ID starts with `dace_test_`). See [Test mode](#test-mode). A live client ID starts with `dace_live_`.
