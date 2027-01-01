@@ -4,7 +4,7 @@
     "title": "DentalACE Certificate API",
     "version": "1.0.0",
     "summary": "Course quizzes and official AADB certificates on a CE provider's own website.",
-    "description": "With this API, a student takes a course's DentalACE quiz on your website and gets the official AADB certificate there. DentalACE is the course accreditation service of the American Association of Dental Boards (AADB). All credentials, IDs and people in the examples are made up.\n\n## How it works\n\nYour server makes four calls.\n\n1. Sign in with your client ID and secret to get a token.\n2. Fetch the course to get its quiz.\n3. Submit the student's answers. We grade them. A pass returns the certificate, and a fail returns the score.\n4. Fetch the certificate each time the student downloads it, to get a fresh PDF link.\n\n## Before you start\n\n- Ask AADB for access at info@dentalace.org. You get a client ID and a secret. The secret is shown once, so keep it in your server's secret store.\n- Call the API from your server only. Never put the client ID, secret or token in a web page or app.\n- Always use the `www` address. The address without it redirects, and many HTTP clients drop the `Authorization` header on a redirect.\n- Set your HTTP client's timeout to at least 30 seconds. A call that makes or fetches a PDF can take about 20 seconds.\n- Send and read JSON. Sign-in also accepts a form. All times are UTC.\n\n## Quiz rules\n\n- Each quiz has 5 questions, and 3 correct answers pass.\n- A student has 3 attempts in total for each course. Attempts on DentalACE's own page count too. Tell students this before they start.\n- After the last failed attempt, the student contacts AADB at info@dentalace.org. Only AADB can give more attempts.\n- You may show the questions in any order. Keep a question's options in their original order when one refers to others, such as \"All of the above\".\n- Ask the student to check their name, license and email before they submit. The API cannot correct a certificate afterwards.\n\n## Safe retries\n\nCreate a new `attempt_id` when the student presses Submit, and save it before you send the request.\n\n- To retry the same submission after a timeout or a server error, send the same request with the same `attempt_id`. It never counts twice, and you get the recorded result.\n- When the student takes the quiz again, use a new `attempt_id`.\n- A refused submission does not use up an attempt. After a `server_error` or a timeout you cannot tell, so always retry with the same `attempt_id`.\n- A repeated fail returns the score and the attempts left now, without `questions`. Save the marks from the first response if you want to show them again.\n\n## Test mode\n\nBuild with a test credential first. Its client ID starts with `dace_test_`. It checks and grades your real courses, but it issues nothing, saves nothing, sends no email and uses no certificates.\n\n- Test responses include `\"test\": true`. Failed sign-ins and `invalid_token` errors do not.\n- A pass always returns the sample ID `00000000-0000-4000-8000-000000000001` and a PDF marked SAMPLE. Any other certificate ID returns `not_found`.\n- It remembers nothing. A repeated `attempt_id` is graded again, and a fail always leaves 2 attempts.\n- It cannot return `attempts_exhausted`, `no_certificates_available`, `attempt_id_reused` or a `pdf_url` of `null`. Handle these from the examples here.\n- To go live, switch to your live client ID and secret. Nothing else changes. Live certificates are official AADB records, so never test with live credentials.\n\n## Rate limits\n\nOver a limit, calls return `429`. Wait the number of seconds in the `Retry-After` header.\n\n- 120 calls every 60 seconds for each credential.\n- 20 sign-ins every 10 minutes for each IP address, successful ones included. Reuse your token for its full hour.\n\n## Help\n\nEmail AADB at info@dentalace.org with the time of the call, the error code and your `attempt_id`. Never send your secret or a token.",
+    "description": "With this API, a student takes a course's DentalACE quiz on your website and gets the official AADB certificate there. DentalACE is the course accreditation service of the American Association of Dental Boards (AADB). All credentials, IDs and people in the examples are made up.\n\n## How it works\n\nYour server makes four calls.\n\n1. Sign in with your client ID and secret to get a token.\n2. Fetch the course to get its quiz.\n3. Submit the student's answers. We grade them. A pass returns the certificate, and a fail returns the score.\n4. Fetch the certificate each time the student downloads it, to get a fresh PDF link.\n\n## Before you start\n\n- Ask AADB for access at info@dentalace.org. You get a client ID and a secret. The secret is shown once, so keep it in your server's secret store.\n- The API covers single courses. A live event that gives one certificate for several sessions keeps using its DentalACE link.\n- Call the API from your server only. Never put the client ID, secret or token in a web page or app.\n- Always use the `www` address. The address without it redirects, and many HTTP clients drop the `Authorization` header on a redirect.\n- Set your HTTP client's timeout to at least 30 seconds. A call that makes or fetches a PDF can take about 20 seconds.\n- Send and read JSON. Sign-in also accepts a form. All times are UTC.\n\n## Quiz rules\n\n- Each quiz has 5 questions, and 3 correct answers pass.\n- A student has 3 attempts in total for each course. Attempts on DentalACE's own page count too. Tell students this before they start.\n- After the last failed attempt, the student contacts AADB at info@dentalace.org. Only AADB can give more attempts.\n- You may show the questions in any order. Keep a question's options in their original order when one refers to others, such as \"All of the above\".\n- Ask the student to check their name, license and email before they submit. The API cannot correct a certificate afterwards. For a wrong name or license, email AADB at info@dentalace.org.\n- A wrong email cannot be changed. The certificate is still valid and you can still fetch it for the student. Do not submit again with another address, because that issues a second certificate and uses another one from your balance.\n\n## Safe retries\n\nCreate a new `attempt_id` when the student presses Submit, and save it before you send the request.\n\n- To retry the same submission after a timeout or a server error, send the same request with the same `attempt_id`. It never counts twice, and you get the recorded result.\n- When the student takes the quiz again, use a new `attempt_id`.\n- A refused submission does not use up an attempt. After a `server_error` or a timeout you cannot tell, so always retry with the same `attempt_id`.\n- A repeated pass returns `200`, not `201`, with `\"already_issued\": true`.\n- A repeated fail returns the score and the attempts left now, without `questions`. Save the marks from the first response if you want to show them again.\n\n## Test mode\n\nBuild with a test credential first. Its client ID starts with `dace_test_`. It checks and grades your real courses, but it issues nothing, saves nothing, sends no email and uses no certificates.\n\n- Test responses include `\"test\": true`. Failed sign-ins and `invalid_token` errors do not.\n- To test a pass you need the course's correct answers. The API never sends them, so ask whoever wrote the quiz.\n- A pass always returns `201` with the sample ID `00000000-0000-4000-8000-000000000001`, your course, the student name and date you sent, and a PDF marked SAMPLE.\n- Fetching the sample ID returns a fixed certificate for \"Sample Student\", not the student you sent. Any other certificate ID returns `not_found`.\n- It remembers nothing. A repeated `attempt_id` is graded again, and a fail always leaves 2 attempts.\n- `accepting_submissions` is always `true`, even when your company has no certificates left.\n- It cannot return `attempts_exhausted`, `no_certificates_available`, `attempt_id_reused` or a `pdf_url` of `null`. Handle these from the examples here.\n- To go live, switch to your live client ID and secret. Nothing else changes. Live certificates are official AADB records, so never test with live credentials.\n\n## Rate limits\n\nOver a limit, calls return `429`. Wait the number of seconds in the `Retry-After` header.\n\n- 120 calls every 60 seconds for each credential.\n- 20 sign-ins every 10 minutes for each IP address, successful ones included. Reuse your token for its full hour.\n\n## Help\n\nEmail AADB at info@dentalace.org with the time of the call, the error code and your `attempt_id`. Never send your secret or a token.",
     "contact": {
       "name": "AADB",
       "email": "info@dentalace.org"
@@ -393,7 +393,7 @@
                 },
                 "examples": {
                   "server_error": {
-                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "summary": "Something went wrong on our side.",
                     "value": {
                       "error": {
                         "code": "server_error",
@@ -481,7 +481,14 @@
                     {
                       "$ref": "#/components/schemas/Passed"
                     }
-                  ]
+                  ],
+                  "discriminator": {
+                    "propertyName": "result",
+                    "mapping": {
+                      "failed": "#/components/schemas/Failed",
+                      "passed": "#/components/schemas/Passed"
+                    }
+                  }
                 },
                 "examples": {
                   "failed": {
@@ -747,7 +754,7 @@
                 },
                 "examples": {
                   "server_error": {
-                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "summary": "Something went wrong on our side.",
                     "value": {
                       "error": {
                         "code": "server_error",
@@ -891,7 +898,7 @@
                 },
                 "examples": {
                   "server_error": {
-                    "summary": "Something went wrong on our side. The attempt may have been recorded.",
+                    "summary": "Something went wrong on our side.",
                     "value": {
                       "error": {
                         "code": "server_error",
@@ -932,6 +939,7 @@
         ],
         "properties": {
           "grant_type": {
+            "type": "string",
             "const": "client_credentials"
           },
           "client_id": {
@@ -959,6 +967,7 @@
             "description": "Send it with every other call."
           },
           "token_type": {
+            "type": "string",
             "const": "Bearer"
           },
           "expires_in": {
@@ -966,6 +975,7 @@
             "description": "How long the token lasts, in seconds: 3600."
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }
@@ -1086,6 +1096,7 @@
             }
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }
@@ -1245,6 +1256,7 @@
             "description": "The date the student completed the course, as `YYYY-MM-DD`. Within the last 10 years and not in the future."
           },
           "attendance_confirmed": {
+            "type": "boolean",
             "const": true,
             "description": "Ask the student to confirm that they attended the course."
           },
@@ -1419,6 +1431,7 @@
             "description": "When `pdf_url` stops working. `null` when `pdf_url` is."
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }
@@ -1433,6 +1446,7 @@
         ],
         "properties": {
           "result": {
+            "type": "string",
             "const": "passed"
           },
           "already_issued": {
@@ -1443,6 +1457,7 @@
             "$ref": "#/components/schemas/Certificate"
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }
@@ -1457,6 +1472,7 @@
         ],
         "properties": {
           "result": {
+            "type": "string",
             "const": "failed"
           },
           "score": {
@@ -1491,6 +1507,7 @@
             }
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }
@@ -1532,7 +1549,7 @@
               },
               "fields": {
                 "type": "object",
-                "description": "Only with `invalid_request`. Names each problem by its place in your request, such as `student.email` or `answers.q3`.",
+                "description": "Only with `invalid_request`. Names each problem by its place in your request, such as `student.email` or `answers.q3`. `body` means the body is not a JSON object.",
                 "additionalProperties": {
                   "type": "array",
                   "items": {
@@ -1543,6 +1560,7 @@
             }
           },
           "test": {
+            "type": "boolean",
             "const": true,
             "description": "Present only with a test credential."
           }

@@ -26,6 +26,7 @@ export type Schema = {
   required?: string[];
   items?: Schema;
   oneOf?: Schema[];
+  discriminator?: { propertyName: string; mapping: Record<string, string> };
   enum?: readonly (string | number)[];
   const?: string | boolean;
   additionalProperties?: boolean | Schema;
@@ -94,6 +95,7 @@ export const API_GUIDE = {
     title: "Before you start",
     list: [
       `Ask AADB for access at ${ATTEMPTS_CONTACT_EMAIL}. You get a client ID and a secret. The secret is shown once, so keep it in your server's secret store.`,
+      "The API covers single courses. A live event that gives one certificate for several sessions keeps using its DentalACE link.",
       "Call the API from your server only. Never put the client ID, secret or token in a web page or app.",
       "Always use the `www` address. The address without it redirects, and many HTTP clients drop the `Authorization` header on a redirect.",
       "Set your HTTP client's timeout to at least 30 seconds. A call that makes or fetches a PDF can take about 20 seconds.",
@@ -108,7 +110,8 @@ export const API_GUIDE = {
       `A student has ${MAX_ATTEMPTS} attempts in total for each course. Attempts on DentalACE's own page count too. Tell students this before they start.`,
       `After the last failed attempt, the student contacts AADB at ${ATTEMPTS_CONTACT_EMAIL}. Only AADB can give more attempts.`,
       "You may show the questions in any order. Keep a question's options in their original order when one refers to others, such as \"All of the above\".",
-      "Ask the student to check their name, license and email before they submit. The API cannot correct a certificate afterwards.",
+      `Ask the student to check their name, license and email before they submit. The API cannot correct a certificate afterwards. For a wrong name or license, email AADB at ${ATTEMPTS_CONTACT_EMAIL}.`,
+      "A wrong email cannot be changed. The certificate is still valid and you can still fetch it for the student. Do not submit again with another address, because that issues a second certificate and uses another one from your balance.",
     ],
   },
   retries: {
@@ -119,6 +122,7 @@ export const API_GUIDE = {
       "To retry the same submission after a timeout or a server error, send the same request with the same `attempt_id`. It never counts twice, and you get the recorded result.",
       "When the student takes the quiz again, use a new `attempt_id`.",
       "A refused submission does not use up an attempt. After a `server_error` or a timeout you cannot tell, so always retry with the same `attempt_id`.",
+      "A repeated pass returns `200`, not `201`, with `\"already_issued\": true`.",
       "A repeated fail returns the score and the attempts left now, without `questions`. Save the marks from the first response if you want to show them again.",
     ],
   },
@@ -128,8 +132,11 @@ export const API_GUIDE = {
     text: "Build with a test credential first. Its client ID starts with `dace_test_`. It checks and grades your real courses, but it issues nothing, saves nothing, sends no email and uses no certificates.",
     list: [
       "Test responses include `\"test\": true`. Failed sign-ins and `invalid_token` errors do not.",
-      `A pass always returns the sample ID \`${SAMPLE_CERTIFICATE_ID}\` and a PDF marked SAMPLE. Any other certificate ID returns \`not_found\`.`,
-      "It remembers nothing. A repeated `attempt_id` is graded again, and a fail always leaves 2 attempts.",
+      "To test a pass you need the course's correct answers. The API never sends them, so ask whoever wrote the quiz.",
+      `A pass always returns \`201\` with the sample ID \`${SAMPLE_CERTIFICATE_ID}\`, your course, the student name and date you sent, and a PDF marked SAMPLE.`,
+      "Fetching the sample ID returns a fixed certificate for \"Sample Student\", not the student you sent. Any other certificate ID returns `not_found`.",
+      `It remembers nothing. A repeated \`attempt_id\` is graded again, and a fail always leaves ${MAX_ATTEMPTS - 1} attempts.`,
+      "`accepting_submissions` is always `true`, even when your company has no certificates left.",
       "It cannot return `attempts_exhausted`, `no_certificates_available`, `attempt_id_reused` or a `pdf_url` of `null`. Handle these from the examples here.",
       "To go live, switch to your live client ID and secret. Nothing else changes. Live certificates are official AADB records, so never test with live credentials.",
     ],
@@ -198,7 +205,7 @@ export const API_ERROR_HELP: Record<ApiErrorCode, ErrorHelp> = {
   },
   quiz_changed: {
     meaning: "The quiz changed after you fetched it.",
-    action: "Fetch the course again and have the student answer the new quiz.",
+    action: "Fetch the course again and have the student answer the new quiz. Do not send the old answers with the new `quiz_version`.",
   },
   attempts_exhausted: {
     meaning: `The student has used all ${MAX_ATTEMPTS} attempts.`,
@@ -221,8 +228,9 @@ export const API_ERROR_HELP: Record<ApiErrorCode, ErrorHelp> = {
     action: "Wait the number of seconds in `Retry-After`, then send the same request.",
   },
   server_error: {
-    meaning: "Something went wrong on our side. The attempt may have been recorded.",
-    action: "Wait a few seconds, then send the same request with the same `attempt_id`. If it continues, contact AADB.",
+    meaning: "Something went wrong on our side.",
+    action:
+      "Wait a few seconds, then send the same request. A submission may have been recorded, so keep the same `attempt_id`. If it continues, contact AADB.",
   },
 };
 
@@ -359,7 +367,7 @@ const curl = (...lines: string[]): Operation["x-codeSamples"] => [
 
 // --- Schemas ---
 
-const TEST: Schema = { const: true, description: "Present only with a test credential." };
+const TEST: Schema = { type: "boolean", const: true, description: "Present only with a test credential." };
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
 
 const certificateFields: Record<keyof ApiCertificate, Schema> = {
@@ -391,7 +399,7 @@ const schemas: Record<string, Schema> = {
     type: "object",
     required: ["grant_type", "client_id", "client_secret"],
     properties: {
-      grant_type: { const: "client_credentials" },
+      grant_type: { type: "string", const: "client_credentials" },
       client_id: { type: "string", minLength: 1, description: "Starts with `dace_test_` or `dace_live_`." },
       client_secret: { type: "string", minLength: 1, description: "The secret shown when the credential was created." },
     },
@@ -401,7 +409,7 @@ const schemas: Record<string, Schema> = {
     required: ["access_token", "token_type", "expires_in"],
     properties: {
       access_token: { type: "string", description: "Send it with every other call." },
-      token_type: { const: "Bearer" },
+      token_type: { type: "string", const: "Bearer" },
       expires_in: { type: "integer", description: `How long the token lasts, in seconds: ${API_TOKEN_SECONDS}.` },
       test: TEST,
     },
@@ -531,6 +539,7 @@ const schemas: Record<string, Schema> = {
           "The date the student completed the course, as `YYYY-MM-DD`. Within the last 10 years and not in the future.",
       },
       attendance_confirmed: {
+        type: "boolean",
         const: true,
         description: "Ask the student to confirm that they attended the course.",
       },
@@ -569,7 +578,7 @@ const schemas: Record<string, Schema> = {
     type: "object",
     required: ["result", "already_issued", "certificate"],
     properties: {
-      result: { const: "passed" },
+      result: { type: "string", const: "passed" },
       already_issued: {
         type: "boolean",
         description:
@@ -583,7 +592,7 @@ const schemas: Record<string, Schema> = {
     type: "object",
     required: ["result", "score", "attempts_left"],
     properties: {
-      result: { const: "failed" },
+      result: { type: "string", const: "failed" },
       score: { type: "integer", minimum: 0, maximum: 5, description: "How many of the 5 answers were correct." },
       attempts_left: { type: "integer", minimum: 0, maximum: MAX_ATTEMPTS, description: "At 0, send the student to AADB." },
       questions: {
@@ -611,7 +620,7 @@ const schemas: Record<string, Schema> = {
           fields: {
             type: "object",
             description:
-              "Only with `invalid_request`. Names each problem by its place in your request, such as `student.email` or `answers.q3`.",
+              "Only with `invalid_request`. Names each problem by its place in your request, such as `student.email` or `answers.q3`. `body` means the body is not a JSON object.",
             additionalProperties: { type: "array", items: { type: "string" } },
           },
         },
@@ -714,7 +723,13 @@ const submitQuiz: Operation = {
       description: "Not passed, or the student already had a certificate for this course.",
       content: {
         "application/json": {
-          schema: { oneOf: [ref("Failed"), ref("Passed")] },
+          schema: {
+            oneOf: [ref("Failed"), ref("Passed")],
+            discriminator: {
+              propertyName: "result",
+              mapping: { failed: ref("Failed").$ref!, passed: ref("Passed").$ref! },
+            },
+          },
           examples: {
             failed: {
               summary: "Not passed",

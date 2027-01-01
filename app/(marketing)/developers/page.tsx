@@ -14,8 +14,8 @@ import {
   type GuideSection,
   type Operation,
   type OperationId,
-  type Schema,
 } from "@/lib/api/openapi";
+import { fieldsOf, typeText, type Field } from "@/lib/api/openapi-fields";
 import { API_ERRORS, SIGN_IN_ERRORS } from "@/lib/api/respond";
 
 /*
@@ -120,38 +120,6 @@ function Guide({ section }: { section: GuideSection }) {
 
 // --- Fields ---
 
-type Field = { name: string; type: string; required: boolean; description?: string };
-
-// Longer lists are described in words instead.
-const MAX_LISTED = 8;
-
-function typeText(schema: Schema): string {
-  if (schema.const !== undefined) return JSON.stringify(schema.const);
-  const types = [schema.type ?? "object"].flat();
-  if (types[0] === "array") return `list of ${typeText(schema.items!)}${schema.items!.type === "object" ? "s" : ""}`;
-  const base = schema.format === "date-time" ? "date and time" : (schema.format ?? types[0]!);
-  const limit = schema.maxLength ? `, up to ${schema.maxLength} characters` : "";
-  return `${base}${types.includes("null") ? " or null" : ""}${limit}`;
-}
-
-/** Nested fields by their full name, such as student.email and answers[].answer. */
-function fieldsOf(schema: Schema, prefix = ""): Field[] {
-  return Object.entries(schema.properties ?? {}).flatMap(([key, field]) => {
-    const name = prefix + key;
-    const choices = field.enum && field.enum.length <= MAX_LISTED ? `One of ${field.enum.map((v) => `\`${v}\``).join(", ")}.` : null;
-    return [
-      {
-        name,
-        type: typeText(field),
-        required: schema.required?.includes(key) ?? false,
-        description: [field.description, choices].filter(Boolean).join(" ") || undefined,
-      },
-      ...fieldsOf(field, `${name}.`),
-      ...(field.items ? fieldsOf(field.items, `${name}[].`) : []),
-    ];
-  });
-}
-
 function Fields({ title, fields, showOptional }: { title: string; fields: Field[]; showOptional?: string }) {
   return (
     <div>
@@ -245,7 +213,7 @@ function Call({ id }: { id: OperationId }) {
           </p>
         </div>
         <div className="min-w-0 space-y-4">
-          <CodeBlock label="Request" text={sample.source}>
+          <CodeBlock label="Request" name={`Request: ${operation.summary}`} text={sample.source}>
             {sample.source}
           </CodeBlock>
           {successes.flatMap(({ status, response, content }) =>

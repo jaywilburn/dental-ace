@@ -33,13 +33,16 @@ vi.mock("@/lib/attend/cert-waitlist-live", () => ({ recordBlockedVisitNow: vi.fn
 vi.mock("@/lib/attend/lockout-notify", () => ({ notifyAttendeeLockedOut: vi.fn() }));
 vi.mock("@/lib/notifications/balance-alerts-live", () => ({ queueBalanceCrossingAlert: vi.fn() }));
 
+import { GET as download } from "@/app/(marketing)/developers/openapi.json/route";
 import { POST as signIn } from "@/app/api/v1/auth/token/route";
 import { GET as getCertificate } from "@/app/api/v1/certificates/[id]/route";
 import { POST as submitQuiz } from "@/app/api/v1/certificates/route";
 import { GET as getCourse } from "@/app/api/v1/courses/[courseId]/route";
 import { signApiToken } from "@/lib/api/access-token";
 import { generateCredential } from "@/lib/api/credential-secret";
+import { CALL_LIMIT, SIGN_IN_LIMIT } from "@/lib/api/limits";
 import { API_OPERATIONS, openApiDocument, resolveSchema, type OperationId, type Schema } from "@/lib/api/openapi";
+import { fieldsOf } from "@/lib/api/openapi-fields";
 import { quizVersion } from "@/lib/api/quiz";
 import { API_ERRORS, SIGN_IN_ERRORS } from "@/lib/api/respond";
 import { SAMPLE_CERTIFICATE_ID } from "@/lib/api/sample";
@@ -75,6 +78,20 @@ function expectDocumented(id: OperationId, status: number, body: unknown) {
   expect(response, `${id} has no documented ${status}`).toBeDefined();
   const result = validator(response!.content["application/json"].schema).safeParse(body);
   expect(result.error?.issues ?? [], `${id} ${status}: ${JSON.stringify(body)}`).toEqual([]);
+  if (status < 400) return;
+  // The error schema allows every code, so check that this call lists this one.
+  const { error } = body as { error: string | { code: string } };
+  const code = typeof error === "string" ? error : error.code;
+  expect(documentedErrors(id), `${id} does not list ${code} at ${status}`).toContain(`${status} ${code}`);
+}
+
+/** The errors a call lists, such as "409 course_closed". */
+function documentedErrors(id: OperationId): string[] {
+  return Object.entries(operation(id).responses)
+    .filter(([status]) => Number(status) >= 400)
+    .flatMap(([status, response]) =>
+      Object.keys(response.content["application/json"].examples!).map((code) => `${status} ${code}`),
+    );
 }
 
 const credential = generateCredential("LIVE");
@@ -127,6 +144,9 @@ async function check<K extends OperationId>(id: K, status: number, answer: Promi
   const body = await res.json();
   expect(res.status, JSON.stringify(body)).toBe(status);
   expectDocumented(id, status, body);
+  for (const name of Object.keys(operation(id).responses[String(status)]!.headers ?? {})) {
+    expect(Number(res.headers.get(name)), name).toBeGreaterThanOrEqual(1);
+  }
   return body;
 }
 
@@ -172,19 +192,15 @@ describe("the OpenAPI file", () => {
   });
 
   it("documents every error code at its real status", () => {
-    const documented = new Set<string>();
-    for (const id of Object.keys(API_OPERATIONS) as OperationId[]) {
-      for (const [status, response] of Object.entries(operation(id).responses)) {
-        if (Number(status) < 400) continue;
-        for (const code of Object.keys(response.content["application/json"].examples!)) {
-          documented.add(`${id === "signIn" ? "sign-in" : "call"} ${code} ${status}`);
-        }
-      }
-    }
+    const documented = new Set(
+      (Object.keys(API_OPERATIONS) as OperationId[]).flatMap((id) =>
+        documentedErrors(id).map((error) => `${id === "signIn" ? "sign-in" : "call"} ${error}`),
+      ),
+    );
     expect([...documented].sort()).toEqual(
       [
-        ...Object.entries(SIGN_IN_ERRORS).map(([code, status]) => `sign-in ${code} ${status}`),
-        ...Object.entries(API_ERRORS).map(([code, [status]]) => `call ${code} ${status}`),
+        ...Object.entries(SIGN_IN_ERRORS).map(([code, status]) => `sign-in ${status} ${code}`),
+        ...Object.entries(API_ERRORS).map(([code, [status]]) => `call ${status} ${code}`),
       ].sort(),
     );
   });
@@ -217,6 +233,22 @@ describe("the OpenAPI file", () => {
   it("names no real provider", () => {
     expect(JSON.stringify(openApiDocument)).not.toMatch(/AROMS/i);
   });
+
+  it("gives every fixed value a type, which some code generators need", () => {
+    const untyped: string[] = [];
+    JSON.stringify(openApiDocument, (key, value) => {
+      if (value && typeof value === "object" && "const" in value && value.type !== typeof value.const) untyped.push(key);
+      return value;
+    });
+    expect(untyped).toEqual([]);
+  });
+
+  it("is what /developers/openapi.json serves, hidden from search engines", async () => {
+    const res = download();
+    expect(await res.json()).toEqual(JSON.parse(JSON.stringify(openApiDocument)));
+    expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
 });
 
 describe("the API's real answers match the OpenAPI file", () => {
@@ -224,24 +256,13 @@ describe("the API's real answers match the OpenAPI file", () => {
     await check("signIn", 200, calls.signIn());
     mode = "TEST";
     expect(await check("signIn", 200, calls.signIn())).toHaveProperty("test", true);
-    await check("signIn", 400, calls.signIn({ client_id: "" }));
-    await check("signIn", 400, calls.signIn({ grant_type: "password" }));
-    await check("signIn", 401, calls.signIn({ client_secret: "dacesk_wrong" }));
-    for (let i = 0; i < 20; i++) await calls.signIn();
-    await check("signIn", 429, calls.signIn());
   });
 
   it("a course", async () => {
     await check("getCourse", 200, calls.getCourse());
-    await check("getCourse", 401, calls.getCourse(undefined, {}));
-    await check("getCourse", 404, calls.getCourse("ACE-NONE"));
-    db.courses = [courseRow({ expiresAt: new Date("2020-01-01") })];
-    await check("getCourse", 409, calls.getCourse());
     mode = "TEST";
-    db.courses = [courseRow()];
-    expect(await check("getCourse", 200, calls.getCourse())).toHaveProperty("test", true);
-    db.courses = [courseRow({ quizQuestions: [] })];
-    await check("getCourse", 409, calls.getCourse());
+    db.companies = [companyRow({ certBalance: 0 })];
+    expect(await check("getCourse", 200, calls.getCourse())).toMatchObject({ test: true, accepting_submissions: true });
   });
 
   it("a live submission: fail, repeated fail, pass, repeated pass", async () => {
@@ -250,20 +271,6 @@ describe("the API's real answers match the OpenAPI file", () => {
     await check("submitQuiz", 201, calls.submitQuiz({ attempt_id: "try-2" }));
     const again = await check("submitQuiz", 200, calls.submitQuiz({ attempt_id: "try-2" }));
     expect(again.already_issued).toBe(true);
-  });
-
-  it("a refused submission", async () => {
-    await check("submitQuiz", 422, calls.submitQuiz({ student: null }));
-    await check("submitQuiz", 422, calls.submitQuiz({ answers: [] }));
-    await check("submitQuiz", 401, calls.submitQuiz({}, {}));
-    await check("submitQuiz", 404, calls.submitQuiz({ course_id: "ACE-NONE" }));
-    await check("submitQuiz", 409, calls.submitQuiz({ quiz_version: "old" }));
-    db.companies = [companyRow({ certBalance: 0 })];
-    const empty = await check("submitQuiz", 409, calls.submitQuiz());
-    expect(empty.error.code).toBe("no_certificates_available");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.credential.mockRejectedValue(new Error("down"));
-    await check("submitQuiz", 500, calls.submitQuiz());
   });
 
   it("a test submission", async () => {
@@ -279,9 +286,112 @@ describe("the API's real answers match the OpenAPI file", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.createSignedUrl.mockRejectedValue(new Error("down"));
     expect((await check("getCertificate", 200, calls.getCertificate())).pdf_url).toBeNull();
-    await check("getCertificate", 404, calls.getCertificate("nope"));
     mode = "TEST";
-    await check("getCertificate", 200, calls.getCertificate(SAMPLE_CERTIFICATE_ID));
+    const sample = await check("getCertificate", 200, calls.getCertificate(SAMPLE_CERTIFICATE_ID));
+    expect(sample.student_name).toBe("Sample Student");
+  });
+});
+
+describe("each call really returns every error it lists", () => {
+  const databaseDown = () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.credential.mockRejectedValue(new Error("down"));
+  };
+  const repeat = async (times: number, call: () => Promise<Response>) => {
+    for (let i = 0; i < times; i++) await call();
+  };
+  const closed = () => (db.courses = [courseRow({ expiresAt: new Date("2020-01-01") })]);
+  const noQuiz = () => (db.courses = [courseRow({ quizQuestions: [] })]);
+
+  /** What to do first, if anything, and then the call that fails. */
+  type Case = { given?: () => unknown; when: () => Promise<Response> };
+  const cases: Record<OperationId, Record<string, Case>> = {
+    signIn: {
+      "400 invalid_request": { when: () => calls.signIn({ client_id: "" }) },
+      "400 unsupported_grant_type": { when: () => calls.signIn({ grant_type: "password" }) },
+      "401 invalid_client": { when: () => calls.signIn({ client_secret: "dacesk_wrong" }) },
+      "429 rate_limited": { given: () => repeat(SIGN_IN_LIMIT.limit, calls.signIn), when: calls.signIn },
+      "500 server_error": { given: databaseDown, when: calls.signIn },
+    },
+    getCourse: {
+      "401 invalid_token": { when: () => calls.getCourse(undefined, {}) },
+      "404 not_found": { when: () => calls.getCourse("ACE-NONE") },
+      "409 course_closed": { given: closed, when: calls.getCourse },
+      "409 course_not_ready": { given: noQuiz, when: calls.getCourse },
+      "429 rate_limited": { given: () => repeat(CALL_LIMIT.limit, calls.getCourse), when: calls.getCourse },
+      "500 server_error": { given: databaseDown, when: calls.getCourse },
+    },
+    submitQuiz: {
+      "401 invalid_token": { when: () => calls.submitQuiz({}, {}) },
+      "404 not_found": { when: () => calls.submitQuiz({ course_id: "ACE-NONE" }) },
+      "409 course_closed": { given: closed, when: calls.submitQuiz },
+      "409 course_not_ready": { given: noQuiz, when: calls.submitQuiz },
+      "409 quiz_changed": { when: () => calls.submitQuiz({ quiz_version: "old" }) },
+      "409 attempts_exhausted": {
+        given: async () => {
+          for (const attempt_id of ["a", "b", "c"]) await calls.submitQuiz({ ...WRONG, attempt_id });
+        },
+        when: calls.submitQuiz,
+      },
+      "409 no_certificates_available": {
+        given: () => (db.companies = [companyRow({ certBalance: 0 })]),
+        when: calls.submitQuiz,
+      },
+      "409 attempt_id_reused": {
+        given: () => calls.submitQuiz(WRONG),
+        when: () => calls.submitQuiz({ student: { ...submission().student, email: "john@example.com" } }),
+      },
+      "422 invalid_request": { when: () => calls.submitQuiz({ student: null }) },
+      "429 rate_limited": { given: () => repeat(CALL_LIMIT.limit, calls.getCourse), when: calls.submitQuiz },
+      "500 server_error": { given: databaseDown, when: calls.submitQuiz },
+    },
+    getCertificate: {
+      "401 invalid_token": { when: () => calls.getCertificate(undefined, {}) },
+      "404 not_found": { when: () => calls.getCertificate("nope") },
+      "429 rate_limited": { given: () => repeat(CALL_LIMIT.limit, calls.getCourse), when: calls.getCertificate },
+      "500 server_error": { given: databaseDown, when: calls.getCertificate },
+    },
+  };
+
+  describe.each(Object.keys(API_OPERATIONS) as OperationId[])("%s", (id) => {
+    it("has a case below for each one", () => {
+      expect(Object.keys(cases[id]).sort()).toEqual(documentedErrors(id).sort());
+    });
+
+    it.each(Object.entries(cases[id]))("%s", async (error, { given, when }) => {
+      await given?.();
+      const [status, code] = error.split(" ");
+      const body = await check(id, Number(status), when());
+      expect(id === "signIn" ? body.error : body.error.code).toBe(code);
+    });
+  });
+});
+
+describe("the fields on /developers", () => {
+  const typeOf = (schema: Schema) => Object.fromEntries(fieldsOf(resolveSchema(schema)).map((f) => [f.name, f.type]));
+
+  it("show the limits on what a provider sends", () => {
+    expect(typeOf(operation("submitQuiz").requestBody!.content["application/json"]!.schema)).toMatchObject({
+      attempt_id: "string, up to 100 characters",
+      course_id: "string",
+      "student.name": "string, 2 to 200 characters",
+      "student.email": "email, up to 200 characters",
+      "student.license_states": "list of 1 to 10 strings",
+      "student.license_number": "string or null, up to 100 characters",
+      completed_on: "date",
+      attendance_confirmed: "true",
+      answers: "list of 5 objects",
+      "answers[].answer": "string",
+    });
+  });
+
+  it("describe what a provider gets", () => {
+    const [failed] = operation("submitQuiz").responses["200"]!.content["application/json"].schema.oneOf!;
+    expect(typeOf(failed!)).toMatchObject({ result: '"failed"', questions: "list of objects", "questions[].correct": "boolean" });
+    expect(typeOf(operation("getCertificate").responses["200"]!.content["application/json"].schema)).toMatchObject({
+      issued_at: "date and time",
+      pdf_url: "string or null",
+    });
   });
 });
 
